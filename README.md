@@ -156,8 +156,6 @@ vagrant up --provision
 
 ## 📝 License
 
-MIT License © 2025 [Your Name](https://github.com/your-username)
+MIT License © 2025 [Petrus Johannes Maas](https://github.com/petrusjohannesmaas)
 
 ---
-
-Let me know if you'd like a one-click `gh repo create` script or GitHub Actions integration too.
