@@ -1,4 +1,8 @@
 use clap::Parser;
+use std::fs::File;
+use std::io::{BufRead, BufReader, Seek, SeekFrom};
+use std::thread;
+use std::time::Duration;
 
 #[derive(Parser)]
 struct Args {
@@ -9,6 +13,21 @@ struct Args {
 
 fn main() {
     let args = Args::parse();
-    println!("Watching: {}", args.file);
-    println!("Filter: {:?}", args.filter);
+
+    let mut file = File::open(&args.file).expect("Could not open file");
+    file.seek(SeekFrom::End(0)).expect("Could not seek");
+
+    let mut reader = BufReader::new(file);
+    let mut line = String::new();
+
+    loop {
+        let bytes_read = reader.read_line(&mut line).expect("Could not read");
+
+        if bytes_read == 0 {
+            thread::sleep(Duration::from_millis(200));
+        } else {
+            print!("{}", line);
+            line.clear();
+        }
+    }
 }
