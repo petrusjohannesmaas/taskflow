@@ -4,31 +4,24 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::thread;
 use std::time::Duration;
 
-pub fn read_last_lines(file: &File, n: usize) -> Vec<String> {
+pub fn read_last_lines(file: &File, n: usize) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let reader = BufReader::new(file);
     let mut lines: Vec<String> = Vec::new();
     for result in reader.lines() {
-        match result {
-            Ok(line) => {
-                lines.push(line);
-                if lines.len() > n {
-                    lines.remove(0);
-                }
-            }
-            Err(e) => {
-                eprintln!("error: could not read line: {e}");
-                std::process::exit(1);
-            }
+        let line = result?;
+        lines.push(line);
+        if lines.len() > n {
+            lines.remove(0);
         }
     }
-    lines
+    Ok(lines)
 }
 
-pub fn tail_file(mut file: File, pattern: &Option<Regex>) {
-    file.seek(SeekFrom::End(0)).unwrap_or_else(|e| {
-        eprintln!("error: could not seek: {e}");
-        std::process::exit(1);
-    });
+pub fn tail_file(
+    mut file: File,
+    pattern: &Option<Regex>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    file.seek(SeekFrom::End(0))?;
 
     let mut reader = BufReader::new(file);
     let mut line = String::new();
@@ -42,10 +35,7 @@ pub fn tail_file(mut file: File, pattern: &Option<Regex>) {
                 emit_line(&line, pattern);
                 line.clear();
             }
-            Err(e) => {
-                eprintln!("error: could not read: {e}");
-                std::process::exit(1);
-            }
+            Err(e) => return Err(Box::new(e)),
         }
     }
 }

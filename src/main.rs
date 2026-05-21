@@ -16,7 +16,7 @@ struct Args {
     lines: Option<usize>,
 }
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
 
     let re_flags = if args.case_insensitive { "(?i)" } else { "" };
@@ -27,17 +27,16 @@ fn main() {
         })
     });
 
-    let file = File::open(&args.file).unwrap_or_else(|e| {
-        eprintln!("error: could not open file: {e}");
-        std::process::exit(1);
-    });
+    let file = File::open(&args.file)?;
 
     if let Some(n) = args.lines {
-        for line in read_last_lines(&file, n) {
+        for line in read_last_lines(&file, n)? {
             emit_line(&line, &pattern);
         }
     }
-    std::io::stdout().flush().ok();
 
-    tail_file(file, &pattern);
+    std::io::stdout().flush()?;
+    tail_file(file, &pattern)?;
+
+    Ok(())
 }
