@@ -1,4 +1,5 @@
 use clap::Parser;
+use regex::Regex;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::thread;
@@ -14,6 +15,8 @@ struct Args {
 fn main() {
     let args = Args::parse();
 
+    let pattern = args.filter.map(|f| Regex::new(&f).expect("Invalid regex"));
+
     let mut file = File::open(&args.file).expect("Could not open file");
     file.seek(SeekFrom::End(0)).expect("Could not seek");
 
@@ -26,7 +29,13 @@ fn main() {
         if bytes_read == 0 {
             thread::sleep(Duration::from_millis(200));
         } else {
-            print!("{}", line);
+            if let Some(ref pat) = pattern {
+                if pat.is_match(&line) {
+                    print!("{}", line);
+                }
+            } else {
+                print!("{}", line);
+            }
             line.clear();
         }
     }
