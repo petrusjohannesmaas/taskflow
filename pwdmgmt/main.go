@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/petrusjohannesmaas/pwdmgmt/input"
-	"github.com/petrusjohannesmaas/pwdmgmt/output"
+	"github.com/petrusjohannesmaas/knipmes/pwdmgmt/input"
+	"github.com/petrusjohannesmaas/knipmes/pwdmgmt/output"
 )
 
 func main() {
