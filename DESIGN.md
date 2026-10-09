@@ -1,0 +1,123 @@
+# Knipmes design
+
+Knipmes is a desktop utility app for developers. It is a Tauri 2 app with a Svelte 5 frontend, and it targets Debian 13. The main machine runs Hyprland on Wayland at 1366 × 768.
+
+The app opens on a main menu, styled like a video game menu. Each menu item opens a module screen, and each module has sub-features that the user switches between with a pill of icon buttons.
+
+## Stack
+
+- Tauri 2.12 with a Rust backend in `src-tauri/`.
+- Svelte 5 in runes mode, with Vite and TypeScript, in `src/`. Event handlers use attributes such as `onclick`. No Svelte 4 syntax.
+- Tailwind 4 through `@tailwindcss/vite`. Tailwind scans `src/` only, so it ignores the imported project folders.
+- Lucide icons through `@lucide/svelte`.
+- Geist through `@fontsource-variable/geist`, bundled into the build, with `system-ui` as the fallback.
+- `tauri-plugin-store` for settings.
+
+The repository root also holds older projects imported with their history: `docker-manager/`, `logwatch/`, `procmap/`, `pwdmgmt/` and `time-tracker/`. The app neither builds nor depends on them, and there is no root Cargo workspace.
+
+## Layout
+
+```
+src/
+  main.ts                    loads settings, then mounts App
+  App.svelte                 shows the main menu or the open module, with the transition
+  app.css                    Tailwind, theme files, global focus ring
+  lib/platform.ts            the only code that calls Tauri APIs
+  lib/settings.svelte.ts     theme and accent state, saved through platform.ts
+  lib/navigation.svelte.ts   selected menu item, open module, active sub-feature
+  lib/keys.ts                turns key presses into navigation actions
+  lib/accents.ts             the nine accent colours
+  themes/                    one CSS file per theme, and index.ts listing them
+  modules/registry.ts        menu items in order
+  modules/<id>/              one folder per module
+  components/                MainMenu, ModuleScreen, SubFeaturePill, Tooltip, EmptyState
+  assets/                    hero.webp, brand/wordmark.svg, brand/k.svg
+src-tauri/
+  src/lib.rs                 Tauri builder, plugins, debug-only test plugins
+  capabilities/default.json  app permissions
+  capabilities/wdio.json     test plugin permissions
+  app-icon.svg               source for the generated icons/ folder
+features/                    Gherkin files, with step definitions in features/step-definitions/
+scripts/                     logo generator and desktop entry installer
+```
+
+## Modules
+
+Each module is a folder in `src/modules/<id>/`:
+
+- `index.ts` exports the module's id, title, Lucide icon and its sub-features in pill order. Each sub-feature has an id, a name, an icon and a loader, `() => import('./<SubFeature>.svelte')`.
+- One `.svelte` file per sub-feature. A placeholder sub-feature renders `EmptyState`.
+
+`src/modules/registry.ts` lists the menu items in order: Tasks, Passwords, Design, Processes, Databases, Settings and Quit. Quit is an action, not a module. The menu imports only the modules' `index.ts` metadata. A sub-feature's component loads the first time it is shown, so module code stays out of the startup bundle.
+
+To add a module, create its folder with the same two kinds of file and add it to the registry. To add a sub-feature, add its `.svelte` file and an entry in the module's `index.ts`.
+
+## Navigation
+
+`navigation.svelte.ts` holds three values in memory: the selected menu item, the open module (none on the main menu) and the active sub-feature. Nothing here is saved, so a restart selects Tasks again.
+
+1. `App.svelte` has one window `keydown` handler.
+2. `keys.ts` turns the key into an action: up, down, enter, back or nothing.
+3. The handler applies the action to the main menu or to the open module's pill.
+
+`keys.ts` returns nothing for Escape and Backspace while focus is in an input, a textarea, a select or an editable element, so typing never leaves a module.
+
+A module always opens on its first sub-feature. Going back selects the module the user left.
+
+Screen changes use Svelte's `fly` transition: a 150 ms fade with an 8 px slide. When `prefersReducedMotion.current` from `svelte/motion` is true, the duration is 0.
+
+## Theming
+
+- Each theme is a CSS file in `src/themes/` that sets the colour variables on `:root[data-theme="<id>"]`. `src/themes/index.ts` lists the themes for the Appearance selector. To add a theme, add a CSS file that sets the same variables, and add it to the list.
+- Light and Dark use libadwaita's named colours. The variables follow libadwaita's names, such as `--window-bg-color` and `--window-fg-color`.
+- The settings code sets `--accent-bg-color` on `<html>` from the accent list. Each theme derives `--accent-color`, used for accent text and icons, the way libadwaita does. In Light that is `oklab(from var(--accent-bg-color) min(l, 0.5) a b)`, and in Dark it is `max(l, 0.85)`. `--accent-fg-color` is white, for text on accent backgrounds.
+- Tailwind's `@theme` block maps the variables to utility classes.
+- Focus rings and primary buttons use the accent colour.
+- `settings.json` in the app data folder holds `theme` (`light` or `dark`, default `dark`) and `accent` (default `blue`). An unknown value falls back to the default. `main.ts` loads the settings before mounting, so the first frame already has the right theme.
+
+## Platform boundary
+
+`src/lib/platform.ts` wraps every Tauri call:
+
+- `getAppVersion()` uses `getVersion()` from `@tauri-apps/api/app`.
+- `quit()` uses `exit(0)` from `@tauri-apps/api/app`.
+- `loadSettings()` and `saveSettings()` use `LazyStore` from `@tauri-apps/plugin-store`. End-to-end builds use `settings.e2e.json` instead, so test runs never touch the user's settings.
+
+Components never import `@tauri-apps/*` directly.
+
+## Window and app identity
+
+- Identifier `com.petrusjohannesmaas.knipmes`, product name Knipmes, version 0.1.0.
+- One window, labelled `main`, with no title bar. It starts at 1280 × 720, with a minimum of 640 × 480.
+- `capabilities/default.json` grants `core:default`, `core:app:allow-exit` and `store:default`.
+- The app icon is a black Chomsky K on a white square. `npm run tauri icon src-tauri/app-icon.svg` generates `src-tauri/icons/`.
+- `npm run desktop:install` builds a release binary without packaging it (`tauri build --no-bundle`). It then writes a desktop entry and the icon under `~/.local/share/`. On Wayland, the launcher and taskbar take a window's icon from the desktop entry that matches its app id, because the compositor ignores icons the window sets itself.
+
+## Logo
+
+`scripts/make-logo.mjs` uses opentype.js to turn the Chomsky font into SVG outlines once: the "Knipmes" wordmark and the K. The app ships the SVGs, not the font. Both SVGs use `currentColor`, so they follow the theme's text colour. Chomsky is licensed under the SIL Open Font License 1.1.
+
+## Tests
+
+| Layer | Command | Runs |
+|---|---|---|
+| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Tauri commands stay thin wrappers around them. |
+| Frontend unit and component | `npm test` | Vitest in jsdom with `@testing-library/svelte`. `mockIPC` from `@tauri-apps/api/mocks` fakes the backend. |
+| End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. |
+
+- This project uses no Playwright, because Playwright can't drive a Tauri window on Linux.
+- `npm run test:e2e` first builds with `VITE_E2E=1 npm run tauri build -- --debug --no-bundle`. `VITE_E2E` makes `main.ts` import `@wdio/tauri-plugin`, and normal builds leave it out. Then it runs `GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts` against `src-tauri/target/debug/knipmes`.
+- `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver` register only under `#[cfg(debug_assertions)]`, and `capabilities/wdio.json` grants `wdio:default` and `wdio-webdriver:default`.
+- WebdriverIO stays on 9.x, because `@wdio/tauri-service` 1.5.0 needs `webdriverio` ^9. Every `@wdio/*` package is pinned to ^9.32.0, and `@wdio/tauri-service` to ^1.5.0. The service uses the embedded driver, its default.
+- Scenarios that need a fresh app start a new session with `browser.reloadSession()`. `browser.tauri.mock()` is only for states the real backend can't easily reach, such as Quit, which would end the session.
+- `src/test/setup.ts` clears the IPC mocks after each test and stubs `matchMedia` and `Element.prototype.animate`, which jsdom lacks.
+
+## Decisions
+
+- 9 October 2026. End-to-end tests drive the real app with WebdriverIO and `@wdio/tauri-service`, not Playwright. Playwright can't attach to a Tauri window on Linux, and one end-to-end tool keeps one set of step definitions.
+- 9 October 2026. The window has no title bar. On Hyprland a title bar adds nothing, and a frameless window suits the game-menu look.
+- 9 October 2026. Themes are fixed files in the repository, with no option to follow the desktop's light or dark preference. Dark is the default. More themes will be added the same way.
+- 9 October 2026. The logo ships as SVG outlines, not as a font.
+- 10 October 2026. All Tauri calls go through `src/lib/platform.ts`, so frontend tests fake the backend in one place.
+- 10 October 2026. The `VITE_E2E` build flag keeps `@wdio/tauri-plugin` out of normal builds. The WebdriverIO docs don't say how to do this.
+- 10 October 2026. `npm run desktop:install` writes a local desktop entry, so the launcher and taskbar show the app icon on Wayland. Installers and packaging stay out of scope for now.
