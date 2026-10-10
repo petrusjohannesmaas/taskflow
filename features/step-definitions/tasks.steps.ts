@@ -8,6 +8,14 @@ const TITLE_XPATH = '//input[@aria-label="Title"]';
 const row = (title: string) => $(`//li[.//p[normalize-space(.)="${title}"]]`);
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
 
+// Clicks a button of a task's row. The list loads a moment after the screen
+// opens, so this waits for the row first.
+async function clickInRow(title: string, buttonLabel: string) {
+  const item = row(title);
+  await item.waitForDisplayed({ timeout: 10_000 });
+  await item.$(`button[aria-label="${buttonLabel}"]`).click();
+}
+
 // Clears a native date input. In WebKit, setting its value to '' from a script
 // leaves it failing validation, so the form won't submit. Setting valueAsDate
 // to null as well leaves it valid, like a person deleting each segment. The
@@ -76,7 +84,7 @@ When('I type {string} into the new task time', async (text: string) => {
 });
 
 When('I start editing the task {string}', async (title: string) => {
-  await (await row(title)).$(`button[aria-label="Edit ${title}"]`).click();
+  await clickInRow(title, `Edit ${title}`);
 });
 
 // The field is one of the edit form's "title", "description" and "time".
@@ -85,7 +93,7 @@ When('I type {string} into the edit {word} field', async (text: string, field: s
 });
 
 When('I rename the task {string} to {string}', async (title: string, newTitle: string) => {
-  await (await row(title)).$(`button[aria-label="Edit ${title}"]`).click();
+  await clickInRow(title, `Edit ${title}`);
   await typeInto($('input[aria-label="Edit title"]'), newTitle);
   await button('Save').click();
 });
@@ -117,7 +125,7 @@ When('I choose the date {word} in the new task form', async (date: string) => {
 When(
   'I edit the task {string} to {string} described {string} due {word} at {word}',
   async (title: string, newTitle: string, description: string, date: string, time: string) => {
-    await (await row(title)).$(`button[aria-label="Edit ${title}"]`).click();
+    await clickInRow(title, `Edit ${title}`);
     await typeInto($('input[aria-label="Edit title"]'), newTitle);
     await typeInto($('input[aria-label="Edit description"]'), description);
     await fillWhen('Edit date', 'Edit time', date, time);
@@ -126,18 +134,18 @@ When(
 );
 
 When('I clear the date of the task {string}', async (title: string) => {
-  await (await row(title)).$(`button[aria-label="Edit ${title}"]`).click();
+  await clickInRow(title, `Edit ${title}`);
   await clearDate($('input[aria-label="Edit date"]'));
   await button('Save').click();
 });
 
 
 When('I mark the task {string} done', async (title: string) => {
-  await (await row(title)).$(`button[aria-label="Mark ${title} done"]`).click();
+  await clickInRow(title, `Mark ${title} done`);
 });
 
 When('I delete the task {string} and confirm', async (title: string) => {
-  await (await row(title)).$(`button[aria-label="Delete ${title}"]`).click();
+  await clickInRow(title, `Delete ${title}`);
   const dialog = $('[role="alertdialog"]');
   await dialog.waitForDisplayed({ timeout: 5_000 });
   await expect(dialog).toHaveText(expect.stringContaining(title));
