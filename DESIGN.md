@@ -32,6 +32,7 @@ src/
   modules/<id>/              one folder per module
   components/                MainMenu, ModuleScreen, SubFeaturePill, Tooltip, EmptyState
   assets/                    hero.webp, brand/wordmark.svg, brand/k.svg
+  test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
 src-tauri/
   src/lib.rs                 Tauri builder, plugins, debug-only test plugins
   capabilities/default.json  app permissions
