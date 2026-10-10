@@ -154,7 +154,7 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - The Inbox is the project from `GET /projects` whose `inbox_project` is true. List endpoints return `results` and `next_cursor`, and the client follows the cursor until it is empty.
 - `GET /tasks?project_id=<inbox>` lists tasks. `POST /tasks` creates one in the Inbox. `POST /tasks/{id}` updates, `POST /tasks/{id}/close` completes and `DELETE /tasks/{id}` deletes.
 - A date alone is sent as `due_date` (`YYYY-MM-DD`). A date and time is sent as `due_datetime` in UTC, converted from this computer's time zone, such as `2026-10-12T12:30:00Z`. Clearing the date sends `due_string: "no date"`.
-- A response's `due.datetime` that ends in `Z` is converted to local time for display. One without `Z` is a floating time and is shown as it is.
+- The live API puts the due value in `due.date`: `YYYY-MM-DD` for a date, or a full moment such as `2031-03-14T07:30:00Z` for a date and time. It sends no `datetime` key, so the client reads `datetime` when present and `date` otherwise. A moment with `Z` or an offset is converted to local time for display. One without is a floating time and is shown as it is.
 - A request that Todoist rejects, or that cannot connect, becomes an error message with the HTTP status when there is one. A 401 or 403 becomes "Todoist rejected the API key".
 
 ## Tracker
@@ -212,6 +212,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - Layout checks call `settle()` from `helpers.ts`, which waits until `document.getAnimations()` is empty, so they don't measure a screen halfway through its slide.
 - The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. Quit scenarios carry the `@closes-app` tag, and an `After` hook relaunches the app for them. `restartApp()` serves the scenarios that check a restart. `wdio.conf.ts` stops relaunched apps in `onComplete`.
 - Appearance scenarios start with "no settings are saved", which clears `settings.e2e.json` through the real store plugin. The plugin keeps a loaded store in memory, so deleting the file isn't enough. Choosing a theme or accent waits until the backend store holds the value before the scenario moves on.
+- WebKit's native date input fails validation after a script sets its value to `''`, so the form won't submit. The scenario step that clears a date sets `value = ''` and `valueAsDate = null` together, which leaves the input valid. The driver's key presses don't reach the date segments, so the keyboard can't clear it in a test.
 - `browser.tauri.mock()` can't intercept the app's own Tauri calls: the plugin patches `window.__TAURI__.core.invoke`, but the bundled `@tauri-apps/api` calls `window.__TAURI_INTERNALS__.invoke`. Tests therefore drive the real backend, Quit included.
 - `src/test/setup.ts` clears the IPC mocks after each test and stubs `matchMedia` and `Element.prototype.animate`, which jsdom lacks.
 
