@@ -3,9 +3,7 @@ DEFERRED
 - 9 October 2026 | #1 | What should Escape and Backspace do on the main menu? | Default: nothing.
 - 9 October 2026 | #1 | What is the narrowest window the layout must support? | Default: 640 × 480, with the hero shrinking first.
 - 9 October 2026 | #1 | Should the menu panel be solid, or translucent over the hero? | Default: solid, in libadwaita's sidebar colour.
-- 9 October 2026 | #1 | How do accents such as Yellow stay readable as text and icons in the Light theme? | Default: follow libadwaita and use a darker variant of the accent for text and icons.
 - 9 October 2026 | #1 | Which control should the theme selector use? | Default: segmented buttons, one per theme.
-- 9 October 2026 | #1 | Which libadwaita colour names become CSS variables? | Default: the backgrounds and text colours for window, view, sidebar, card, header bar and popover, plus the border colour and the palette greys.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Module features. Every sub-feature shows an empty state only, including API Keys and Update in Settings. | The shell comes first, and each module gets its own issue.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
@@ -13,4 +11,5 @@ OUT OF SCOPE
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
 - 9 October 2026 | #1 | Themes other than Light and Dark. | More hard-coded themes are planned for later.
 DECISIONS
+- 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 NOTES

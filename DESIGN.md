@@ -26,6 +26,7 @@ src/
   lib/settings.svelte.ts     theme and accent state, saved through platform.ts
   lib/navigation.svelte.ts   selected menu item, open module, active sub-feature
   lib/keys.ts                turns key presses into navigation actions
+  lib/motion.ts              the fade and slide between screens, and the reduced-motion check
   lib/accents.ts             the nine accent colours
   themes/                    one CSS file per theme, and index.ts listing them
   modules/registry.ts        menu items in order
@@ -33,6 +34,7 @@ src/
   components/                MainMenu, ModuleScreen, SubFeaturePill, Tooltip, EmptyState
   assets/                    hero.webp, brand/wordmark.svg, brand/k.svg
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
+  test/fake-store.ts         a fake store for component tests
 src-tauri/
   src/lib.rs                 Tauri builder, plugins, debug-only test plugins
   capabilities/default.json  app permissions
@@ -74,11 +76,11 @@ The keydown handler only cancels keys the shell used. Arrow keys don't scroll, a
 ## Theming
 
 - Each theme is a CSS file in `src/themes/` that sets the colour variables on `:root[data-theme="<id>"]`. `src/themes/index.ts` lists the themes for the Appearance selector. To add a theme, add a CSS file that sets the same variables, and add it to the list.
-- Light and Dark use the named colours from libadwaita 1.7 (`defaults-light.css` and `defaults-dark.css`, extracted from the installed library with `gresource`). The variables follow libadwaita's names, such as `--window-bg-color` and `--window-fg-color`. Variables shared by every theme (the palette greys, `--border-color`, `--dim-fg-color` and `--accent-fg-color`) live in `app.css`.
+- Light and Dark use the named colours from libadwaita 1.7 (`defaults-light.css` and `defaults-dark.css`, extracted from the installed library with `gresource`). The variables follow libadwaita's names, such as `--window-bg-color` and `--window-fg-color`. Variables shared by every theme (`--border-color`, `--dim-fg-color` and `--accent-fg-color`) live in `app.css`.
 - `src/themes/index.ts` imports the theme files, so adding a theme touches only `src/themes/`.
 - The settings code sets `--accent-bg-color` on `<html>` from the accent list. Each theme derives `--accent-color`, used for accent text and icons, the way libadwaita does. In Light that is `oklab(from var(--accent-bg-color) min(l, 0.5) a b)`, and in Dark it is `max(l, 0.85)`. `--accent-fg-color` is white, for text on accent backgrounds.
 - Tailwind's `@theme` block maps the variables to utility classes.
-- Focus rings and primary buttons use the accent colour.
+- Focus rings and primary buttons use `--accent-bg-color`, the accent the user picked. `--accent-color` is the lightness-clamped variant, kept for accent text and icons so they stay readable on both backgrounds.
 - `settings.json` in the app data folder holds `theme` (`light` or `dark`, default `dark`) and `accent` (default `blue`). An unknown value falls back to the default. `main.ts` loads the settings before mounting, so the first frame already has the right theme.
 - A change applies at once and is then saved. Saves run one after another, because two quick changes would otherwise interleave their store writes. The Appearance page (`src/modules/settings/Appearance.svelte`) logs a failed save rather than undoing the change.
 - The Appearance page lists the themes from `src/themes/index.ts`, so a new theme appears there without UI changes. The chosen theme's button uses `.btn-primary`.
@@ -110,7 +112,7 @@ Components never import `@tauri-apps/*` directly.
 
 | Layer | Command | Runs |
 |---|---|---|
-| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Tauri commands stay thin wrappers around them. |
+| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. There are none yet, so this layer currently reports zero tests. |
 | Frontend unit and component | `npm test` | Vitest in jsdom with `@testing-library/svelte`. `mockIPC` from `@tauri-apps/api/mocks` fakes the backend. |
 | End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. |
 
