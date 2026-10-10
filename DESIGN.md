@@ -240,3 +240,6 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 10 October 2026. Deleting a client deletes its `Time` folder and nothing else in the client folder, because the folder may hold other files. The folder delete runs inside the database transaction, just before the commit, so a failed delete leaves the client in place.
 - 10 October 2026. E2e runs use a temporary Work folder and database, so a test can delete a client without touching `~/Documents/Work`.
 - 10 October 2026. The Todoist e2e scenarios run against the real Todoist account, and the test tasks start with `[test]`. A second test account would be safer, and the user accepted the risk to the Inbox.
+- 10 October 2026. Every command returns one `AppError`, `{ kind, message }`, so a screen can react to the kind and show the message as it is.
+- 10 October 2026. Editing a task leaves its due value alone unless the user changed the date or time, because sending a date back would turn a recurring task into a one-off.
+- 10 October 2026. A database from a newer app version is refused, because an older app must not change a file it does not understand.

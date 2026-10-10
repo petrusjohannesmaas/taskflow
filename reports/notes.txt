@@ -10,6 +10,8 @@ DEFERRED
 - 10 October 2026 | #12 | Can a timeblock cross midnight or end at 24:00? | Default: no. To end at midnight, type 23:59.
 - 10 October 2026 | #12 | Should Tasks refresh in the background? | Default: no. It reloads when opened and after each change.
 - 10 October 2026 | #12 | What if the Time folder is missing when saving a CSV? | Default: recreate it.
+- 10 October 2026 | #12 | Should Reports put the dropdown and the dates back when a load or a window is refused? | Default: a failed load puts the client back, and a refused window stays in its field.
+- 10 October 2026 | #12 | Which visual problems in Tasks, Tracker and Reports need fixing? | Default: the owner lists them and fixes them as more features are built.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
