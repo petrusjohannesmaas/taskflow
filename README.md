@@ -11,3 +11,4 @@ Design
 Processes
 Databases
 Settings
+Quit

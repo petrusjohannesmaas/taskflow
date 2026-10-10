@@ -115,7 +115,7 @@ Components never import `@tauri-apps/*` directly.
 
 ## Logo
 
-`scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the Chomsky font from `references/chomsky.zip` into SVG outlines once: the "Knipmes" wordmark, the K and `src-tauri/app-icon.svg`. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. The app ships the SVGs, not the font. Both SVGs use `currentColor`, so they follow the theme's text colour. Chomsky is licensed under the SIL Open Font License 1.1.
+`scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the Chomsky font into SVG outlines once: the "Knipmes" wordmark, the K and `src-tauri/app-icon.svg`. It reads the font from `references/chomsky.zip`, which is not tracked, so this needs a copy of the font on the machine. The outputs are committed, so the script only matters when the wordmark changes. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. The app ships the SVGs, not the font. Both SVGs use `currentColor`, so they follow the theme's text colour. Chomsky is licensed under the SIL Open Font License 1.1.
 
 ## Tests
 
