@@ -67,7 +67,9 @@ A module always opens on its first sub-feature. Going back selects the module th
 
 Hovering selects a menu item on `mousemove`, not `mouseenter`. WebDriver only sends `mousemove`, and a resting mouse never undoes a keyboard choice. `navigation.activate()` handles both a click and Enter: Quit calls `platform.quit()` at once, with no confirmation.
 
-Screen changes use Svelte's `fly` transition: a 150 ms fade with an 8 px slide. When `prefersReducedMotion.current` from `svelte/motion` is true, the duration is 0.
+Screen changes use `screenTransition` from `src/lib/motion.ts`: Svelte's `fly` with a 150 ms fade and an 8 px slide. It reads `matchMedia('(prefers-reduced-motion: reduce)')` each time a transition starts, and uses a duration of 0 when it matches. Svelte's own `prefersReducedMotion` isn't used, because it reads the setting once, when the module loads. Both screens are absolutely positioned, so the outgoing one fades out over the incoming one.
+
+The keydown handler only cancels keys the shell used. Arrow keys don't scroll, and Enter on the menu doesn't also click a focused button that isn't the selected one. Inside a module, Enter is left to the focused control.
 
 ## Theming
 

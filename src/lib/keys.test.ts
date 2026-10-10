@@ -14,6 +14,31 @@ describe('keyAction', () => {
     expect(keyAction(key('Enter'))).toBe('enter');
   });
 
+  it('maps Escape and Backspace to back', () => {
+    expect(keyAction(key('Escape'))).toBe('back');
+    expect(keyAction(key('Backspace'))).toBe('back');
+  });
+
+  it.each([
+    ['an input', () => document.createElement('input')],
+    ['a textarea', () => document.createElement('textarea')],
+    ['a select', () => document.createElement('select')],
+    [
+      'an editable element',
+      () => {
+        const div = document.createElement('div');
+        div.contentEditable = 'true';
+        return div;
+      },
+    ],
+  ])('ignores Escape and Backspace while typing in %s', (_, make) => {
+    const field = make();
+    document.body.append(field);
+    expect(keyAction(key('Escape', field))).toBeNull();
+    expect(keyAction(key('Backspace', field))).toBeNull();
+    field.remove();
+  });
+
   it('ignores other keys', () => {
     expect(keyAction(key('a'))).toBeNull();
     expect(keyAction(key('Tab'))).toBeNull();

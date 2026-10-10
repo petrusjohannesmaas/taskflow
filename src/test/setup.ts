@@ -25,10 +25,11 @@ if (!window.matchMedia) {
   })) as unknown as typeof window.matchMedia;
 }
 
-// jsdom has no Web Animations API, which Svelte transitions use.
+// jsdom has no Web Animations API, which Svelte transitions use. Svelte waits
+// for onfinish, so the stub finishes each animation on the next task.
 if (!Element.prototype.animate) {
   Element.prototype.animate = function animate() {
-    return {
+    const animation = {
       cancel: () => {},
       finish: () => {},
       play: () => {},
@@ -37,6 +38,7 @@ if (!Element.prototype.animate) {
       removeEventListener: () => {},
       finished: Promise.resolve(),
       ready: Promise.resolve(),
+      playState: 'finished',
       playbackRate: 1,
       currentTime: 0,
       startTime: 0,
@@ -44,9 +46,11 @@ if (!Element.prototype.animate) {
       effect: null,
       id: '',
       oncancel: null,
-      onfinish: null,
+      onfinish: null as (() => void) | null,
       onremove: null,
-    } as unknown as Animation;
+    };
+    setTimeout(() => animation.onfinish?.(), 0);
+    return animation as unknown as Animation;
   };
 }
 

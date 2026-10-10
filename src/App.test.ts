@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import App from './App.svelte';
@@ -7,7 +7,9 @@ import { navigation } from './lib/navigation.svelte';
 let calls: string[];
 
 beforeEach(() => {
-  // Module state outlives each render, so start every test on Tasks.
+  // Module state outlives each render, so start every test on the main menu
+  // with Tasks selected.
+  navigation.back();
   navigation.select(0);
   calls = [];
   mockIPC((cmd) => {
@@ -16,27 +18,154 @@ beforeEach(() => {
   });
 });
 
-const selected = () => screen.getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'true');
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-describe('App keyboard', () => {
+const press = (key: string, target: Element | Window = window) => fireEvent.keyDown(target, { key });
+const selected = () => screen.getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'true');
+const menu = () => screen.queryByRole('navigation', { name: 'Main menu' });
+const moduleTitle = () => screen.queryByRole('heading', { level: 1 })?.textContent?.trim();
+
+describe('main menu keyboard', () => {
   it('moves the menu selection with Down and Up', async () => {
     render(App);
 
-    await fireEvent.keyDown(window, { key: 'ArrowDown' });
-    await fireEvent.keyDown(window, { key: 'ArrowDown' });
+    await press('ArrowDown');
+    await press('ArrowDown');
     expect(selected()?.textContent?.trim()).toBe('Design');
 
-    await fireEvent.keyDown(window, { key: 'ArrowUp' });
+    await press('ArrowUp');
     expect(selected()?.textContent?.trim()).toBe('Passwords');
   });
 
   it('closes the app when Enter is pressed on Quit', async () => {
     render(App);
 
-    await fireEvent.keyDown(window, { key: 'ArrowUp' });
+    await press('ArrowUp');
     expect(selected()?.textContent?.trim()).toBe('Quit');
 
-    await fireEvent.keyDown(window, { key: 'Enter' });
+    await press('Enter');
     await vi.waitFor(() => expect(calls).toContain('plugin:app|exit'));
+  });
+});
+
+describe('opening a module', () => {
+  it('opens the selected module with Enter', async () => {
+    render(App);
+
+    await press('ArrowDown');
+    await press('Enter');
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    expect(moduleTitle()).toBe('Passwords');
+  });
+
+  it('opens a module when its menu item is clicked', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Processes' }));
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    expect(moduleTitle()).toBe('Processes');
+  });
+
+  it('shows a back button and the title, with no hero image', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(moduleTitle()).toBe('Design');
+    expect(screen.queryByTestId('hero')).toBeNull();
+  });
+
+  it('ignores Up and Down for the menu while a module is open', async () => {
+    render(App);
+
+    await press('Enter');
+    await press('ArrowDown');
+    await press('Escape');
+    await vi.waitFor(() => expect(menu()).not.toBeNull());
+    expect(selected()?.textContent?.trim()).toBe('Tasks');
+  });
+});
+
+describe('keys inside a module', () => {
+  it('leaves Enter to the focused control, so buttons in a module still work', async () => {
+    render(App);
+
+    await press('Enter');
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    const back = screen.getByRole('button', { name: 'Back' });
+    back.focus();
+
+    const notCancelled = await fireEvent.keyDown(back, { key: 'Enter' });
+    expect(notCancelled).toBe(true);
+  });
+});
+
+describe('going back', () => {
+  it.each(['Escape', 'Backspace'])('returns to the menu on %s, with the module selected', async (key) => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Databases' }));
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    await press(key);
+    await vi.waitFor(() => expect(menu()).not.toBeNull());
+    expect(selected()?.textContent?.trim()).toBe('Databases');
+  });
+
+  it('returns to the menu from the back button', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+    await vi.waitFor(() => expect(menu()).not.toBeNull());
+    expect(selected()?.textContent?.trim()).toBe('Settings');
+  });
+
+  it.each(['Escape', 'Backspace'])('stays in the module when %s is pressed in a text field', async (key) => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+
+    await press(key, field);
+    expect(menu()).toBeNull();
+    expect(moduleTitle()).toBe('Tasks');
+    field.remove();
+  });
+});
+
+describe('screen transitions', () => {
+  // Svelte starts each transition with a zero-length animation for the delay,
+  // then runs the real one, so only non-zero durations are transitions.
+  const durations = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.map((call) => (call[1] as KeyframeAnimationOptions).duration).filter(Boolean);
+
+  it('fade and slide for 150 ms', async () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    render(App);
+
+    await press('Enter');
+    await vi.waitFor(() => expect(durations(animate).length).toBeGreaterThan(0));
+    expect(new Set(durations(animate))).toEqual(new Set([150]));
+  });
+
+  it('switch with no animation when the system asks for reduced motion', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    render(App);
+
+    await press('Enter');
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    expect(durations(animate)).toEqual([]);
   });
 });
