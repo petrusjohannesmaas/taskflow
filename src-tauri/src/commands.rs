@@ -1,9 +1,12 @@
 //! Thin `#[tauri::command]` wrappers. The rules live in the modules they call,
 //! so `cargo test` covers them without a window.
 
+use crate::db::Database;
 use crate::error::AppError;
+use crate::paths::Paths;
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
+use crate::tracker::{self, Activity, Client};
 use tauri::State;
 
 /// Runs blocking work, such as a keyring call, off the async threads.
@@ -60,4 +63,38 @@ pub async fn complete_task(id: String, secrets: State<'_, SharedSecrets>) -> Res
 #[tauri::command]
 pub async fn delete_task(id: String, secrets: State<'_, SharedSecrets>) -> Result<(), AppError> {
     todoist_client(&secrets).await?.delete_task(&id).await
+}
+
+#[tauri::command]
+pub async fn list_clients(database: State<'_, Database>) -> Result<Vec<Client>, AppError> {
+    database.with(|connection| tracker::list_clients(connection))
+}
+
+#[tauri::command]
+pub async fn add_client(
+    name: String,
+    database: State<'_, Database>,
+    paths: State<'_, Paths>,
+) -> Result<Client, AppError> {
+    database.with(|connection| tracker::add_client(connection, &paths.work_dir, &name))
+}
+
+#[tauri::command]
+pub async fn delete_client(id: i64, database: State<'_, Database>, paths: State<'_, Paths>) -> Result<(), AppError> {
+    database.with(|connection| tracker::delete_client(connection, &paths.work_dir, id))
+}
+
+#[tauri::command]
+pub async fn list_activities(database: State<'_, Database>) -> Result<Vec<Activity>, AppError> {
+    database.with(|connection| tracker::list_activities(connection))
+}
+
+#[tauri::command]
+pub async fn add_activity(name: String, database: State<'_, Database>) -> Result<Activity, AppError> {
+    database.with(|connection| tracker::add_activity(connection, &name))
+}
+
+#[tauri::command]
+pub async fn delete_activity(id: i64, database: State<'_, Database>) -> Result<(), AppError> {
+    database.with(|connection| tracker::delete_activity(connection, id))
 }

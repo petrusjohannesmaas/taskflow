@@ -5,7 +5,32 @@ use std::sync::Mutex;
 
 /// The migrations every module adds to, in order. `PRAGMA user_version` holds
 /// how many have been applied.
-pub const MIGRATIONS: &[&str] = &[];
+pub const MIGRATIONS: &[&str] = &[
+    // 1. Tracker. Deleting a client or an activity deletes its timeblocks. A
+    // name_key is the trimmed name in lower case, so "Acme" and "acme" clash.
+    "CREATE TABLE clients (
+         id INTEGER PRIMARY KEY,
+         name TEXT NOT NULL,
+         name_key TEXT NOT NULL UNIQUE
+     );
+     CREATE TABLE activities (
+         id INTEGER PRIMARY KEY,
+         name TEXT NOT NULL,
+         name_key TEXT NOT NULL UNIQUE
+     );
+     CREATE TABLE timeblocks (
+         id INTEGER PRIMARY KEY,
+         client_id INTEGER NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+         activity_id INTEGER NOT NULL REFERENCES activities (id) ON DELETE CASCADE,
+         date TEXT NOT NULL,
+         start_time TEXT NOT NULL,
+         end_time TEXT NOT NULL,
+         description TEXT NOT NULL DEFAULT '',
+         CHECK (end_time > start_time)
+     );
+     CREATE INDEX timeblocks_client_date ON timeblocks (client_id, date);
+     CREATE INDEX timeblocks_activity ON timeblocks (activity_id);",
+];
 
 /// The shared database, or the reason it could not be opened.
 pub struct Database(Result<Mutex<Connection>, String>);
@@ -16,11 +41,21 @@ impl Database {
     }
 
     /// Runs `f` with the connection, or returns the error from opening it.
-    pub fn with<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T, String>) -> Result<T, String> {
-        let connection = self.0.as_ref().map_err(String::clone)?;
-        let mut connection = connection.lock().map_err(|_| "The database lock is poisoned".to_string())?;
+    pub fn with<T, E: From<String>>(&self, f: impl FnOnce(&mut Connection) -> Result<T, E>) -> Result<T, E> {
+        let connection = self.0.as_ref().map_err(|e| E::from(e.clone()))?;
+        let mut connection =
+            connection.lock().map_err(|_| E::from("The database lock is poisoned".to_string()))?;
         f(&mut connection)
     }
+}
+
+/// An in-memory database with the real migrations, for tests.
+#[cfg(test)]
+pub fn open_memory() -> Connection {
+    let mut connection = Connection::open_in_memory().unwrap();
+    connection.pragma_update(None, "foreign_keys", true).unwrap();
+    migrate(&mut connection, MIGRATIONS).unwrap();
+    connection
 }
 
 /// Opens or creates the database at `path` and applies `migrations`.
@@ -194,7 +229,9 @@ mod tests {
         let dir = tempdir().unwrap();
         let database = Database::open(&dir.path().join("knipmes.db"));
         let answer = database
-            .with(|connection| connection.query_row("SELECT 41 + 1", [], |row| row.get::<_, i64>(0)).map_err(|e| e.to_string()))
+            .with(|connection| {
+                connection.query_row("SELECT 41 + 1", [], |row| row.get::<_, i64>(0)).map_err(|e| e.to_string())
+            })
             .unwrap();
         assert_eq!(answer, 42);
     }
@@ -206,7 +243,7 @@ mod tests {
         let blocker = dir.path().join("blocker");
         std::fs::write(&blocker, b"").unwrap();
         let database = Database::open(&blocker.join("knipmes.db"));
-        let error = database.with(|_| Ok(())).unwrap_err();
+        let error = database.with(|_| Ok::<(), String>(())).unwrap_err();
         assert!(!error.is_empty());
     }
 }

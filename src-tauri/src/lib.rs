@@ -4,6 +4,7 @@ pub mod error;
 pub mod paths;
 pub mod secrets;
 pub mod todoist;
+pub mod tracker;
 
 use tauri::Manager;
 
@@ -30,6 +31,12 @@ pub fn run() {
             commands::update_task,
             commands::complete_task,
             commands::delete_task,
+            commands::list_clients,
+            commands::add_client,
+            commands::delete_client,
+            commands::list_activities,
+            commands::add_activity,
+            commands::delete_activity,
         ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no
