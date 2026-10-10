@@ -250,4 +250,23 @@ describe('Reports', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('The database failed');
   });
+
+  it('goes back to the client on screen when loading another client fails', async () => {
+    mockIPC((cmd, args) => {
+      if (cmd === 'list_clients') return [acme, beta];
+      if (cmd === 'report_entries') {
+        if ((args as { clientId: number }).clientId === 2) throw { kind: 'storage', message: 'The database failed: disk I/O error' };
+        return entries;
+      }
+      return undefined;
+    });
+    await open();
+    await screen.findByLabelText('Report JSON');
+
+    await fireEvent.change(client(), { target: { value: '2' } });
+
+    expect((await screen.findByRole('alert')).textContent).toContain('The database failed');
+    expect(client().value).toBe('1');
+    expect(JSON.parse(screen.getByLabelText('Report JSON').textContent ?? '').client).toBe('Acme Ltd');
+  });
 });

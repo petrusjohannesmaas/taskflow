@@ -59,7 +59,10 @@
       entries = withMinutes(rows);
       shown = { client, from, to };
     } catch (e) {
-      if (ticket === latest) error = errorMessage(e);
+      if (ticket !== latest) return;
+      error = errorMessage(e);
+      // The table still belongs to the client on screen, so the dropdown goes back to it.
+      if (shown) clientId = shown.client.id;
     }
   }
 
