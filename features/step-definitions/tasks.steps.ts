@@ -67,6 +67,29 @@ When('I type {string} into the new task title', async (text: string) => {
   await typeInto($(TITLE), text);
 });
 
+When('I type {string} into the new task description', async (text: string) => {
+  await typeInto($('input[aria-label="Description"]'), text);
+});
+
+When('I type {string} into the new task time', async (text: string) => {
+  await typeInto($('input[aria-label="Time"]'), text);
+});
+
+When('I start editing the task {string}', async (title: string) => {
+  await (await row(title)).$(`button[aria-label="Edit ${title}"]`).click();
+});
+
+// The field is one of the edit form's "title", "description" and "time".
+When('I type {string} into the edit {word} field', async (text: string, field: string) => {
+  await typeInto($(`input[aria-label="Edit ${field}"]`), text);
+});
+
+When('I rename the task {string} to {string}', async (title: string, newTitle: string) => {
+  await (await row(title)).$(`button[aria-label="Edit ${title}"]`).click();
+  await typeInto($('input[aria-label="Edit title"]'), newTitle);
+  await button('Save').click();
+});
+
 When('I add the task {string}', async (title: string) => {
   await typeInto($(TITLE), title);
   await button('Add').click();

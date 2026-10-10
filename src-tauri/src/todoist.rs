@@ -126,7 +126,7 @@ impl TodoistClient {
             .await
             .map_err(|_| AppError::new(ErrorKind::Network, "Could not reach Todoist. Check the internet connection."))?;
         match response.status().as_u16() {
-            401 | 403 => Err(AppError::new(ErrorKind::RejectedKey, "Todoist rejected the API key")),
+            401 | 403 => Err(AppError::new(ErrorKind::RejectedKey, "Todoist rejected the API key.")),
             code if !response.status().is_success() => {
                 Err(AppError::new(ErrorKind::Network, format!("Todoist answered with an error (HTTP {code}).")))
             }
@@ -767,7 +767,7 @@ mod tests {
             let error = client(&server).delete_task("t1").await.unwrap_err();
 
             assert_eq!(error.kind, ErrorKind::RejectedKey, "{status}");
-            assert_eq!(error.message, "Todoist rejected the API key");
+            assert_eq!(error.message, "Todoist rejected the API key.");
         }
     }
 

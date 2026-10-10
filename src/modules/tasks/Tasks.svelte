@@ -95,6 +95,9 @@
       return;
     }
     const input = toInput(edit);
+    const task = tasks.find((t) => t.id === id);
+    // Sending the date back would turn a recurring task into a one-off.
+    if (task && edit.date === (task.date ?? '') && edit.time === (task.time ?? '')) input.keep_due = true;
     if (await change(() => updateTask(id, input))) editingId = null;
   }
 

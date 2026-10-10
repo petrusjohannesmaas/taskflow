@@ -218,6 +218,38 @@ describe('Tasks', () => {
     });
   });
 
+  it('asks to keep the due value when only the title or description is edited', async () => {
+    const { calls } = backend({ tasks: [milk] });
+    await ready();
+    await screen.findByText('Buy milk');
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit Buy milk' }));
+
+    await fireEvent.input(screen.getByLabelText('Edit title'), { target: { value: 'Buy oat milk' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByLabelText('Edit title')).toBeNull());
+    expect(calls.find((c) => c.cmd === 'update_task')?.args).toEqual({
+      id: 't1',
+      input: { title: 'Buy oat milk', description: 'Two litres', date: '2026-10-12', time: '09:30', keep_due: true },
+    });
+  });
+
+  it('does not keep the due value when only the time is edited', async () => {
+    const { calls } = backend({ tasks: [milk] });
+    await ready();
+    await screen.findByText('Buy milk');
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit Buy milk' }));
+
+    await fireEvent.input(screen.getByLabelText('Edit time'), { target: { value: '10:15' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByLabelText('Edit title')).toBeNull());
+    expect(calls.find((c) => c.cmd === 'update_task')?.args).toEqual({
+      id: 't1',
+      input: { title: 'Buy milk', description: 'Two litres', date: '2026-10-12', time: '10:15' },
+    });
+  });
+
   it('cancels an edit without calling the backend', async () => {
     const { calls } = backend({ tasks: [milk] });
     await ready();
@@ -300,12 +332,11 @@ describe('Tasks', () => {
   });
 
   it('points to Settings, API Keys when Todoist rejects the key', async () => {
-    backend({ failing: { list_tasks: { kind: 'rejected_key', message: 'Todoist rejected the API key' } } });
+    backend({ failing: { list_tasks: { kind: 'rejected_key', message: 'Todoist rejected the API key.' } } });
     render(Tasks, { subFeature });
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Todoist rejected the API key');
-    expect(alert.textContent).toContain('Settings, API Keys');
+    expect(alert.textContent).toBe('Todoist rejected the API key. Check the key in Settings, API Keys.');
   });
 
   it('shows the message when Todoist cannot be reached on opening, without claiming the Inbox is empty', async () => {

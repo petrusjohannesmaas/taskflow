@@ -14,6 +14,9 @@ export type TaskInput = {
   description: string | null;
   date: string | null;
   time: string | null;
+  // For an update: leave the task's due value as it is. A title or description
+  // edit sets it, so a recurring task keeps its recurrence.
+  keep_due?: boolean;
 };
 
 export const listTasks = () => call<Task[]>('list_tasks');

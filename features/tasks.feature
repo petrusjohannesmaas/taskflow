@@ -29,6 +29,23 @@ Feature: Tasks
       And I type "typing here" into the new task title
       Then Backspace and Escape in the focused field keep the module on the same screen
 
+    Scenario: Backspace in the new task description stays in the module
+      When I open Settings, API Keys
+      And I type the dummy key "dummy-key-0123" into the Todoist key field
+      And I click the Save button
+      And I open Tasks
+      And I type "typing here" into the new task description
+      Then Backspace and Escape in the focused field keep the module on the same screen
+
+    Scenario: Backspace in the new task time stays in the module
+      When I open Settings, API Keys
+      And I type the dummy key "dummy-key-0123" into the Todoist key field
+      And I click the Save button
+      And I open Tasks
+      And I choose the date 2031-03-14 in the new task form
+      And I type "09:30" into the new task time
+      Then Backspace and Escape in the focused field keep the module on the same screen
+
   Rule: With the Todoist account
 
     Background:
@@ -73,6 +90,26 @@ Feature: Tasks
       And I edit the task "[test] Before edit" to "[test] After edit" described "New notes" due 2031-04-02 at 16:45
       Then the Tasks list shows "[test] After edit" described "New notes" due 2031-04-02 at 16:45
       And Todoist shows "[test] After edit" due 2031-04-02 at 16:45
+
+    @todoist
+    Scenario: Renaming a task keeps its date and time
+      Given the Todoist Inbox has the task "[test] Keep my date" described "Notes" due 2031-03-14 at 09:30
+      When I open Tasks again
+      And I rename the task "[test] Keep my date" to "[test] Kept my date"
+      Then the Tasks list shows "[test] Kept my date" described "Notes" due 2031-03-14 at 09:30
+      And Todoist shows "[test] Kept my date" due 2031-03-14 at 09:30
+
+    @todoist
+    Scenario: Backspace in the edit fields stays in the module
+      Given the Todoist Inbox has the task "[test] Edit keys" described "Notes" due 2031-03-14 at 09:30
+      When I open Tasks again
+      And I start editing the task "[test] Edit keys"
+      And I type "typing here" into the edit title field
+      Then Backspace and Escape in the focused field keep the module on the same screen
+      When I type "typing here" into the edit description field
+      Then Backspace and Escape in the focused field keep the module on the same screen
+      When I type "09:30" into the edit time field
+      Then Backspace and Escape in the focused field keep the module on the same screen
 
     @todoist
     Scenario: Clearing a task's date
