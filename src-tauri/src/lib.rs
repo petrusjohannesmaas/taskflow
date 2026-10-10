@@ -3,6 +3,7 @@ pub mod db;
 pub mod error;
 pub mod paths;
 pub mod secrets;
+pub mod todoist;
 
 use tauri::Manager;
 
@@ -24,6 +25,11 @@ pub fn run() {
             commands::todoist_key_status,
             commands::save_todoist_key,
             commands::remove_todoist_key,
+            commands::list_tasks,
+            commands::add_task,
+            commands::update_task,
+            commands::complete_task,
+            commands::delete_task,
         ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no
