@@ -65,6 +65,8 @@ To add a module, create its folder with the same two kinds of file and add it to
 
 A module always opens on its first sub-feature. Going back selects the module the user left.
 
+Hovering selects a menu item on `mousemove`, not `mouseenter`. WebDriver only sends `mousemove`, and a resting mouse never undoes a keyboard choice. `navigation.activate()` handles both a click and Enter: Quit calls `platform.quit()` at once, with no confirmation.
+
 Screen changes use Svelte's `fly` transition: a 150 ms fade with an 8 px slide. When `prefersReducedMotion.current` from `svelte/motion` is true, the duration is 0.
 
 ## Theming
@@ -112,7 +114,9 @@ Components never import `@tauri-apps/*` directly.
 - `npm run test:e2e` first builds with `VITE_E2E=1 npm run tauri build -- --debug --no-bundle`. `VITE_E2E` makes `main.ts` import `@wdio/tauri-plugin`, and normal builds leave it out. Then it runs `GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts` against `src-tauri/target/debug/knipmes`.
 - `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver` register only under `#[cfg(debug_assertions)]`, and `capabilities/wdio.json` grants `wdio:default` and `wdio-webdriver:default`.
 - WebdriverIO stays on 9.x, because `@wdio/tauri-service` 1.5.0 needs `webdriverio` ^9. Every `@wdio/*` package is pinned to ^9.32.0, and `@wdio/tauri-service` to ^1.5.0. The service uses the embedded driver, its default.
-- Scenarios that need a fresh app start a new session with `browser.reloadSession()`. `browser.tauri.mock()` is only for states the real backend can't easily reach, such as Quit, which would end the session.
+- Each scenario starts with `browser.refresh()`, which resets the in-memory navigation state the way a fresh start does.
+- The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. Quit scenarios carry the `@closes-app` tag, and an `After` hook relaunches the app for them. `restartApp()` serves the scenarios that check a restart. `wdio.conf.ts` stops relaunched apps in `onComplete`.
+- `browser.tauri.mock()` can't intercept the app's own Tauri calls: the plugin patches `window.__TAURI__.core.invoke`, but the bundled `@tauri-apps/api` calls `window.__TAURI_INTERNALS__.invoke`. Tests therefore drive the real backend, Quit included.
 - `src/test/setup.ts` clears the IPC mocks after each test and stubs `matchMedia` and `Element.prototype.animate`, which jsdom lacks.
 
 ## Decisions
