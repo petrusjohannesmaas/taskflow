@@ -59,7 +59,14 @@ export async function expectingExit(command: () => Promise<unknown>) {
 
 export async function launchApp() {
   const child = spawn(APP_BINARY, [], {
-    env: { ...process.env, TAURI_WEBDRIVER_PORT: String(EMBEDDED_PORT), WDIO_EMBEDDED_SERVER: 'true' },
+    // KNIPMES_E2E_DIR keeps the relaunched app on the same temporary data and
+    // Work folders as the one the service started.
+    env: {
+      ...process.env,
+      KNIPMES_E2E_DIR: process.env.KNIPMES_E2E_DIR,
+      TAURI_WEBDRIVER_PORT: String(EMBEDDED_PORT),
+      WDIO_EMBEDDED_SERVER: 'true',
+    },
     stdio: ['ignore', openSync(RELAUNCHED_LOG, 'a'), openSync(RELAUNCHED_LOG, 'a')],
     detached: true,
   });

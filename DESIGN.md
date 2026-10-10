@@ -136,7 +136,7 @@ Commands:
 
 ## Data
 
-All modules share one database, `knipmes.db` in the app data folder. `PRAGMA user_version` holds the number of migrations applied, and each module adds its migrations to one numbered list in `db.rs`. Before the app applies pending migrations to an existing file, it copies the file to `knipmes.db.bak`, replacing any older copy. It runs the migrations in one transaction. Every connection sets `PRAGMA foreign_keys = ON`.
+All modules share one database, `knipmes.db` in the app data folder. `PRAGMA user_version` holds the number of migrations applied, and each module adds its migrations to one numbered list in `db.rs`. Before the app applies pending migrations to an existing file, it copies the file to `knipmes.db.bak`, replacing any older copy. It runs the migrations in one transaction, so a failed one leaves the file as it was. A file whose version is higher than the app's migration list is refused, because it came from a newer app. Every connection sets `PRAGMA foreign_keys = ON`.
 
 Tracker tables:
 
