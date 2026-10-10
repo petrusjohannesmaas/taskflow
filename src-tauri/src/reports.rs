@@ -3,7 +3,7 @@
 //! rows and writes the file.
 
 use crate::error::AppError;
-use crate::tracker;
+use crate::tracker::{self, client_name, db_error};
 use chrono::NaiveDate;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -47,10 +47,6 @@ pub fn report_entries(connection: &Connection, client_id: i64, from: &str, to: &
     rows.collect::<Result<_, _>>().map_err(db_error)
 }
 
-fn db_error(error: rusqlite::Error) -> AppError {
-    AppError::storage(format!("The database failed: {error}"))
-}
-
 /// Parses `YYYY-MM-DD` strictly, so "2026-1-1" and "../x" are refused.
 fn parse_date(text: &str, which: &str) -> Result<NaiveDate, AppError> {
     Some(text)
@@ -65,12 +61,6 @@ fn check_window(from: &str, to: &str) -> Result<(NaiveDate, NaiveDate), AppError
         return Err(AppError::invalid("The end date can't be before the start date."));
     }
     Ok((from, to))
-}
-
-fn client_name(connection: &Connection, client_id: i64) -> Result<String, AppError> {
-    connection
-        .query_row("SELECT name FROM clients WHERE id = ?1", [client_id], |row| row.get(0))
-        .map_err(|_| AppError::invalid("That client no longer exists."))
 }
 
 /// Writes `contents` to `<work>/<client>/Time/<from>_<to>.csv`, replacing a
@@ -334,6 +324,25 @@ mod tests {
         fs::write(&time, "in the way").unwrap();
 
         let error = setup.save("2026-10-01", "2026-10-10", "csv").unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Storage);
+    }
+
+    #[test]
+    fn a_database_failure_while_saving_a_csv_is_a_storage_error() {
+        let work = tempdir().unwrap();
+        let broken = Connection::open_in_memory().unwrap();
+
+        let error = save_report_csv(&broken, work.path(), 1, "2026-10-01", "2026-10-10", "x").unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Storage);
+    }
+
+    #[test]
+    fn a_database_failure_while_listing_entries_is_a_storage_error() {
+        let broken = Connection::open_in_memory().unwrap();
+
+        let error = report_entries(&broken, 1, "2026-10-01", "2026-10-10").unwrap_err();
 
         assert_eq!(error.kind, ErrorKind::Storage);
     }

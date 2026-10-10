@@ -1,6 +1,5 @@
-//! Clients, activities and the `Time` folder each client gets under the Work
-//! folder. Timeblocks have a table here because deletes cascade to them. Their
-//! commands come with the timeblock form.
+//! Clients, activities, timeblocks and the `Time` folder each client gets under
+//! the Work folder. Timeblocks have a table here because deletes cascade to them.
 
 use crate::error::AppError;
 use chrono::{NaiveDate, NaiveTime};
@@ -26,8 +25,24 @@ pub struct Activity {
     pub timeblocks: i64,
 }
 
-fn db_error(error: rusqlite::Error) -> AppError {
+pub(crate) fn db_error(error: rusqlite::Error) -> AppError {
     AppError::storage(format!("The database failed: {error}"))
+}
+
+/// A lookup that found no row says the thing no longer exists. Any other
+/// failure is the real database error.
+fn missing_row(error: rusqlite::Error, what: &str) -> AppError {
+    match error {
+        rusqlite::Error::QueryReturnedNoRows => AppError::invalid(format!("That {what} no longer exists.")),
+        other => db_error(other),
+    }
+}
+
+/// The name of the client with this id.
+pub(crate) fn client_name(connection: &Connection, id: i64) -> Result<String, AppError> {
+    connection
+        .query_row("SELECT name FROM clients WHERE id = ?1", [id], |row| row.get(0))
+        .map_err(|error| missing_row(error, "client"))
 }
 
 /// The lower-case form two names are compared by, so "Acme" and "acme" clash.
@@ -110,9 +125,7 @@ pub fn list_clients(connection: &Connection) -> Result<Vec<Client>, AppError> {
 /// If the folder can't be deleted, nothing changes.
 pub fn delete_client(connection: &mut Connection, work_dir: &Path, id: i64) -> Result<(), AppError> {
     let transaction = connection.transaction().map_err(db_error)?;
-    let name: String = transaction
-        .query_row("SELECT name FROM clients WHERE id = ?1", [id], |row| row.get(0))
-        .map_err(|_| AppError::invalid("That client no longer exists."))?;
+    let name = client_name(&transaction, id)?;
     // The name was checked when the client was added. Checking it again keeps a
     // damaged row from pointing the delete outside the Work folder.
     check_folder_name(&name)?;
@@ -223,7 +236,7 @@ fn timeblock_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Timeblock> {
 fn get_timeblock(connection: &Connection, id: i64) -> Result<Timeblock, AppError> {
     connection
         .query_row(&format!("{TIMEBLOCK_SELECT} WHERE t.id = ?1"), [id], timeblock_from_row)
-        .map_err(|_| AppError::invalid("That timeblock no longer exists."))
+        .map_err(|error| missing_row(error, "timeblock"))
 }
 
 /// A real calendar day written `YYYY-MM-DD`.
@@ -318,6 +331,11 @@ mod tests {
     use crate::db;
     use crate::error::ErrorKind;
     use std::fs;
+
+    /// A connection with no tables, so every query fails the way a damaged file would.
+    fn broken_connection() -> Connection {
+        Connection::open_in_memory().unwrap()
+    }
     use std::os::unix::fs::PermissionsExt;
     use tempfile::{tempdir, TempDir};
 
@@ -896,5 +914,21 @@ mod tests {
 
         assert_eq!(list_clients(&setup.connection).unwrap()[0].timeblocks, 2);
         assert_eq!(list_activities(&setup.connection).unwrap()[0].timeblocks, 2);
+    }
+
+    #[test]
+    fn a_database_failure_while_deleting_a_client_is_a_storage_error() {
+        let work = tempdir().unwrap();
+
+        let error = delete_client(&mut broken_connection(), work.path(), 1).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Storage);
+    }
+
+    #[test]
+    fn a_database_failure_while_reading_a_timeblock_is_a_storage_error() {
+        let error = get_timeblock(&broken_connection(), 1).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Storage);
     }
 }
