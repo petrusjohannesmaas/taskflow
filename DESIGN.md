@@ -133,7 +133,7 @@ Commands:
 
 | Area | Commands |
 |---|---|
-| Todoist key | `todoist_key_status` returns whether a key is saved and never the key. `save_todoist_key`. `remove_todoist_key`. |
+| Todoist key | `todoist_key_status` returns whether a key is saved and never the key. `save_todoist_key`. `remove_todoist_key`. If reading the status fails, Settings, API Keys shows the error with a Retry button. |
 | Tasks | `list_tasks`, `add_task`, `update_task`, `complete_task`, `delete_task`. |
 | Tracker | `list_clients`, `add_client`, `delete_client`, `list_activities`, `add_activity`, `delete_activity`, `list_timeblocks`, `add_timeblock`, `update_timeblock`, `delete_timeblock`. |
 | Reports | `report_entries`, `save_report_csv`. |
@@ -157,9 +157,9 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - `GET /tasks?project_id=<inbox>` lists tasks. `POST /tasks` creates one in the Inbox. `POST /tasks/{id}` updates, `POST /tasks/{id}/close` completes and `DELETE /tasks/{id}` deletes.
 - A date alone is sent as `due_date` (`YYYY-MM-DD`). A date and time is sent as `due_datetime` in UTC, converted from this computer's time zone, such as `2026-10-12T12:30:00Z`. Clearing the date sends `due_string: "no date"`.
 - The live API puts the due value in `due.date`: `YYYY-MM-DD` for a date, or a full moment such as `2031-03-14T07:30:00Z` for a date and time. It sends no `datetime` key, so the client reads `datetime` when present and `date` otherwise. A moment with `Z` or an offset is converted to local time for display. One without is a floating time and is shown as it is.
-- `update_task` sends a due value only when the caller asks to change the date or time. A title or description edit leaves the due value alone, so a recurring task keeps its recurrence. The screen asks for a due change only when the user changed the date or time.
+- `update_task` sends a due value only when the caller asks to change the date or time. A title or description edit leaves the due value alone, so a recurring task keeps its recurrence. The command takes this as the `keep_due` field of `TaskInput`. The Tasks screen sets `keep_due` when the edit form's date and time still match the task, and leaves it out when either changed.
 - Building the HTTP client returns an error when it fails. It never falls back to a client with no timeout.
-- A request that Todoist rejects, or that cannot connect, becomes an error message with the HTTP status when there is one. A 401 or 403 becomes "Todoist rejected the API key".
+- A request that Todoist rejects, or that cannot connect, becomes an error message with the HTTP status when there is one. A 401 or 403 becomes "Todoist rejected the API key.", and Tasks adds "Check the key in Settings, API Keys." after it.
 
 ## Tracker
 
@@ -176,6 +176,7 @@ A timeblock's duration is worked out from its times and never stored. A report w
 
 `report_entries(client_id, from, to)` returns that client's timeblocks with their activity names, oldest first, for the days from `from` to `to`. It refuses an end date before the start date. The screen works out the per-activity totals, the pie slices, the JSON text and the CSV text from those entries in plain TypeScript functions, so the table, the JSON and the CSV always agree.
 
+- When loading a different client fails, the dropdown returns to the client the table shows. A refused date window stays in its field, and the table and Save CSV keep the last window that loaded.
 - The JSON is `{ client, from, to, total_minutes, entries: [{ date, start, end, minutes, activity, description }] }`.
 - The CSV has the header `Date,Start,End,Minutes,Activity,Description`, then one row per entry. A field containing a comma, a quote or a line break is quoted, with quotes doubled.
 - `save_report_csv(client_id, from, to, contents)` builds the file name itself, `<from>_<to>.csv`, from the two validated dates. It recreates the client's `Time` folder when it is missing, replaces any file of that name, and returns the path. The screen never supplies a path or a file name.
