@@ -1,0 +1,53 @@
+/* Scan src/ only, so Tailwind skips the imported project folders. */
+@import 'tailwindcss' source('./');
+
+/* Shared by every theme. Values from libadwaita 1.7 (base.css). */
+:root {
+  --accent-bg-color: #3584e4;
+  --accent-fg-color: #ffffff;
+  --border-opacity: 15%;
+  --dim-opacity: 55%;
+  --border-color: color-mix(in srgb, var(--window-fg-color) var(--border-opacity), transparent);
+  --dim-fg-color: color-mix(in srgb, var(--window-fg-color) var(--dim-opacity), transparent);
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+
+  --color-window: var(--window-bg-color);
+  --color-window-fg: var(--window-fg-color);
+  --color-view: var(--view-bg-color);
+  --color-view-fg: var(--view-fg-color);
+  --color-sidebar: var(--sidebar-bg-color);
+  --color-sidebar-fg: var(--sidebar-fg-color);
+  --color-sidebar-border: var(--sidebar-border-color);
+  --color-card: var(--card-bg-color);
+  --color-card-fg: var(--card-fg-color);
+  --color-popover: var(--popover-bg-color);
+  --color-popover-fg: var(--popover-fg-color);
+  --color-dim: var(--dim-fg-color);
+  --color-border: var(--border-color);
+  --color-accent: var(--accent-color);
+  --color-accent-bg: var(--accent-bg-color);
+  --color-accent-fg: var(--accent-fg-color);
+}
+
+@layer base {
+  body {
+    background-color: var(--window-bg-color);
+    color: var(--window-fg-color);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-bg-color);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    background-color: var(--accent-bg-color);
+    color: var(--accent-fg-color);
+  }
+}
