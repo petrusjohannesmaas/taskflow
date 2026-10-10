@@ -35,13 +35,22 @@ src/
   assets/                    hero.webp, brand/wordmark.svg, brand/k.svg
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
   test/fake-store.ts         a fake store for component tests
-src-tauri/
-  src/lib.rs                 Tauri builder, plugins, debug-only test plugins
-  capabilities/default.json  app permissions
-  capabilities/wdio.json     test plugin permissions
-  app-icon.svg               source for the generated icons/ folder
 features/                    Gherkin files, with step definitions in features/step-definitions/
+  step-definitions/app.ts     launching, closing and restarting the app between scenarios
 scripts/                     logo generator and desktop entry installer
+vite.config.ts               Vite, with the Tailwind and Svelte plugins, and the Vitest config
+wdio.conf.ts                 the WebdriverIO config, sharing the binary path with the steps
+src-tauri/
+  Cargo.toml                 package, dependencies, and the optional `wdio` feature
+  build.rs                   Tauri build script
+  src/main.rs                the binary entry point, which calls knipmes_lib::run
+  src/lib.rs                 Tauri builder, plugins, wdio plugins behind the feature
+  tauri.conf.json            window, bundle and security config
+  tauri.wdio.json            config merged into e2e builds only, adding the wdio capability
+  capabilities/default.json  app permissions, used by every build
+  capabilities/wdio.json     test plugin permissions, applied only to e2e builds
+  app-icon.svg               source for the generated icons/ folder
+  icons/                     the generated icon set
 ```
 
 ## Modules

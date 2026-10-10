@@ -44,7 +44,11 @@
     </ul>
 
     <p class="mt-auto text-xs text-dim">
-      {#await version then value}v{value}{/await}
+      {#await version}
+      <span></span>
+    {:then value}v{value}{:catch}
+      <span title="The app version could not be read">v?</span>
+    {/await}
     </p>
   </nav>
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockIPC } from '@tauri-apps/api/mocks';
 import { fakeStore } from '../test/fake-store';
 
 // Fresh modules per test, so each test gets its own LazyStore.
@@ -85,5 +86,47 @@ describe('settings', () => {
     await settings.setTheme('light');
 
     expect(store.paths).toEqual(['settings.json']);
+  });
+
+  it('reports a failed save instead of swallowing it', async () => {
+    mockIPC((cmd) => {
+      if (cmd === 'plugin:store|load') return 1;
+      if (cmd === 'plugin:store|get') return [null, false];
+      if (cmd === 'plugin:store|save') throw new Error('disk full');
+      return null;
+    });
+    await settings.load();
+
+    // The change still applies, and the failure reaches the caller, which
+    // logs it rather than losing it.
+    const saving = settings.setTheme('light');
+    expect(settings.theme).toBe('light');
+    await expect(saving).rejects.toThrow('disk full');
+  });
+
+  it('keeps saving after a failure, and reports the failure', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let failNext = true;
+    mockIPC((cmd) => {
+      if (cmd === 'plugin:store|load') return 1;
+      if (cmd === 'plugin:store|get') return [null, false];
+      if (cmd === 'plugin:store|save') {
+        if (failNext) {
+          failNext = false;
+          throw new Error('disk full');
+        }
+        return null;
+      }
+      return null;
+    });
+    await settings.load();
+
+    const first = settings.setTheme('light').catch(() => {});
+    const second = settings.setAccent('teal');
+    await Promise.all([first, second]);
+
+    // The failure is logged, and the queued save after it still runs.
+    expect(errors).toHaveBeenCalledWith('Could not save settings', expect.any(Error));
+    expect(settings.accent).toBe('teal');
   });
 });

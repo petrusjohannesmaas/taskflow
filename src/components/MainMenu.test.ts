@@ -78,4 +78,29 @@ describe('MainMenu', () => {
     await fireEvent.click(item('Quit'));
     await vi.waitFor(() => expect(calls).toContain('plugin:app|exit'));
   });
+
+  it('reports a failed quit instead of discarding it', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockIPC((cmd) => {
+      if (cmd === 'plugin:app|version') return '0.1.0';
+      if (cmd === 'plugin:app|exit') throw new Error('exit refused');
+      return null;
+    });
+    render(MainMenu);
+
+    await fireEvent.click(item('Quit'));
+    await vi.waitFor(() =>
+      expect(errors).toHaveBeenCalledWith('Could not quit', expect.any(Error)),
+    );
+  });
+
+  it('shows a placeholder when the app version cannot be read', async () => {
+    mockIPC((cmd) => {
+      if (cmd === 'plugin:app|version') throw new Error('no version');
+      return null;
+    });
+    render(MainMenu);
+
+    await vi.waitFor(() => expect(screen.getByTitle('The app version could not be read')).toBeTruthy());
+  });
 });

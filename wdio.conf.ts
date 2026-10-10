@@ -1,6 +1,6 @@
 import '@wdio/tauri-service';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { RELAUNCHED_PIDS } from './features/step-definitions/app';
+import { APP_BINARY, RELAUNCHED_PIDS } from './features/step-definitions/app';
 
 // Stops the apps that scenarios relaunched after closing or restarting the
 // one the service started.
@@ -22,7 +22,7 @@ const capabilities = [
   {
     browserName: 'tauri',
     'tauri:options': {
-      application: './src-tauri/target/debug/knipmes',
+      application: APP_BINARY,
     },
   },
 ] as unknown as WebdriverIO.Capabilities[];
