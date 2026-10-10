@@ -3,8 +3,9 @@
 //! commands come with the timeblock form.
 
 use crate::error::AppError;
+use chrono::{NaiveDate, NaiveTime};
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -172,6 +173,143 @@ pub fn delete_activity(connection: &mut Connection, id: i64) -> Result<(), AppEr
         return Err(AppError::invalid("That activity no longer exists."));
     }
     Ok(())
+}
+
+/// A timeblock with the names of its client and activity. `date` is
+/// `YYYY-MM-DD`, and `start` and `end` are `HH:MM`, all as typed with no time zone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Timeblock {
+    pub id: i64,
+    pub client_id: i64,
+    pub client: String,
+    pub activity_id: i64,
+    pub activity: String,
+    pub date: String,
+    pub start: String,
+    pub end: String,
+    pub description: String,
+}
+
+/// What the form sends to add a timeblock or to replace one.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TimeblockInput {
+    pub client_id: i64,
+    pub activity_id: i64,
+    pub date: String,
+    pub start: String,
+    pub end: String,
+    pub description: String,
+}
+
+const TIMEBLOCK_SELECT: &str = "SELECT t.id, t.client_id, c.name, t.activity_id, a.name, t.date, t.start_time, t.end_time, t.description
+     FROM timeblocks t
+     JOIN clients c ON c.id = t.client_id
+     JOIN activities a ON a.id = t.activity_id";
+
+fn timeblock_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Timeblock> {
+    Ok(Timeblock {
+        id: row.get(0)?,
+        client_id: row.get(1)?,
+        client: row.get(2)?,
+        activity_id: row.get(3)?,
+        activity: row.get(4)?,
+        date: row.get(5)?,
+        start: row.get(6)?,
+        end: row.get(7)?,
+        description: row.get(8)?,
+    })
+}
+
+fn get_timeblock(connection: &Connection, id: i64) -> Result<Timeblock, AppError> {
+    connection
+        .query_row(&format!("{TIMEBLOCK_SELECT} WHERE t.id = ?1"), [id], timeblock_from_row)
+        .map_err(|_| AppError::invalid("That timeblock no longer exists."))
+}
+
+/// A real calendar day written `YYYY-MM-DD`.
+fn check_date(text: &str) -> Result<(), AppError> {
+    let valid = text.len() == 10 && NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok();
+    if valid { Ok(()) } else { Err(AppError::invalid("The date must be a real day in the form YYYY-MM-DD.")) }
+}
+
+/// A time written `HH:MM` in 24-hour form, with both parts padded to two digits.
+fn check_time(text: &str, which: &str) -> Result<(), AppError> {
+    let valid = text.len() == 5 && NaiveTime::parse_from_str(text, "%H:%M").is_ok();
+    if valid {
+        Ok(())
+    } else {
+        Err(AppError::invalid(format!("The {which} time must be in 24-hour form, such as 09:30.")))
+    }
+}
+
+fn exists(connection: &Connection, table: &str, id: i64) -> Result<bool, AppError> {
+    // `table` is always a literal from this file.
+    connection
+        .query_row(&format!("SELECT count(*) FROM {table} WHERE id = ?1"), [id], |row| row.get::<_, i64>(0))
+        .map(|count| count > 0)
+        .map_err(db_error)
+}
+
+/// Checks the input and returns the trimmed description. Times are zero-padded,
+/// so comparing them as text compares them as times.
+fn check_timeblock(connection: &Connection, input: &TimeblockInput) -> Result<String, AppError> {
+    check_date(&input.date)?;
+    check_time(&input.start, "start")?;
+    check_time(&input.end, "end")?;
+    if input.end <= input.start {
+        return Err(AppError::invalid("The end time must be after the start time."));
+    }
+    if !exists(connection, "clients", input.client_id)? {
+        return Err(AppError::invalid("That client no longer exists."));
+    }
+    if !exists(connection, "activities", input.activity_id)? {
+        return Err(AppError::invalid("That activity no longer exists."));
+    }
+    Ok(input.description.trim().to_string())
+}
+
+pub fn add_timeblock(connection: &mut Connection, input: &TimeblockInput) -> Result<Timeblock, AppError> {
+    let description = check_timeblock(connection, input)?;
+    connection
+        .execute(
+            "INSERT INTO timeblocks (client_id, activity_id, date, start_time, end_time, description)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            (input.client_id, input.activity_id, &input.date, &input.start, &input.end, description),
+        )
+        .map_err(db_error)?;
+    get_timeblock(connection, connection.last_insert_rowid())
+}
+
+pub fn update_timeblock(connection: &mut Connection, id: i64, input: &TimeblockInput) -> Result<Timeblock, AppError> {
+    let description = check_timeblock(connection, input)?;
+    let changed = connection
+        .execute(
+            "UPDATE timeblocks SET client_id = ?1, activity_id = ?2, date = ?3, start_time = ?4, end_time = ?5, description = ?6
+             WHERE id = ?7",
+            (input.client_id, input.activity_id, &input.date, &input.start, &input.end, description, id),
+        )
+        .map_err(db_error)?;
+    if changed == 0 {
+        return Err(AppError::invalid("That timeblock no longer exists."));
+    }
+    get_timeblock(connection, id)
+}
+
+pub fn delete_timeblock(connection: &mut Connection, id: i64) -> Result<(), AppError> {
+    let deleted = connection.execute("DELETE FROM timeblocks WHERE id = ?1", [id]).map_err(db_error)?;
+    if deleted == 0 {
+        return Err(AppError::invalid("That timeblock no longer exists."));
+    }
+    Ok(())
+}
+
+/// Every timeblock, newest first by date and then by start time.
+pub fn list_timeblocks(connection: &Connection) -> Result<Vec<Timeblock>, AppError> {
+    let mut statement = connection
+        .prepare(&format!("{TIMEBLOCK_SELECT} ORDER BY t.date DESC, t.start_time DESC, t.id DESC"))
+        .map_err(db_error)?;
+    let rows = statement.query_map([], timeblock_from_row).map_err(db_error)?;
+    rows.collect::<Result<_, _>>().map_err(db_error)
 }
 
 #[cfg(test)]
@@ -554,5 +692,209 @@ mod tests {
         let mut setup = Setup::new();
 
         assert_eq!(delete_activity(&mut setup.connection, 42).unwrap_err().kind, ErrorKind::Invalid);
+    }
+
+    fn input(client: &Client, activity: &Activity, date: &str, start: &str, end: &str) -> TimeblockInput {
+        TimeblockInput {
+            client_id: client.id,
+            activity_id: activity.id,
+            date: date.into(),
+            start: start.into(),
+            end: end.into(),
+            description: "Notes".into(),
+        }
+    }
+
+    fn with_client_and_activity() -> (Setup, Client, Activity) {
+        let mut setup = Setup::new();
+        let client = setup.add("Acme").unwrap();
+        let activity = add_activity(&mut setup.connection, "Design").unwrap();
+        (setup, client, activity)
+    }
+
+    #[test]
+    fn adds_a_timeblock_with_the_names_of_its_client_and_activity() {
+        let (mut setup, client, activity) = with_client_and_activity();
+
+        let block = add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "09:00", "11:30")).unwrap();
+
+        assert_eq!(
+            block,
+            Timeblock {
+                id: block.id,
+                client_id: client.id,
+                client: "Acme".into(),
+                activity_id: activity.id,
+                activity: "Design".into(),
+                date: "2026-10-10".into(),
+                start: "09:00".into(),
+                end: "11:30".into(),
+                description: "Notes".into(),
+            }
+        );
+        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [block]);
+    }
+
+    #[test]
+    fn the_description_may_be_empty_and_is_trimmed() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        let mut empty = input(&client, &activity, "2026-10-10", "09:00", "10:00");
+        empty.description = "   ".into();
+        assert_eq!(add_timeblock(&mut setup.connection, &empty).unwrap().description, "");
+
+        let mut padded = input(&client, &activity, "2026-10-10", "10:00", "11:00");
+        padded.description = "  Wrote the spec \n".into();
+        assert_eq!(add_timeblock(&mut setup.connection, &padded).unwrap().description, "Wrote the spec");
+    }
+
+    #[test]
+    fn refuses_a_bad_date_and_saves_nothing() {
+        let (mut setup, client, activity) = with_client_and_activity();
+
+        for date in ["2026-02-30", "2026-13-01", "2026-1-5", "10/10/2026", "", "../x", "2026-10-10 "] {
+            let error = add_timeblock(&mut setup.connection, &input(&client, &activity, date, "09:00", "10:00")).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::Invalid, "{date:?}");
+            assert!(error.message.to_lowercase().contains("date"), "{date:?}: {}", error.message);
+        }
+        assert_eq!(setup.timeblock_count(), 0);
+    }
+
+    #[test]
+    fn refuses_a_bad_time_and_saves_nothing() {
+        let (mut setup, client, activity) = with_client_and_activity();
+
+        for (start, end) in [("9:00", "10:00"), ("09:00", "24:00"), ("24:00", "24:01"), ("09:60", "10:00"), ("ab:cd", "10:00"), ("09:00", "10:00:00"), ("", "10:00"), ("09:00", "")] {
+            let error = add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", start, end)).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::Invalid, "{start:?} {end:?}");
+            assert!(error.message.to_lowercase().contains("time"), "{start:?} {end:?}: {}", error.message);
+        }
+        assert_eq!(setup.timeblock_count(), 0);
+    }
+
+    #[test]
+    fn the_end_must_be_after_the_start() {
+        let (mut setup, client, activity) = with_client_and_activity();
+
+        for (start, end) in [("10:00", "10:00"), ("10:00", "09:59"), ("23:59", "00:00")] {
+            let error = add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", start, end)).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::Invalid, "{start} {end}");
+            assert!(error.message.contains("after"), "{}", error.message);
+        }
+        assert_eq!(setup.timeblock_count(), 0);
+        // A block ending at 23:59 is the latest one allowed.
+        add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "23:00", "23:59")).unwrap();
+    }
+
+    #[test]
+    fn needs_an_existing_client_and_activity() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        let mut unknown_client = input(&client, &activity, "2026-10-10", "09:00", "10:00");
+        unknown_client.client_id = 999;
+        let mut unknown_activity = input(&client, &activity, "2026-10-10", "09:00", "10:00");
+        unknown_activity.activity_id = 999;
+
+        let first = add_timeblock(&mut setup.connection, &unknown_client).unwrap_err();
+        let second = add_timeblock(&mut setup.connection, &unknown_activity).unwrap_err();
+
+        assert_eq!((first.kind, second.kind), (ErrorKind::Invalid, ErrorKind::Invalid));
+        assert!(first.message.contains("client"), "{}", first.message);
+        assert!(second.message.contains("activity"), "{}", second.message);
+        assert_eq!(setup.timeblock_count(), 0);
+    }
+
+    #[test]
+    fn lists_the_newest_first_by_date_then_start_time() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        for (date, start, end) in [
+            ("2026-10-09", "15:00", "16:00"),
+            ("2026-10-10", "09:00", "10:00"),
+            ("2026-10-10", "13:00", "14:00"),
+            ("2026-10-08", "08:00", "09:00"),
+        ] {
+            add_timeblock(&mut setup.connection, &input(&client, &activity, date, start, end)).unwrap();
+        }
+
+        let order: Vec<_> =
+            list_timeblocks(&setup.connection).unwrap().into_iter().map(|b| (b.date, b.start)).collect();
+
+        assert_eq!(
+            order,
+            [
+                ("2026-10-10".to_string(), "13:00".to_string()),
+                ("2026-10-10".to_string(), "09:00".to_string()),
+                ("2026-10-09".to_string(), "15:00".to_string()),
+                ("2026-10-08".to_string(), "08:00".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn overlapping_timeblocks_are_allowed() {
+        let (mut setup, client, activity) = with_client_and_activity();
+
+        add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "09:00", "11:00")).unwrap();
+        add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "10:00", "12:00")).unwrap();
+
+        assert_eq!(setup.timeblock_count(), 2);
+    }
+
+    #[test]
+    fn updates_every_field_and_keeps_the_id() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        let other = setup.add("Beta").unwrap();
+        let review = add_activity(&mut setup.connection, "Review").unwrap();
+        let block = add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "09:00", "10:00")).unwrap();
+        let mut changed = input(&other, &review, "2026-10-11", "13:15", "14:45");
+        changed.description = "Changed".into();
+
+        let updated = update_timeblock(&mut setup.connection, block.id, &changed).unwrap();
+
+        assert_eq!(updated.id, block.id);
+        assert_eq!((updated.client.as_str(), updated.activity.as_str()), ("Beta", "Review"));
+        assert_eq!((updated.date.as_str(), updated.start.as_str(), updated.end.as_str()), ("2026-10-11", "13:15", "14:45"));
+        assert_eq!(updated.description, "Changed");
+        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [updated]);
+    }
+
+    #[test]
+    fn an_invalid_update_changes_nothing() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        let block = add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "09:00", "10:00")).unwrap();
+
+        let error = update_timeblock(&mut setup.connection, block.id, &input(&client, &activity, "2026-10-10", "10:00", "09:00")).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Invalid);
+        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [block]);
+    }
+
+    #[test]
+    fn updating_an_unknown_timeblock_is_an_error() {
+        let (mut setup, client, activity) = with_client_and_activity();
+
+        let error = update_timeblock(&mut setup.connection, 42, &input(&client, &activity, "2026-10-10", "09:00", "10:00")).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Invalid);
+    }
+
+    #[test]
+    fn deletes_one_timeblock_and_only_that_one() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        let keep = add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "09:00", "10:00")).unwrap();
+        let drop = add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "11:00", "12:00")).unwrap();
+
+        delete_timeblock(&mut setup.connection, drop.id).unwrap();
+
+        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [keep]);
+        assert_eq!(delete_timeblock(&mut setup.connection, drop.id).unwrap_err().kind, ErrorKind::Invalid);
+    }
+
+    #[test]
+    fn the_counts_on_clients_and_activities_follow_the_timeblocks() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "09:00", "10:00")).unwrap();
+        add_timeblock(&mut setup.connection, &input(&client, &activity, "2026-10-10", "11:00", "12:00")).unwrap();
+
+        assert_eq!(list_clients(&setup.connection).unwrap()[0].timeblocks, 2);
+        assert_eq!(list_activities(&setup.connection).unwrap()[0].timeblocks, 2);
     }
 }

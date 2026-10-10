@@ -6,7 +6,7 @@ use crate::error::AppError;
 use crate::paths::Paths;
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
-use crate::tracker::{self, Activity, Client};
+use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
 use tauri::State;
 
 /// Runs blocking work, such as a keyring call, off the async threads.
@@ -97,4 +97,28 @@ pub async fn add_activity(name: String, database: State<'_, Database>) -> Result
 #[tauri::command]
 pub async fn delete_activity(id: i64, database: State<'_, Database>) -> Result<(), AppError> {
     database.with(|connection| tracker::delete_activity(connection, id))
+}
+
+#[tauri::command]
+pub async fn list_timeblocks(database: State<'_, Database>) -> Result<Vec<Timeblock>, AppError> {
+    database.with(|connection| tracker::list_timeblocks(connection))
+}
+
+#[tauri::command]
+pub async fn add_timeblock(input: TimeblockInput, database: State<'_, Database>) -> Result<Timeblock, AppError> {
+    database.with(|connection| tracker::add_timeblock(connection, &input))
+}
+
+#[tauri::command]
+pub async fn update_timeblock(
+    id: i64,
+    input: TimeblockInput,
+    database: State<'_, Database>,
+) -> Result<Timeblock, AppError> {
+    database.with(|connection| tracker::update_timeblock(connection, id, &input))
+}
+
+#[tauri::command]
+pub async fn delete_timeblock(id: i64, database: State<'_, Database>) -> Result<(), AppError> {
+    database.with(|connection| tracker::delete_timeblock(connection, id))
 }

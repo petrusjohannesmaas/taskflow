@@ -32,3 +32,31 @@ export const deleteClient = (id: number) => call('delete_client', { id });
 export const listActivities = () => call<Activity[]>('list_activities');
 export const addActivity = (name: string) => call<Activity>('add_activity', { name });
 export const deleteActivity = (id: number) => call('delete_activity', { id });
+
+// A timeblock as the list shows it. The date is YYYY-MM-DD and the times are
+// HH:MM, as typed, with no time zone.
+export type Timeblock = {
+  id: number;
+  client_id: number;
+  client: string;
+  activity_id: number;
+  activity: string;
+  date: string;
+  start: string;
+  end: string;
+  description: string;
+};
+
+export type TimeblockInput = {
+  client_id: number;
+  activity_id: number;
+  date: string;
+  start: string;
+  end: string;
+  description: string;
+};
+
+export const listTimeblocks = () => call<Timeblock[]>('list_timeblocks');
+export const addTimeblock = (input: TimeblockInput) => call<Timeblock>('add_timeblock', { input });
+export const updateTimeblock = (id: number, input: TimeblockInput) => call<Timeblock>('update_timeblock', { id, input });
+export const deleteTimeblock = (id: number) => call('delete_timeblock', { id });

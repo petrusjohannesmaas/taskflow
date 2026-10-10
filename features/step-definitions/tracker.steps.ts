@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { backend, menuItem, MENU } from './helpers';
+import { backend, choose, menuItem, MENU, setValue, typeInto } from './helpers';
 
 // The Work folder of the end-to-end build. wdio.conf.ts sets KNIPMES_E2E_DIR,
 // and the app puts its Work folder under it.
@@ -146,4 +146,116 @@ Then(/^the confirmation mentions (.+)$/, async (list: string) => {
   await dialog.waitForDisplayed({ timeout: 5_000 });
   const text = await dialog.getText();
   for (const [, part] of list.matchAll(/"([^"]+)"/g)) expect(text).toContain(part);
+});
+
+// Timeblocks
+
+const BLOCKS = '//ul[@aria-label="Timeblocks"]';
+const block = (date: string, start: string) =>
+  $(`${BLOCKS}/li[.//span[normalize-space(.)="${date}"] and .//button[@aria-label="Edit timeblock ${date} ${start}"]]`);
+
+async function idOf(command: 'list_clients' | 'list_activities', name: string): Promise<number> {
+  const rows = await backend<Row[]>(command);
+  const row = rows.find((r) => r.name === name);
+  if (!row) throw new Error(`No ${command} row named "${name}"`);
+  return row.id;
+}
+
+Given('the client {string} and the activity {string} exist', async (client: string, activity: string) => {
+  await backend('add_client', { name: client });
+  await backend('add_activity', { name: activity });
+});
+
+Given(
+  'the timeblock on {word} from {word} to {word} for {string} and {string} described {string} exists',
+  async (date: string, start: string, end: string, activity: string, client: string, description: string) => {
+    await backend('add_timeblock', {
+      input: {
+        client_id: await idOf('list_clients', client),
+        activity_id: await idOf('list_activities', activity),
+        date,
+        start,
+        end,
+        description,
+      },
+    });
+  },
+);
+
+When(
+  'I record a timeblock on {word} from {word} to {word} for activity {string} and client {string} described {string}',
+  async (date: string, start: string, end: string, activity: string, client: string, description: string) => {
+    await $('input[aria-label="Date"]').waitForDisplayed({ timeout: 10_000 });
+    await setValue($('input[aria-label="Date"]'), date);
+    await typeInto($('input[aria-label="Start"]'), start);
+    await typeInto($('input[aria-label="End"]'), end);
+    await choose($('select[aria-label="Activity"]'), activity);
+    await choose($('select[aria-label="Client"]'), client);
+    if (description) await typeInto($('input[aria-label="Description"]'), description);
+    await button('Add timeblock').click();
+  },
+);
+
+When(
+  'I change the timeblock on {word} at {word} to end at {word} described {string}',
+  async (date: string, start: string, end: string, description: string) => {
+    await $(`button[aria-label="Edit timeblock ${date} ${start}"]`).click();
+    const endField = $('input[aria-label="Edit End"]');
+    await endField.waitForDisplayed({ timeout: 5_000 });
+    await endField.setValue(end);
+    const descriptionField = $('input[aria-label="Edit Description"]');
+    await descriptionField.setValue(description);
+    await button('Save').click();
+  },
+);
+
+When('I ask to delete the timeblock on {word} at {word}', async (date: string, start: string) => {
+  await $(`button[aria-label="Delete timeblock ${date} ${start}"]`).click();
+  await $('[role="alertdialog"]').waitForDisplayed({ timeout: 5_000 });
+});
+
+Then('the timeblock date is today', async () => {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  await $('input[aria-label="Date"]').waitForDisplayed({ timeout: 10_000 });
+  await expect($('input[aria-label="Date"]')).toHaveValue(today);
+});
+
+Then(
+  'the timeblock list shows {word} from {word} to {word} lasting {string} for {string} and {string} described {string}',
+  async (date: string, start: string, end: string, duration: string, activity: string, client: string, description: string) => {
+    const row = block(date, start);
+    await row.waitForDisplayed({ timeout: 10_000 });
+    const text = await row.getText();
+    for (const part of [`${start} to ${end}`, duration, activity, client, description]) expect(text).toContain(part);
+  },
+);
+
+Then('the timeblock list shows these first lines in order', async (table: { raw: () => string[][] }) => {
+  const expected = table.raw().map(([line]) => line);
+  await $(`${BLOCKS}/li`).waitForDisplayed({ timeout: 10_000 });
+  const rows = await $$(`${BLOCKS}/li`);
+  expect(rows.length).toBe(expected.length);
+  for (const [index, line] of expected.entries()) expect((await rows[index].getText()).split('\n')[0]).toContain(line);
+});
+
+Then('the descriptions in the timeblock list are in the order {string}, {string}, {string}', async (a: string, b: string, c: string) => {
+  const expected = [a, b, c];
+  const rows = await $$(`${BLOCKS}/li`);
+  expect(rows.length).toBe(expected.length);
+  for (const [index, description] of expected.entries()) expect(await rows[index].getText()).toContain(description);
+});
+
+Then('the timeblock list is empty', async () => {
+  await $('//p[.="No timeblocks yet."]').waitForDisplayed({ timeout: 10_000 });
+});
+
+Then('the timeblock form asks to add {string} first', async (what: string) => {
+  await $(`//p[contains(., "Add ${what} first")]`).waitForDisplayed({ timeout: 10_000 });
+  await expect($('input[aria-label="Start"]')).not.toExist();
+});
+
+Then('the timeblock form is shown', async () => {
+  await $('input[aria-label="Start"]').waitForDisplayed({ timeout: 10_000 });
 });

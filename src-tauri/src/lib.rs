@@ -37,6 +37,10 @@ pub fn run() {
             commands::list_activities,
             commands::add_activity,
             commands::delete_activity,
+            commands::list_timeblocks,
+            commands::add_timeblock,
+            commands::update_timeblock,
+            commands::delete_timeblock,
         ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no

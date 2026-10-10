@@ -54,3 +54,47 @@ export async function backend<T = unknown>(command: string, args: Record<string,
     args,
   )) as T;
 }
+
+// Sets a field's value the way typing would, for inputs WebDriver can't type
+// into, such as a native date input.
+export async function setValue(selector: ReturnType<typeof $>, value: string) {
+  const element = await selector;
+  await element.waitForDisplayed({ timeout: 5_000 });
+  await browser.execute(
+    (el, v) => {
+      const input = el as unknown as HTMLInputElement;
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    element,
+    value,
+  );
+}
+
+export async function typeInto(selector: ReturnType<typeof $>, value: string) {
+  const element = await selector;
+  await element.waitForDisplayed({ timeout: 5_000 });
+  await element.click();
+  await element.setValue(value);
+}
+
+// Chooses an option of a select by its text. The driver's own option click
+// doesn't always send the change event the page listens for, so this sets the
+// value and sends it.
+export async function choose(selector: ReturnType<typeof $>, text: string) {
+  const element = await selector;
+  await element.waitForDisplayed({ timeout: 5_000 });
+  const found = await browser.execute(
+    (el, wanted) => {
+      const select = el as unknown as HTMLSelectElement;
+      const option = [...select.options].find((o) => o.textContent?.trim() === wanted);
+      if (!option) return false;
+      select.value = option.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    },
+    element,
+    text,
+  );
+  if (!found) throw new Error(`No option "${text}" in the dropdown`);
+}

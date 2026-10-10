@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { menuItem, MENU } from './helpers';
+import { menuItem, MENU, setValue, typeInto } from './helpers';
 import { createInboxTask, findInboxTask, inboxTasks, localDue } from './todoist';
 
 const TITLE = 'input[aria-label="Title"]';
@@ -7,22 +7,6 @@ const NO_KEY_PROMPT = '//p[contains(., "Settings, API Keys")]';
 const TITLE_XPATH = '//input[@aria-label="Title"]';
 const row = (title: string) => $(`//li[.//p[normalize-space(.)="${title}"]]`);
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
-
-// Sets a field's value the way typing would, for inputs WebDriver can't type
-// into, such as a native date input.
-async function setValue(selector: ReturnType<typeof $>, value: string) {
-  const element = await selector;
-  await element.waitForDisplayed({ timeout: 5_000 });
-  await browser.execute(
-    (el, v) => {
-      const input = el as unknown as HTMLInputElement;
-      input.value = v;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    },
-    element,
-    value,
-  );
-}
 
 // Clears a native date input. In WebKit, setting its value to '' from a script
 // leaves it failing validation, so the form won't submit. Setting valueAsDate
@@ -37,13 +21,6 @@ async function clearDate(selector: ReturnType<typeof $>) {
     input.valueAsDate = null;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }, element);
-}
-
-async function typeInto(selector: ReturnType<typeof $>, value: string) {
-  const element = await selector;
-  await element.waitForDisplayed({ timeout: 5_000 });
-  await element.click();
-  await element.setValue(value);
 }
 
 // Types the date and time of a task form. An empty time is left alone.
