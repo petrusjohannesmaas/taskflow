@@ -12,6 +12,9 @@ export const EMBEDDED_PORT = 4445;
 export const RELAUNCHED_PIDS = join(tmpdir(), 'knipmes-e2e-relaunched.pids');
 export const RELAUNCHED_LOG = join(tmpdir(), 'knipmes-e2e-relaunched.log');
 
+// How often the waits below re-check their condition.
+const POLL_INTERVAL_MS = 100;
+
 async function serverUp(): Promise<boolean> {
   try {
     const response = await fetch(`http://127.0.0.1:${EMBEDDED_PORT}/status`);
@@ -25,7 +28,7 @@ async function waitFor(condition: () => Promise<boolean>, what: string, timeout 
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     if (await condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
   throw new Error(`Timed out after ${timeout} ms waiting for ${what}`);
 }
@@ -44,8 +47,13 @@ export async function expectingExit(command: () => Promise<unknown>) {
   try {
     await command();
   } catch (error) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    if (!(await appIsClosed())) throw error;
+    // Give the app a moment to actually go away, then decide whether the
+    // failure was just the connection dropping.
+    try {
+      await waitFor(appIsClosed, 'the app to close', 5_000);
+    } catch {
+      throw error;
+    }
   }
 }
 

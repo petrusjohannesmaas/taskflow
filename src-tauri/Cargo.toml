@@ -16,12 +16,19 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.7.1", features = [] }
 
 [dependencies]
-serde_json = "1.0"
-serde = { version = "1.0", features = ["derive"] }
 tauri = { version = "2.12.1", features = [] }
 tauri-plugin-store = "2"
 
-# The WebdriverIO plugins only exist in debug builds, so release builds carry neither.
-[target.'cfg(debug_assertions)'.dependencies]
-tauri-plugin-wdio = "1"
-tauri-plugin-wdio-webdriver = "1"
+# The WebdriverIO plugins are behind an optional feature, so a normal build
+# never compiles them. Cargo ignores debug_assertions in a target selector,
+# so `npm run test:e2e` passes `--features wdio` instead.
+[features]
+wdio = ["dep:tauri-plugin-wdio", "dep:tauri-plugin-wdio-webdriver"]
+
+[dependencies.tauri-plugin-wdio]
+version = "1"
+optional = true
+
+[dependencies.tauri-plugin-wdio-webdriver]
+version = "1"
+optional = true

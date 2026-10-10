@@ -2,8 +2,9 @@
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_store::Builder::new().build());
 
-    // The WebdriverIO plugins are debug-only, so a release build carries neither.
-    #[cfg(debug_assertions)]
+    // Only the e2e builds enable the `wdio` feature, so a normal build has no
+    // WebDriver server to reach.
+    #[cfg(feature = "wdio")]
     let builder = builder
         .plugin(tauri_plugin_wdio::init())
         .plugin(tauri_plugin_wdio_webdriver::init());
