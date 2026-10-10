@@ -24,6 +24,7 @@ src/
   App.svelte                 shows the main menu or the open module, with the transition
   app.css                    Tailwind, shared colour variables, focus ring, primary button
   lib/platform.ts            the only code that calls Tauri APIs
+  lib/errors.ts              the error kinds the backend returns, and the text to show for an error
   lib/settings.svelte.ts     theme and accent state, saved through platform.ts
   lib/navigation.svelte.ts   selected menu item, open module, active sub-feature
   lib/keys.ts                turns key presses into navigation actions
@@ -49,6 +50,7 @@ src-tauri/
   src/lib.rs                 Tauri builder, plugins, managed state, command registration, wdio plugins behind the feature
   src/paths.rs               the data folder and the Work folder, with the e2e overrides
   src/db.rs                  opens knipmes.db, runs the migrations, copies the file first
+  src/error.rs               AppError, the { kind, message } error every command returns
   src/secrets.rs             the SecretStore trait, with the keyring store and the e2e file store
   src/todoist.rs             the Todoist client
   src/tracker.rs             clients, activities, timeblocks and the Time folders
@@ -117,7 +119,7 @@ Components never import `@tauri-apps/*` directly.
 
 ## Backend
 
-The Rust side holds the rules, and the screens only show results. Each `#[tauri::command]` in `commands.rs` is a thin wrapper over a plain function that `cargo test` can call without a window. A command returns an error message the screen can show as it is.
+The Rust side holds the rules, and the screens only show results. Each `#[tauri::command]` in `commands.rs` is a thin wrapper over a plain function that `cargo test` can call without a window. A command returns an `AppError`, `{ kind, message }`, where `message` is ready to show as it is and `kind` is `no_key`, `rejected_key`, `network`, `invalid` or `storage`, so a screen can react to the kind. Commands that touch the keyring run on a blocking thread, so a slow Secret Service call can't stall the app.
 
 `lib.rs` builds the managed state once at startup:
 

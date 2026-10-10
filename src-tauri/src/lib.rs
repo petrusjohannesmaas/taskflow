@@ -1,5 +1,8 @@
+pub mod commands;
 pub mod db;
+pub mod error;
 pub mod paths;
+pub mod secrets;
 
 use tauri::Manager;
 
@@ -12,10 +15,16 @@ pub fn run() {
             // A database that won't open must not stop the app. The Database
             // keeps the error, and each command that needs it returns that.
             let database = db::Database::open(&paths.data_dir.join("knipmes.db"));
+            app.manage(secrets::open_store(&paths));
             app.manage(paths);
             app.manage(database);
             Ok(())
-        });
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::todoist_key_status,
+            commands::save_todoist_key,
+            commands::remove_todoist_key,
+        ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no
     // WebDriver server to reach.

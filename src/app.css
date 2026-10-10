@@ -50,4 +50,18 @@
     background-color: var(--accent-bg-color);
     color: var(--accent-fg-color);
   }
+
+  /* Text fields, shared by Settings, Tasks and Tracker. */
+  .input {
+    background-color: var(--view-bg-color);
+    color: var(--view-fg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 0.375rem;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.875rem;
+  }
+
+  .input:disabled {
+    opacity: 0.5;
+  }
 }

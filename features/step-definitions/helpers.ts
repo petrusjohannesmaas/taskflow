@@ -45,3 +45,12 @@ export async function settle() {
     timeoutMsg: 'Animations were still running after 5 s',
   });
 }
+
+// Calls a backend command through the real app, the way the screens do.
+export async function backend<T = unknown>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+  return (await browser.tauri.execute(
+    async ({ core }, cmd, cmdArgs) => core.invoke(cmd, cmdArgs),
+    command,
+    args,
+  )) as T;
+}

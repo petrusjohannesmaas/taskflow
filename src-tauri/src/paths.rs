@@ -7,14 +7,21 @@ pub struct Paths {
     pub data_dir: PathBuf,
     /// Holds one folder per Tracker client.
     pub work_dir: PathBuf,
+    /// True when an e2e override moved the folders, so the app also swaps the
+    /// system keyring for a file.
+    pub e2e: bool,
 }
 
 /// Works out the paths from the home folder and the app data folder. A usable
 /// `e2e_dir` moves both under it, so a test run never touches real data.
 pub fn resolve_paths(home: &Path, data_dir: &Path, e2e_dir: Option<&Path>) -> Paths {
     match e2e_dir.filter(|dir| !dir.as_os_str().is_empty()) {
-        Some(dir) => Paths { data_dir: dir.join("data"), work_dir: dir.join("Work") },
-        None => Paths { data_dir: data_dir.to_path_buf(), work_dir: home.join("Documents").join("Work") },
+        Some(dir) => Paths { data_dir: dir.join("data"), work_dir: dir.join("Work"), e2e: true },
+        None => Paths {
+            data_dir: data_dir.to_path_buf(),
+            work_dir: home.join("Documents").join("Work"),
+            e2e: false,
+        },
     }
 }
 
@@ -43,6 +50,7 @@ mod tests {
         let paths = resolve_paths(Path::new("/home/u"), Path::new("/home/u/.local/share/app"), None);
         assert_eq!(paths.data_dir, Path::new("/home/u/.local/share/app"));
         assert_eq!(paths.work_dir, Path::new("/home/u/Documents/Work"));
+        assert!(!paths.e2e);
     }
 
     #[test]
@@ -54,6 +62,7 @@ mod tests {
         );
         assert_eq!(paths.data_dir, Path::new("/tmp/e2e/data"));
         assert_eq!(paths.work_dir, Path::new("/tmp/e2e/Work"));
+        assert!(paths.e2e);
     }
 
     #[test]
@@ -64,5 +73,6 @@ mod tests {
             Some(Path::new("")),
         );
         assert_eq!(paths.work_dir, Path::new("/home/u/Documents/Work"));
+        assert!(!paths.e2e);
     }
 }
