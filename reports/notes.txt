@@ -11,7 +11,7 @@ DEFERRED
 - 10 October 2026 | #12 | Should Tasks refresh in the background? | Default: no. It reloads when opened and after each change.
 - 10 October 2026 | #12 | What if the Time folder is missing when saving a CSV? | Default: recreate it.
 OUT OF SCOPE
-- 9 October 2026 | #1 | Module features. Every sub-feature shows an empty state only, including API Keys and Update in Settings. | The shell comes first, and each module gets its own issue.
+- 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.

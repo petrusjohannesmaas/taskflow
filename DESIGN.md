@@ -12,7 +12,7 @@ The app opens on a main menu, styled like a video game menu. Each menu item open
 - Lucide icons through `@lucide/svelte`.
 - Geist through `@fontsource-variable/geist`, bundled into the build, with `system-ui` as the fallback.
 - `tauri-plugin-store` for settings.
-- `rusqlite` with its bundled SQLite for the database, `reqwest` with rustls for Todoist, `keyring` for the Todoist API key, `chrono` for time zones, and `serde` with `serde_json`. `wiremock` and `tempfile` are dev-dependencies for the Rust tests.
+- `rusqlite` with its bundled SQLite for the database, `reqwest` with rustls for Todoist, `keyring` for the Todoist API key, `chrono` for time zones, and `serde` with `serde_json`. `wiremock`, `tempfile` and `tokio` are dev-dependencies for the Rust tests.
 
 The repository root also holds older projects imported with their history: `docker-manager/`, `logwatch/`, `procmap/`, `pwdmgmt/` and `time-tracker/`. The app neither builds nor depends on them, and there is no root Cargo workspace.
 
@@ -121,7 +121,7 @@ Tauri turns a Rust command argument such as `client_id` into `clientId` on the J
 
 ## Backend
 
-The Rust side holds the rules, and the screens only show results. Each `#[tauri::command]` in `commands.rs` is a thin wrapper over a plain function that `cargo test` can call without a window. A command returns an `AppError`, `{ kind, message }`, where `message` is ready to show as it is and `kind` is `no_key`, `rejected_key`, `network`, `invalid` or `storage`, so a screen can react to the kind. Commands that touch the keyring run on a blocking thread, so a slow Secret Service call can't stall the app.
+The Rust side is the authority for every rule. A screen may repeat the title, time-needs-a-date and date-order checks to give quicker feedback, but Rust checks them again and its answer wins. Each `#[tauri::command]` in `commands.rs` is a thin wrapper over a plain function that `cargo test` can call without a window. A command returns an `AppError`, `{ kind, message }`, where `message` is ready to show as it is and `kind` is `no_key`, `rejected_key`, `network`, `invalid` or `storage`, so a screen can react to the kind. Commands that touch the keyring run on a blocking thread, so a slow Secret Service call can't stall the app.
 
 `lib.rs` builds the managed state once at startup:
 
@@ -157,6 +157,8 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - `GET /tasks?project_id=<inbox>` lists tasks. `POST /tasks` creates one in the Inbox. `POST /tasks/{id}` updates, `POST /tasks/{id}/close` completes and `DELETE /tasks/{id}` deletes.
 - A date alone is sent as `due_date` (`YYYY-MM-DD`). A date and time is sent as `due_datetime` in UTC, converted from this computer's time zone, such as `2026-10-12T12:30:00Z`. Clearing the date sends `due_string: "no date"`.
 - The live API puts the due value in `due.date`: `YYYY-MM-DD` for a date, or a full moment such as `2031-03-14T07:30:00Z` for a date and time. It sends no `datetime` key, so the client reads `datetime` when present and `date` otherwise. A moment with `Z` or an offset is converted to local time for display. One without is a floating time and is shown as it is.
+- `update_task` sends a due value only when the caller asks to change the date or time. A title or description edit leaves the due value alone, so a recurring task keeps its recurrence. The screen asks for a due change only when the user changed the date or time.
+- Building the HTTP client returns an error when it fails. It never falls back to a client with no timeout.
 - A request that Todoist rejects, or that cannot connect, becomes an error message with the HTTP status when there is one. A 401 or 403 becomes "Todoist rejected the API key".
 
 ## Tracker
@@ -165,6 +167,7 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - Adding a client creates `~/Documents/Work/<name>/Time/` first, with `create_dir_all`, and inserts the row only if that worked. An existing folder is kept as it is.
 - Deleting a client runs in one transaction. It deletes the rows, which cascade to the timeblocks, then deletes the `Time` folder, then commits. If the folder cannot be deleted, the transaction rolls back and nothing changes. A missing `Time` folder is not an error.
 - The folder delete looks at `<name>/Time` with `symlink_metadata`. A symlink is removed as a link, a directory with `remove_dir_all`, and nothing else is touched. The rest of `~/Documents/Work/<name>/` is never deleted.
+- Only a missing row says "no longer exists". Any other database failure is returned as the real `storage` error. `tracker.rs` and `reports.rs` share one client lookup.
 - Deleting an activity cascades to its timeblocks. `list_clients` and `list_activities` return each row's timeblock count, so the confirmation can show it.
 - Tracker shows the timeblock form and list on the left and the clients and activities panel on the right. `Tracker.svelte` owns the three lists and reloads them after every change, because deleting a client or an activity also deletes timeblocks. The form and the list take them as props.
 - A timeblock needs an existing client and activity, a real calendar date, and two `HH:MM` times with the end after the start. Timeblocks may overlap, and one never crosses midnight. `list_timeblocks` returns them newest first, by date and then start time.
@@ -202,7 +205,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 
 | Layer | Command | Runs |
 |---|---|---|
-| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Migrations, paths and the Tracker rules run against temporary folders and in-memory databases, and the Todoist client against a `wiremock` server. One test saves and reads a key in the real system keyring, and `-- --ignored` runs it, because it needs a running keyring. |
+| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Migrations, paths and the Tracker rules run against temporary folders and in-memory databases, and the Todoist client against a `wiremock` server. Two tests save and read a key in the real system keyring, one of them from a blocking task inside a Tokio runtime. `-- --ignored` runs them, because they need a running keyring. |
 | Frontend unit and component | `npm test` | Vitest in jsdom with `@testing-library/svelte`. `mockIPC` from `@tauri-apps/api/mocks` fakes the backend. |
 | End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. The `@todoist` scenarios also need `.env.e2e`, described under End-to-end overrides. |
 
