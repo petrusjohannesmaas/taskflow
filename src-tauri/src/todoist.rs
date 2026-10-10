@@ -33,6 +33,11 @@ pub struct TaskInput {
     pub description: Option<String>,
     pub date: Option<String>,
     pub time: Option<String>,
+    /// For an update: leave the task's due value as it is, whatever `date` and
+    /// `time` say. A title or description edit uses it, so a recurring task
+    /// keeps its recurrence.
+    #[serde(default)]
+    pub keep_due: bool,
 }
 
 /// Converts between local time and UTC. A trait so tests can pick the offset
@@ -63,13 +68,17 @@ pub struct TodoistClient {
 }
 
 impl TodoistClient {
-    pub fn new(base_url: &str, key: &str) -> Self {
+    pub fn new(base_url: &str, key: &str) -> Result<Self, AppError> {
         Self::with_zone(base_url, key, Arc::new(LocalZone))
     }
 
-    pub fn with_zone(base_url: &str, key: &str, zone: Arc<dyn Zone>) -> Self {
-        let http = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build().unwrap_or_default();
-        Self { http, base_url: base_url.trim_end_matches('/').to_string(), key: key.to_string(), zone }
+    pub fn with_zone(base_url: &str, key: &str, zone: Arc<dyn Zone>) -> Result<Self, AppError> {
+        // A client that failed to build must not fall back to one with no timeout.
+        let http = reqwest::Client::builder()
+            .timeout(REQUEST_TIMEOUT)
+            .build()
+            .map_err(|_| AppError::new(ErrorKind::Network, "Could not set up the connection to Todoist."))?;
+        Ok(Self { http, base_url: base_url.trim_end_matches('/').to_string(), key: key.to_string(), zone })
     }
 
     /// Every task in the Inbox, in Todoist's order.
@@ -85,16 +94,15 @@ impl TodoistClient {
         if body.get("description").is_some_and(|d| d == "") {
             body.remove("description");
         }
-        if body.get("due_string").is_some() {
-            body.remove("due_string");
-        }
+        body.remove("due_string");
         let request = self.http.post(self.url("/tasks")).json(&body);
         self.task_answer(request).await
     }
 
-    /// Replaces the title, description, date and time. No date clears both date and time.
+    /// Replaces the title, description, date and time. No date clears both date and
+    /// time. With `keep_due` the date and time are left as they are.
     pub async fn update_task(&self, id: &str, input: &TaskInput) -> Result<Task, AppError> {
-        let body = fields(input, self.zone.as_ref())?;
+        let body = if input.keep_due { title_and_description(input)? } else { fields(input, self.zone.as_ref())? };
         let request = self.http.post(self.url(&format!("/tasks/{id}"))).json(&body);
         self.task_answer(request).await
     }
@@ -220,13 +228,22 @@ impl ApiDue {
     }
 }
 
-/// Checks the input and builds the request fields. Without a date the fields
-/// say "no date", which an add drops and an update sends to clear the due date.
-fn fields(input: &TaskInput, zone: &dyn Zone) -> Result<Map<String, Value>, AppError> {
+/// Checks the title and builds the fields every request has.
+fn title_and_description(input: &TaskInput) -> Result<Map<String, Value>, AppError> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(AppError::invalid("Enter a title for the task."));
     }
+    let mut body = Map::new();
+    body.insert("content".into(), json!(title));
+    body.insert("description".into(), json!(input.description.as_deref().map(str::trim).unwrap_or("")));
+    Ok(body)
+}
+
+/// Checks the input and builds the request fields. Without a date the fields
+/// say "no date", which an add drops and an update sends to clear the due date.
+fn fields(input: &TaskInput, zone: &dyn Zone) -> Result<Map<String, Value>, AppError> {
+    let mut body = title_and_description(input)?;
     let date = match input.date.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         Some(text) => Some(
             Some(text)
@@ -246,9 +263,6 @@ fn fields(input: &TaskInput, zone: &dyn Zone) -> Result<Map<String, Value>, AppE
         None => None,
     };
 
-    let mut body = Map::new();
-    body.insert("content".into(), json!(title));
-    body.insert("description".into(), json!(input.description.as_deref().map(str::trim).unwrap_or("")));
     match (date, time) {
         (None, Some(_)) => return Err(AppError::invalid("Pick a date before setting a time.")),
         (None, None) => {
@@ -281,7 +295,7 @@ fn fields(input: &TaskInput, zone: &dyn Zone) -> Result<Map<String, Value>, AppE
 /// call, so a key saved or removed a moment ago counts at once.
 pub fn client_from(store: &dyn SecretStore, base_url: &str) -> Result<TodoistClient, AppError> {
     match store.get(TODOIST_KEY)? {
-        Some(key) => Ok(TodoistClient::new(base_url, &key)),
+        Some(key) => TodoistClient::new(base_url, &key),
         None => Err(AppError::new(ErrorKind::NoKey, "No Todoist API key is saved. Add one in Settings, API Keys.")),
     }
 }
@@ -341,7 +355,7 @@ mod tests {
     }
 
     fn client(server: &MockServer) -> TodoistClient {
-        TodoistClient::with_zone(&server.uri(), KEY, Arc::new(Plus2))
+        TodoistClient::with_zone(&server.uri(), KEY, Arc::new(Plus2)).unwrap()
     }
 
     fn input(title: &str, description: Option<&str>, date: Option<&str>, time: Option<&str>) -> TaskInput {
@@ -350,6 +364,7 @@ mod tests {
             description: description.map(Into::into),
             date: date.map(Into::into),
             time: time.map(Into::into),
+            keep_due: false,
         }
     }
 
@@ -610,7 +625,7 @@ mod tests {
     #[tokio::test]
     async fn a_time_the_clocks_skipped_is_refused() {
         let server = MockServer::start().await;
-        let client = TodoistClient::with_zone(&server.uri(), KEY, Arc::new(Skipped));
+        let client = TodoistClient::with_zone(&server.uri(), KEY, Arc::new(Skipped)).unwrap();
 
         let error = client.add_task(&input("A", None, Some("2026-03-29"), Some("02:30"))).await.unwrap_err();
 
@@ -629,7 +644,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = TodoistClient::with_zone(&server.uri(), KEY, Arc::new(Repeated));
+        let client = TodoistClient::with_zone(&server.uri(), KEY, Arc::new(Repeated)).unwrap();
 
         client.add_task(&input("A", None, Some("2026-10-25"), Some("02:30"))).await.unwrap();
     }
@@ -661,6 +676,32 @@ mod tests {
             .await;
 
         client(&server).update_task("t1", &input("T", Some("D"), Some("2026-10-13"), None)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_update_that_keeps_the_due_value_sends_no_due_fields() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/tasks/t1"))
+            .and(body_json(json!({ "content": "New title", "description": "D" })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(task_json("t1", "New title", Value::Null)))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let keep = TaskInput { keep_due: true, ..input("New title", Some("D"), Some("2026-10-13"), Some("09:00")) };
+
+        client(&server).update_task("t1", &keep).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_kept_due_value_still_needs_a_title() {
+        let server = MockServer::start().await;
+        let keep = TaskInput { keep_due: true, ..input(" ", None, None, None) };
+
+        let error = client(&server).update_task("t1", &keep).await.unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Invalid);
+        assert_eq!(requests(&server).await, 0);
     }
 
     #[tokio::test]
@@ -746,7 +787,7 @@ mod tests {
     #[tokio::test]
     async fn an_unreachable_todoist_becomes_a_plain_message() {
         // Nothing listens on port 1.
-        let client = TodoistClient::with_zone("http://127.0.0.1:1", KEY, Arc::new(Plus2));
+        let client = TodoistClient::with_zone("http://127.0.0.1:1", KEY, Arc::new(Plus2)).unwrap();
 
         let error = client.list_tasks().await.unwrap_err();
 
