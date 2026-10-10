@@ -80,6 +80,8 @@ The keydown handler only cancels keys the shell used. Arrow keys don't scroll, a
 - Tailwind's `@theme` block maps the variables to utility classes.
 - Focus rings and primary buttons use the accent colour.
 - `settings.json` in the app data folder holds `theme` (`light` or `dark`, default `dark`) and `accent` (default `blue`). An unknown value falls back to the default. `main.ts` loads the settings before mounting, so the first frame already has the right theme.
+- A change applies at once and is then saved. Saves run one after another, because two quick changes would otherwise interleave their store writes. The Appearance page (`src/modules/settings/Appearance.svelte`) logs a failed save rather than undoing the change.
+- The Appearance page lists the themes from `src/themes/index.ts`, so a new theme appears there without UI changes. The chosen theme's button uses `.btn-primary`.
 
 ## Platform boundary
 
@@ -119,6 +121,7 @@ Components never import `@tauri-apps/*` directly.
 - Each scenario starts by reloading the page from inside it (`location.reload()`), which resets the in-memory navigation state the way a fresh start does. WebDriver's own `refresh` command sometimes hangs in a relaunched app.
 - Layout checks call `settle()` from `helpers.ts`, which waits until `document.getAnimations()` is empty, so they don't measure a screen halfway through its slide.
 - The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. Quit scenarios carry the `@closes-app` tag, and an `After` hook relaunches the app for them. `restartApp()` serves the scenarios that check a restart. `wdio.conf.ts` stops relaunched apps in `onComplete`.
+- Appearance scenarios start with "no settings are saved", which clears `settings.e2e.json` through the real store plugin. The plugin keeps a loaded store in memory, so deleting the file isn't enough. Choosing a theme or accent waits until the backend store holds the value before the scenario moves on.
 - `browser.tauri.mock()` can't intercept the app's own Tauri calls: the plugin patches `window.__TAURI__.core.invoke`, but the bundled `@tauri-apps/api` calls `window.__TAURI_INTERNALS__.invoke`. Tests therefore drive the real backend, Quit included.
 - `src/test/setup.ts` clears the IPC mocks after each test and stubs `matchMedia` and `Element.prototype.animate`, which jsdom lacks.
 

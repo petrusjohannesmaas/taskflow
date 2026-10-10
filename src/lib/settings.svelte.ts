@@ -11,8 +11,14 @@ function apply() {
   root.style.setProperty('--accent-bg-color', accentHex(accent));
 }
 
+// Saves run one after another. Otherwise two quick changes interleave their
+// store writes, and an earlier save can capture a later change half-written.
+let saving: Promise<void> = Promise.resolve();
+
 function save() {
-  return saveSettings({ theme, accent });
+  const values = { theme, accent };
+  saving = saving.catch(() => {}).then(() => saveSettings(values));
+  return saving;
 }
 
 export const settings = {

@@ -65,6 +65,20 @@ describe('settings', () => {
     expect(store.saves.at(-1)).toEqual({ theme: 'dark', accent: 'purple' });
   });
 
+  it('saves quick changes in order, so the last save holds both', async () => {
+    const store = fakeStore();
+    await settings.load();
+
+    const first = settings.setTheme('light');
+    const second = settings.setAccent('teal');
+    await Promise.all([first, second]);
+
+    expect(store.saves).toEqual([
+      { theme: 'light', accent: 'blue' },
+      { theme: 'light', accent: 'teal' },
+    ]);
+  });
+
   it('reads and writes settings.json', async () => {
     const store = fakeStore();
     await settings.load();
