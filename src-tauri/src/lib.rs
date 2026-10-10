@@ -2,6 +2,7 @@ pub mod commands;
 pub mod db;
 pub mod error;
 pub mod paths;
+pub mod reports;
 pub mod secrets;
 pub mod todoist;
 pub mod tracker;
@@ -41,6 +42,8 @@ pub fn run() {
             commands::add_timeblock,
             commands::update_timeblock,
             commands::delete_timeblock,
+            commands::report_entries,
+            commands::save_report_csv,
         ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no

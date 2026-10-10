@@ -4,6 +4,7 @@
 use crate::db::Database;
 use crate::error::AppError;
 use crate::paths::Paths;
+use crate::reports::{self, ReportEntry};
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
 use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
@@ -121,4 +122,26 @@ pub async fn update_timeblock(
 #[tauri::command]
 pub async fn delete_timeblock(id: i64, database: State<'_, Database>) -> Result<(), AppError> {
     database.with(|connection| tracker::delete_timeblock(connection, id))
+}
+
+#[tauri::command]
+pub async fn report_entries(
+    client_id: i64,
+    from: String,
+    to: String,
+    database: State<'_, Database>,
+) -> Result<Vec<ReportEntry>, AppError> {
+    database.with(|connection| reports::report_entries(connection, client_id, &from, &to))
+}
+
+#[tauri::command]
+pub async fn save_report_csv(
+    client_id: i64,
+    from: String,
+    to: String,
+    contents: String,
+    database: State<'_, Database>,
+    paths: State<'_, Paths>,
+) -> Result<String, AppError> {
+    database.with(|connection| reports::save_report_csv(connection, &paths.work_dir, client_id, &from, &to, &contents))
 }

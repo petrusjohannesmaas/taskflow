@@ -44,7 +44,7 @@ fn is_taken(connection: &Connection, table: &str, key: &str) -> Result<bool, App
 }
 
 /// A name that can be a folder directly under the Work folder.
-fn check_folder_name(name: &str) -> Result<(), AppError> {
+pub(crate) fn check_folder_name(name: &str) -> Result<(), AppError> {
     if name.is_empty() {
         return Err(AppError::invalid("The name can't be empty."));
     }
@@ -71,7 +71,7 @@ pub fn check_client_name(connection: &Connection, name: &str) -> Result<String, 
     Ok(name.to_string())
 }
 
-fn time_folder(work_dir: &Path, client_name: &str) -> PathBuf {
+pub(crate) fn time_folder(work_dir: &Path, client_name: &str) -> PathBuf {
     work_dir.join(client_name).join("Time")
 }
 
