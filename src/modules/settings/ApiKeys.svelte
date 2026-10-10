@@ -14,13 +14,16 @@
   let error = $state('');
   let busy = $state(false);
 
-  onMount(async () => {
+  async function loadStatus() {
+    error = '';
     try {
       saved = (await todoistKeyStatus()).saved;
     } catch (e) {
       error = errorMessage(e);
     }
-  });
+  }
+
+  onMount(loadStatus);
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -85,6 +88,10 @@
 
     {#if error}
       <p role="alert" class="text-sm text-red-500">{error}</p>
+    {/if}
+
+    {#if saved === null && error}
+      <button type="button" class="self-start rounded-md bg-card px-4 py-1.5 text-sm" onclick={loadStatus}>Retry</button>
     {/if}
   </section>
 </div>

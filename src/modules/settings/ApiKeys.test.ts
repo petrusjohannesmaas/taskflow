@@ -119,6 +119,26 @@ describe('ApiKeys', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the system keyring');
   });
 
+  it('offers a Retry button when the status cannot be read, and shows the field once it can', async () => {
+    let failing = true;
+    mockIPC((cmd) => {
+      if (cmd !== 'todoist_key_status') return undefined;
+      if (failing) throw { kind: 'storage', message: 'Could not reach the system keyring' };
+      return { saved: false };
+    });
+    render(ApiKeys, { subFeature: apiKeys });
+
+    await screen.findByRole('alert');
+    expect(screen.queryByLabelText('Todoist API key')).toBeNull();
+
+    failing = false;
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByLabelText('Todoist API key')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('shows the error when removing fails, and keeps the saved state', async () => {
     mockIPC((cmd) => {
       if (cmd === 'todoist_key_status') return { saved: true };
