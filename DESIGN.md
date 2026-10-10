@@ -12,6 +12,7 @@ The app opens on a main menu, styled like a video game menu. Each menu item open
 - Lucide icons through `@lucide/svelte`.
 - Geist through `@fontsource-variable/geist`, bundled into the build, with `system-ui` as the fallback.
 - `tauri-plugin-store` for settings.
+- `rusqlite` with its bundled SQLite for the database, `reqwest` with rustls for Todoist, `keyring` for the Todoist API key, `chrono` for time zones, and `serde` with `serde_json`. `wiremock`, `tempfile` and `tokio` are dev-dependencies for the Rust tests.
 
 The repository root also holds older projects imported with their history: `docker-manager/`, `logwatch/`, `procmap/`, `pwdmgmt/` and `time-tracker/`. The app neither builds nor depends on them, and there is no root Cargo workspace.
 
@@ -23,6 +24,7 @@ src/
   App.svelte                 shows the main menu or the open module, with the transition
   app.css                    Tailwind, shared colour variables, focus ring, primary button
   lib/platform.ts            the only code that calls Tauri APIs
+  lib/errors.ts              the error kinds the backend returns, and the text to show for an error
   lib/settings.svelte.ts     theme and accent state, saved through platform.ts
   lib/navigation.svelte.ts   selected menu item, open module, active sub-feature
   lib/keys.ts                turns key presses into navigation actions
@@ -30,13 +32,14 @@ src/
   lib/accents.ts             the nine accent colours
   themes/                    one CSS file per theme, and index.ts listing them
   modules/registry.ts        menu items in order
-  modules/<id>/              one folder per module
-  components/                MainMenu, ModuleScreen, SubFeaturePill, Tooltip, EmptyState
+  modules/<id>/              one folder per module, with an api.ts of typed backend calls when the module has a backend
+  components/                MainMenu, ModuleScreen, SubFeaturePill, Tooltip, EmptyState, ConfirmDialog
   assets/                    hero.webp, brand/wordmark.svg, brand/k.svg
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
   test/fake-store.ts         a fake store for component tests
 features/                    Gherkin files, with step definitions in features/step-definitions/
-  step-definitions/app.ts     launching, closing and restarting the app between scenarios
+  step-definitions/app.ts     launching, closing and restarting the app between scenarios, and the e2e folder
+  step-definitions/todoist.ts  the Todoist key from .env.e2e, and cleanup of test tasks
 scripts/                     logo generator and desktop entry installer
 vite.config.ts               Vite, with the Tailwind and Svelte plugins, and the Vitest config
 wdio.conf.ts                 the WebdriverIO config, sharing the binary path with the steps
@@ -44,7 +47,15 @@ src-tauri/
   Cargo.toml                 package, dependencies, and the optional `wdio` feature
   build.rs                   Tauri build script
   src/main.rs                the binary entry point, which calls knipmes_lib::run
-  src/lib.rs                 Tauri builder, plugins, wdio plugins behind the feature
+  src/lib.rs                 Tauri builder, plugins, managed state, command registration, wdio plugins behind the feature
+  src/paths.rs               the data folder and the Work folder, with the e2e overrides
+  src/db.rs                  opens knipmes.db, runs the migrations, copies the file first
+  src/error.rs               AppError, the { kind, message } error every command returns
+  src/secrets.rs             the SecretStore trait, with the keyring store and the e2e file store
+  src/todoist.rs             the Todoist client
+  src/tracker.rs             clients, activities, timeblocks and the Time folders
+  src/reports.rs             the report query and the CSV save
+  src/commands.rs            thin #[tauri::command] wrappers over the functions above
   tauri.conf.json            window, bundle and security config
   tauri.wdio.json            config merged into e2e builds only, adding the wdio capability
   capabilities/default.json  app permissions, used by every build
@@ -102,7 +113,81 @@ The keydown handler only cancels keys the shell used. Arrow keys don't scroll, a
 - `quit()` uses `exit(0)` from `@tauri-apps/api/app`.
 - `loadSettings()` and `saveSettings()` use `LazyStore` from `@tauri-apps/plugin-store`. End-to-end builds use `settings.e2e.json` instead, so test runs never touch the user's settings.
 
+- `call(command, args)` wraps `invoke` from `@tauri-apps/api/core`. A module's `api.ts` uses it to give each backend command a typed function, so `platform.ts` stays the only file that imports `@tauri-apps/*`. Frontend tests fake a command with `mockIPC`.
+
 Components never import `@tauri-apps/*` directly.
+
+Tauri turns a Rust command argument such as `client_id` into `clientId` on the JavaScript side, so `api.ts` passes `clientId`. The fields of a struct sent as one argument, such as a timeblock's `client_id`, keep their names. `mockIPC` can't catch a wrong name, so the end-to-end scenarios do.
+
+## Backend
+
+The Rust side is the authority for every rule. A screen may repeat the title, time-needs-a-date and date-order checks to give quicker feedback, but Rust checks them again and its answer wins. Each `#[tauri::command]` in `commands.rs` is a thin wrapper over a plain function that `cargo test` can call without a window. A command returns an `AppError`, `{ kind, message }`, where `message` is ready to show as it is and `kind` is `no_key`, `rejected_key`, `network`, `invalid` or `storage`, so a screen can react to the kind. Commands that touch the keyring run on a blocking thread, so a slow Secret Service call can't stall the app.
+
+`lib.rs` builds the managed state once at startup:
+
+- the paths (`paths.rs`), which are the app data folder, `~/.local/share/com.petrusjohannesmaas.knipmes/`, and the Work folder, `~/Documents/Work/`.
+- one SQLite connection behind a mutex (`db.rs`).
+- a `SecretStore` (`secrets.rs`). The normal build uses the system keyring through `keyring`, under the service `com.petrusjohannesmaas.knipmes` and the entry `todoist-api-key`.
+
+Commands:
+
+| Area | Commands |
+|---|---|
+| Todoist key | `todoist_key_status` returns whether a key is saved and never the key. `save_todoist_key`. `remove_todoist_key`. If reading the status fails, Settings, API Keys shows the error with a Retry button. |
+| Tasks | `list_tasks`, `add_task`, `update_task`, `complete_task`, `delete_task`. |
+| Tracker | `list_clients`, `add_client`, `delete_client`, `list_activities`, `add_activity`, `delete_activity`, `list_timeblocks`, `add_timeblock`, `update_timeblock`, `delete_timeblock`. |
+| Reports | `report_entries`, `save_report_csv`. |
+
+## Data
+
+All modules share one database, `knipmes.db` in the app data folder. `PRAGMA user_version` holds the number of migrations applied, and each module adds its migrations to one numbered list in `db.rs`. Before the app applies pending migrations to an existing file, it copies the file to `knipmes.db.bak`, replacing any older copy. It runs the migrations in one transaction, so a failed one leaves the file as it was. A file whose version is higher than the app's migration list is refused, because it came from a newer app. Every connection sets `PRAGMA foreign_keys = ON`.
+
+Tracker tables:
+
+- `clients(id, name, name_key UNIQUE)` and `activities(id, name, name_key UNIQUE)`. `name_key` is the trimmed name in lower case, so "Acme" and "acme" count as the same name, including for letters beyond ASCII.
+- `timeblocks(id, client_id, activity_id, date, start_time, end_time, description)`. `date` is `YYYY-MM-DD`, and the times are `HH:MM` in 24-hour form, stored as typed with no time zone. Both ids are foreign keys with `ON DELETE CASCADE`. A check requires `end_time > start_time`, which compares correctly because the times are zero-padded. `description` may be empty.
+
+A timeblock's duration is worked out from its times and never stored. A report window is a pair of calendar days, both included.
+
+## Todoist
+
+`todoist.rs` calls `https://api.todoist.com/api/v1` with `reqwest`, sending `Authorization: Bearer <key>`. The key comes from the `SecretStore` on each call, and no command returns it. The client takes its base URL as an argument, so the Rust tests point it at a `wiremock` server.
+
+- The Inbox is the project from `GET /projects` whose `inbox_project` is true. List endpoints return `results` and `next_cursor`, and the client follows the cursor until it is empty.
+- `GET /tasks?project_id=<inbox>` lists tasks. `POST /tasks` creates one in the Inbox. `POST /tasks/{id}` updates, `POST /tasks/{id}/close` completes and `DELETE /tasks/{id}` deletes.
+- A date alone is sent as `due_date` (`YYYY-MM-DD`). A date and time is sent as `due_datetime` in UTC, converted from this computer's time zone, such as `2026-10-12T12:30:00Z`. Clearing the date sends `due_string: "no date"`.
+- The live API puts the due value in `due.date`: `YYYY-MM-DD` for a date, or a full moment such as `2031-03-14T07:30:00Z` for a date and time. It sends no `datetime` key, so the client reads `datetime` when present and `date` otherwise. A moment with `Z` or an offset is converted to local time for display. One without is a floating time and is shown as it is.
+- `update_task` sends a due value only when the caller asks to change the date or time. A title or description edit leaves the due value alone, so a recurring task keeps its recurrence. The command takes this as the `keep_due` field of `TaskInput`. The Tasks screen sets `keep_due` when the edit form's date and time still match the task, and leaves it out when either changed.
+- Building the HTTP client returns an error when it fails. It never falls back to a client with no timeout.
+- A request that Todoist rejects, or that cannot connect, becomes an error message with the HTTP status when there is one. A 401 or 403 becomes "Todoist rejected the API key.", and Tasks adds "Check the key in Settings, API Keys." after it.
+
+## Tracker
+
+- A client name is trimmed, then refused when it is empty, `.` or `..`, contains `/` or a NUL character, or matches an existing `name_key`. An activity name follows the same rules except the folder ones.
+- Adding a client creates `~/Documents/Work/<name>/Time/` first, with `create_dir_all`, and inserts the row only if that worked. An existing folder is kept as it is.
+- Deleting a client runs in one transaction. It deletes the rows, which cascade to the timeblocks, then deletes the `Time` folder, then commits. If the folder cannot be deleted, the transaction rolls back and nothing changes. A missing `Time` folder is not an error.
+- The folder delete looks at `<name>/Time` with `symlink_metadata`. A symlink is removed as a link, a directory with `remove_dir_all`, and nothing else is touched. The rest of `~/Documents/Work/<name>/` is never deleted.
+- Only a missing row says "no longer exists". Any other database failure is returned as the real `storage` error. `tracker.rs` and `reports.rs` share one client lookup.
+- Deleting an activity cascades to its timeblocks. `list_clients` and `list_activities` return each row's timeblock count, so the confirmation can show it.
+- Tracker shows the timeblock form and list on the left and the clients and activities panel on the right. `Tracker.svelte` owns the three lists and reloads them after every change, because deleting a client or an activity also deletes timeblocks. The form and the list take them as props.
+- A timeblock needs an existing client and activity, a real calendar date, and two `HH:MM` times with the end after the start. Timeblocks may overlap, and one never crosses midnight. `list_timeblocks` returns them newest first, by date and then start time.
+
+## Reports
+
+`report_entries(client_id, from, to)` returns that client's timeblocks with their activity names, oldest first, for the days from `from` to `to`. It refuses an end date before the start date. The screen works out the per-activity totals, the pie slices, the JSON text and the CSV text from those entries in plain TypeScript functions, so the table, the JSON and the CSV always agree.
+
+- When loading a different client fails, the dropdown returns to the client the table shows. A refused date window stays in its field, and the table and Save CSV keep the last window that loaded.
+- The JSON is `{ client, from, to, total_minutes, entries: [{ date, start, end, minutes, activity, description }] }`.
+- The CSV has the header `Date,Start,End,Minutes,Activity,Description`, then one row per entry. A field containing a comma, a quote or a line break is quoted, with quotes doubled.
+- `save_report_csv(client_id, from, to, contents)` builds the file name itself, `<from>_<to>.csv`, from the two validated dates. It recreates the client's `Time` folder when it is missing, replaces any file of that name, and returns the path. The screen never supplies a path or a file name.
+- The pie chart is drawn as SVG arcs by a small function, with the accent colours from `src/lib/accents.ts` cycling through the slices. There is no chart library.
+- The Copy button uses `navigator.clipboard.writeText`.
+
+## End-to-end overrides
+
+A build with the `wdio` cargo feature reads `KNIPMES_E2E_DIR`. When it is set, the app keeps its database and its secret file in `<dir>/data/`, and uses `<dir>/Work/` as the Work folder. The secret file replaces the keyring, which a headless run can't count on. A normal build ignores the variable, so the real app always uses the real paths and the real keyring. `wdio.conf.ts` creates a fresh temporary folder in `onPrepare`, removes it in `onComplete`, and passes the variable to every app launch.
+
+The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a file `.gitignore` excludes. They are tagged `@todoist`, and `wdio.conf.ts` skips them when the file or the key is missing. Every task a scenario creates has a title that starts with `[test]`, and an `After` hook deletes those tasks.
 
 ## Window and app identity
 
@@ -121,9 +206,9 @@ Components never import `@tauri-apps/*` directly.
 
 | Layer | Command | Runs |
 |---|---|---|
-| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. There are none yet, so this layer currently reports zero tests. |
+| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Migrations, paths and the Tracker rules run against temporary folders and in-memory databases, and the Todoist client against a `wiremock` server. Two tests save and read a key in the real system keyring, one of them from a blocking task inside a Tokio runtime. `-- --ignored` runs them, because they need a running keyring. |
 | Frontend unit and component | `npm test` | Vitest in jsdom with `@testing-library/svelte`. `mockIPC` from `@tauri-apps/api/mocks` fakes the backend. |
-| End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. |
+| End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. The `@todoist` scenarios also need `.env.e2e`, described under End-to-end overrides. |
 
 - This project uses no Playwright, because Playwright can't drive a Tauri window on Linux.
 - `npm run test:e2e` first builds with `VITE_E2E=1 npm run tauri build -- --debug --no-bundle --features wdio --config src-tauri/tauri.wdio.json`. `VITE_E2E` makes `main.ts` import `@wdio/tauri-plugin`, and normal builds leave it out. Then it runs `GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts` against `src-tauri/target/debug/knipmes`.
@@ -134,6 +219,8 @@ Components never import `@tauri-apps/*` directly.
 - Layout checks call `settle()` from `helpers.ts`, which waits until `document.getAnimations()` is empty, so they don't measure a screen halfway through its slide.
 - The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. Quit scenarios carry the `@closes-app` tag, and an `After` hook relaunches the app for them. `restartApp()` serves the scenarios that check a restart. `wdio.conf.ts` stops relaunched apps in `onComplete`.
 - Appearance scenarios start with "no settings are saved", which clears `settings.e2e.json` through the real store plugin. The plugin keeps a loaded store in memory, so deleting the file isn't enough. Choosing a theme or accent waits until the backend store holds the value before the scenario moves on.
+- WebKit's native date input fails validation after a script sets its value to `''`, so the form won't submit. The scenario step that clears a date sets `value = ''` and `valueAsDate = null` together, which leaves the input valid. The driver's key presses don't reach the date segments, so the keyboard can't clear it in a test.
+- The driver's click on a `<select>` option doesn't always send the `change` event Svelte listens for, so the `choose()` helper in `helpers.ts` sets the value and sends the event itself.
 - `browser.tauri.mock()` can't intercept the app's own Tauri calls: the plugin patches `window.__TAURI__.core.invoke`, but the bundled `@tauri-apps/api` calls `window.__TAURI_INTERNALS__.invoke`. Tests therefore drive the real backend, Quit included.
 - `src/test/setup.ts` clears the IPC mocks after each test and stubs `matchMedia` and `Element.prototype.animate`, which jsdom lacks.
 
@@ -146,3 +233,13 @@ Components never import `@tauri-apps/*` directly.
 - 10 October 2026. All Tauri calls go through `src/lib/platform.ts`, so frontend tests fake the backend in one place.
 - 10 October 2026. The `VITE_E2E` build flag keeps `@wdio/tauri-plugin` out of normal builds. The WebdriverIO docs don't say how to do this.
 - 10 October 2026. `npm run desktop:install` writes a local desktop entry, so the launcher and taskbar show the app icon on Wayland. Installers and packaging stay out of scope for now.
+- 10 October 2026. The Todoist key lives in the system keyring, which is already running on the main machine. A settings file would hold it as plain text that other users can read. The e2e builds use a file instead, because a headless run can't count on a keyring.
+- 10 October 2026. All modules share one SQLite file with numbered migrations, because later modules will add data, and the app copies the file before it migrates. Rust owns the database and the rules, so `cargo test` covers them and the webview never runs SQL.
+- 10 October 2026. Rust makes the Todoist calls, so after the key is saved only Rust reads it back.
+- 10 October 2026. Timeblock dates and times are stored as typed, with no time zone, because the user types them and reports use calendar days. The end must be after the start on the same day.
+- 10 October 2026. Deleting a client deletes its `Time` folder and nothing else in the client folder, because the folder may hold other files. The folder delete runs inside the database transaction, just before the commit, so a failed delete leaves the client in place.
+- 10 October 2026. E2e runs use a temporary Work folder and database, so a test can delete a client without touching `~/Documents/Work`.
+- 10 October 2026. The Todoist e2e scenarios run against the real Todoist account, and the test tasks start with `[test]`. A second test account would be safer, and the user accepted the risk to the Inbox.
+- 10 October 2026. Every command returns one `AppError`, `{ kind, message }`, so a screen can react to the kind and show the message as it is.
+- 10 October 2026. Editing a task leaves its due value alone unless the user changed the date or time, because sending a date back would turn a recurring task into a one-off.
+- 10 October 2026. A database from a newer app version is refused, because an older app must not change a file it does not understand.

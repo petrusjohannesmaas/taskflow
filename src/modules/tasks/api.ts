@@ -1,0 +1,80 @@
+import { call } from '../../lib/platform';
+
+export type Task = {
+  id: string;
+  title: string;
+  description: string;
+  // Local time, as YYYY-MM-DD and HH:MM.
+  date: string | null;
+  time: string | null;
+};
+
+export type TaskInput = {
+  title: string;
+  description: string | null;
+  date: string | null;
+  time: string | null;
+  // For an update: leave the task's due value as it is. A title or description
+  // edit sets it, so a recurring task keeps its recurrence.
+  keep_due?: boolean;
+};
+
+export const listTasks = () => call<Task[]>('list_tasks');
+export const addTask = (input: TaskInput) => call<Task>('add_task', { input });
+export const updateTask = (id: string, input: TaskInput) => call<Task>('update_task', { id, input });
+export const completeTask = (id: string) => call('complete_task', { id });
+export const deleteTask = (id: string) => call('delete_task', { id });
+
+// A client or an activity, with how many timeblocks use it.
+export type Client = { id: number; name: string; timeblocks: number };
+export type Activity = { id: number; name: string; timeblocks: number };
+
+export const listClients = () => call<Client[]>('list_clients');
+export const addClient = (name: string) => call<Client>('add_client', { name });
+export const deleteClient = (id: number) => call('delete_client', { id });
+export const listActivities = () => call<Activity[]>('list_activities');
+export const addActivity = (name: string) => call<Activity>('add_activity', { name });
+export const deleteActivity = (id: number) => call('delete_activity', { id });
+
+// A timeblock as the list shows it. The date is YYYY-MM-DD and the times are
+// HH:MM, as typed, with no time zone.
+export type Timeblock = {
+  id: number;
+  client_id: number;
+  client: string;
+  activity_id: number;
+  activity: string;
+  date: string;
+  start: string;
+  end: string;
+  description: string;
+};
+
+export type TimeblockInput = {
+  client_id: number;
+  activity_id: number;
+  date: string;
+  start: string;
+  end: string;
+  description: string;
+};
+
+export const listTimeblocks = () => call<Timeblock[]>('list_timeblocks');
+export const addTimeblock = (input: TimeblockInput) => call<Timeblock>('add_timeblock', { input });
+export const updateTimeblock = (id: number, input: TimeblockInput) => call<Timeblock>('update_timeblock', { id, input });
+export const deleteTimeblock = (id: number) => call('delete_timeblock', { id });
+
+// One timeblock of a report, as the backend sends it.
+export type ReportEntry = {
+  date: string;
+  start: string;
+  end: string;
+  activity: string;
+  description: string;
+};
+
+// Tauri turns a Rust argument such as `client_id` into `clientId` on this side.
+export const reportEntries = (clientId: number, from: string, to: string) =>
+  call<ReportEntry[]>('report_entries', { clientId, from, to });
+export const saveReportCsv = (clientId: number, from: string, to: string, contents: string) =>
+  call<string>('save_report_csv', { clientId, from, to, contents });

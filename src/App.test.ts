@@ -14,7 +14,9 @@ beforeEach(() => {
   calls = [];
   mockIPC((cmd) => {
     calls.push(cmd);
-    return cmd === 'plugin:app|version' ? '0.1.0' : null;
+    if (cmd === 'plugin:app|version') return '0.1.0';
+    // Opening Tasks lists the Inbox, so it needs a list and not `null`.
+    return cmd === 'list_tasks' ? [] : null;
   });
 });
 

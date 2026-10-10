@@ -1,6 +1,50 @@
+pub mod commands;
+pub mod db;
+pub mod error;
+pub mod paths;
+pub mod reports;
+pub mod secrets;
+pub mod todoist;
+pub mod tracker;
+
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default().plugin(tauri_plugin_store::Builder::new().build());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .setup(|app| {
+            let paths = paths::resolve(&app.path().home_dir()?, &app.path().app_data_dir()?);
+            // A database that won't open must not stop the app. The Database
+            // keeps the error, and each command that needs it returns that.
+            let database = db::Database::open(&paths.data_dir.join("knipmes.db"));
+            app.manage(secrets::open_store(&paths));
+            app.manage(paths);
+            app.manage(database);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::todoist_key_status,
+            commands::save_todoist_key,
+            commands::remove_todoist_key,
+            commands::list_tasks,
+            commands::add_task,
+            commands::update_task,
+            commands::complete_task,
+            commands::delete_task,
+            commands::list_clients,
+            commands::add_client,
+            commands::delete_client,
+            commands::list_activities,
+            commands::add_activity,
+            commands::delete_activity,
+            commands::list_timeblocks,
+            commands::add_timeblock,
+            commands::update_timeblock,
+            commands::delete_timeblock,
+            commands::report_entries,
+            commands::save_report_csv,
+        ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no
     // WebDriver server to reach.

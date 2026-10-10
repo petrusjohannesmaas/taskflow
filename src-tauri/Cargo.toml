@@ -18,6 +18,12 @@ tauri-build = { version = "2.7.1", features = [] }
 [dependencies]
 tauri = { version = "2.12.1", features = [] }
 tauri-plugin-store = "2"
+rusqlite = { version = "0.40", features = ["bundled"] }
+keyring = "4.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.13", features = ["json", "query"] }
+chrono = "0.4"
 
 # The WebdriverIO plugins are behind an optional feature, so a normal build
 # never compiles them. Cargo ignores debug_assertions in a target selector,
@@ -32,3 +38,8 @@ optional = true
 [dependencies.tauri-plugin-wdio-webdriver]
 version = "1"
 optional = true
+
+[dev-dependencies]
+tempfile = "3"
+wiremock = "0.6"
+tokio = { version = "1", features = ["macros", "rt"] }

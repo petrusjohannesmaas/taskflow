@@ -1,4 +1,4 @@
-import { Given, When } from '@wdio/cucumber-framework';
+import { Given, Then, When } from '@wdio/cucumber-framework';
 import { menuItem } from './helpers';
 import { expectingExit } from './app';
 
@@ -42,4 +42,27 @@ When('I hover over {string}', async (name: string) => {
 When('I click {string}', async (name: string) => {
   const item = await menuItem(name);
   await expectingExit(() => item.click());
+});
+
+// Escape and Backspace edit a text field. They must not take the user back to
+// the main menu or to another sub-feature, so the module's title, its active
+// sub-feature and the focused field stay.
+const screenSnapshot = () =>
+  browser.execute(() => ({
+    title: document.querySelector('section h1')?.textContent,
+    subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
+    field: `${document.activeElement?.tagName} ${document.activeElement?.getAttribute('aria-label') ?? ''}`,
+    menu: document.querySelector('nav[aria-label="Main menu"]') !== null,
+  }));
+
+Then('Backspace and Escape in the focused field keep the module on the same screen', async () => {
+  const before = await screenSnapshot();
+  expect(before.title).toBeTruthy();
+  expect(before.subFeature).toBeTruthy();
+  for (const key of ['Backspace', 'Escape']) await browser.keys(key);
+  const after = await screenSnapshot();
+  expect(after.menu).toBe(false);
+  expect(after.title).toBe(before.title);
+  expect(after.subFeature).toBe(before.subFeature);
+  expect(after.field).toBe(before.field);
 });

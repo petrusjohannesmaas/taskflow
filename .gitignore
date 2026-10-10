@@ -2,3 +2,4 @@ node_modules/
 dist/
 references/
 reports/HANDOVER.md
+.env.e2e
