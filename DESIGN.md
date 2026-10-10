@@ -117,6 +117,8 @@ The keydown handler only cancels keys the shell used. Arrow keys don't scroll, a
 
 Components never import `@tauri-apps/*` directly.
 
+Tauri turns a Rust command argument such as `client_id` into `clientId` on the JavaScript side, so `api.ts` passes `clientId`. The fields of a struct sent as one argument, such as a timeblock's `client_id`, keep their names. `mockIPC` can't catch a wrong name, so the end-to-end scenarios do.
+
 ## Backend
 
 The Rust side holds the rules, and the screens only show results. Each `#[tauri::command]` in `commands.rs` is a thin wrapper over a plain function that `cargo test` can call without a window. A command returns an `AppError`, `{ kind, message }`, where `message` is ready to show as it is and `kind` is `no_key`, `rejected_key`, `network`, `invalid` or `storage`, so a screen can react to the kind. Commands that touch the keyring run on a blocking thread, so a slow Secret Service call can't stall the app.
@@ -164,6 +166,7 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - Deleting a client runs in one transaction. It deletes the rows, which cascade to the timeblocks, then deletes the `Time` folder, then commits. If the folder cannot be deleted, the transaction rolls back and nothing changes. A missing `Time` folder is not an error.
 - The folder delete looks at `<name>/Time` with `symlink_metadata`. A symlink is removed as a link, a directory with `remove_dir_all`, and nothing else is touched. The rest of `~/Documents/Work/<name>/` is never deleted.
 - Deleting an activity cascades to its timeblocks. `list_clients` and `list_activities` return each row's timeblock count, so the confirmation can show it.
+- Tracker shows the timeblock form and list on the left and the clients and activities panel on the right. `Tracker.svelte` owns the three lists and reloads them after every change, because deleting a client or an activity also deletes timeblocks. The form and the list take them as props.
 - A timeblock needs an existing client and activity, a real calendar date, and two `HH:MM` times with the end after the start. Timeblocks may overlap, and one never crosses midnight. `list_timeblocks` returns them newest first, by date and then start time.
 
 ## Reports
@@ -213,6 +216,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. Quit scenarios carry the `@closes-app` tag, and an `After` hook relaunches the app for them. `restartApp()` serves the scenarios that check a restart. `wdio.conf.ts` stops relaunched apps in `onComplete`.
 - Appearance scenarios start with "no settings are saved", which clears `settings.e2e.json` through the real store plugin. The plugin keeps a loaded store in memory, so deleting the file isn't enough. Choosing a theme or accent waits until the backend store holds the value before the scenario moves on.
 - WebKit's native date input fails validation after a script sets its value to `''`, so the form won't submit. The scenario step that clears a date sets `value = ''` and `valueAsDate = null` together, which leaves the input valid. The driver's key presses don't reach the date segments, so the keyboard can't clear it in a test.
+- The driver's click on a `<select>` option doesn't always send the `change` event Svelte listens for, so the `choose()` helper in `helpers.ts` sets the value and sends the event itself.
 - `browser.tauri.mock()` can't intercept the app's own Tauri calls: the plugin patches `window.__TAURI__.core.invoke`, but the bundled `@tauri-apps/api` calls `window.__TAURI_INTERNALS__.invoke`. Tests therefore drive the real backend, Quit included.
 - `src/test/setup.ts` clears the IPC mocks after each test and stubs `matchMedia` and `Element.prototype.animate`, which jsdom lacks.
 

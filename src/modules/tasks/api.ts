@@ -60,3 +60,18 @@ export const listTimeblocks = () => call<Timeblock[]>('list_timeblocks');
 export const addTimeblock = (input: TimeblockInput) => call<Timeblock>('add_timeblock', { input });
 export const updateTimeblock = (id: number, input: TimeblockInput) => call<Timeblock>('update_timeblock', { id, input });
 export const deleteTimeblock = (id: number) => call('delete_timeblock', { id });
+
+// One timeblock of a report, as the backend sends it.
+export type ReportEntry = {
+  date: string;
+  start: string;
+  end: string;
+  activity: string;
+  description: string;
+};
+
+// Tauri turns a Rust argument such as `client_id` into `clientId` on this side.
+export const reportEntries = (clientId: number, from: string, to: string) =>
+  call<ReportEntry[]>('report_entries', { clientId, from, to });
+export const saveReportCsv = (clientId: number, from: string, to: string, contents: string) =>
+  call<string>('save_report_csv', { clientId, from, to, contents });

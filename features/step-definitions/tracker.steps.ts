@@ -71,6 +71,12 @@ When('I add the activity {string}', async (name: string) => {
   });
 });
 
+When('I focus the {string} field', async (label: string) => {
+  const field = $(`input[aria-label="${label}"]`);
+  await field.waitForDisplayed({ timeout: 10_000 });
+  await field.click();
+});
+
 When('I type {string} into the {string} field', async (text: string, label: string) => {
   const field = $(`input[aria-label="${label}"]`);
   await field.click();
@@ -166,19 +172,35 @@ Given('the client {string} and the activity {string} exist', async (client: stri
   await backend('add_activity', { name: activity });
 });
 
+async function createTimeblock(date: string, start: string, end: string, activity: string, client: string, description: string) {
+  await backend('add_timeblock', {
+    input: {
+      client_id: await idOf('list_clients', client),
+      activity_id: await idOf('list_activities', activity),
+      date,
+      start,
+      end,
+      description,
+    },
+  });
+}
+
+// The local date, which is what the app calls today.
+export function today(): string {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
 Given(
   'the timeblock on {word} from {word} to {word} for {string} and {string} described {string} exists',
-  async (date: string, start: string, end: string, activity: string, client: string, description: string) => {
-    await backend('add_timeblock', {
-      input: {
-        client_id: await idOf('list_clients', client),
-        activity_id: await idOf('list_activities', activity),
-        date,
-        start,
-        end,
-        description,
-      },
-    });
+  createTimeblock,
+);
+
+Given(
+  'the timeblock today from {word} to {word} for {string} and {string} described {string} exists',
+  async (start: string, end: string, activity: string, client: string, description: string) => {
+    await createTimeblock(today(), start, end, activity, client, description);
   },
 );
 
@@ -215,11 +237,8 @@ When('I ask to delete the timeblock on {word} at {word}', async (date: string, s
 });
 
 Then('the timeblock date is today', async () => {
-  const now = new Date();
-  const two = (n: number) => String(n).padStart(2, '0');
-  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   await $('input[aria-label="Date"]').waitForDisplayed({ timeout: 10_000 });
-  await expect($('input[aria-label="Date"]')).toHaveValue(today);
+  await expect($('input[aria-label="Date"]')).toHaveValue(today());
 });
 
 Then(
