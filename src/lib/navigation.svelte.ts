@@ -50,7 +50,9 @@ export const navigation = {
       subIndex = 0;
       openModule = item.module;
     } else {
-      void quit();
+      // A failed quit leaves the app open, so it is reported rather than
+      // discarded.
+      quit().catch((error: unknown) => console.error('Could not quit', error));
     }
   },
 

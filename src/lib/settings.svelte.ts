@@ -17,7 +17,12 @@ let saving: Promise<void> = Promise.resolve();
 
 function save() {
   const values = { theme, accent };
-  saving = saving.catch(() => {}).then(() => saveSettings(values));
+  // A failed save still has to let the next one through, but the failure
+  // itself is reported rather than dropped.
+  saving = saving.catch((error: unknown) => {
+    console.error('Could not save settings', error);
+  });
+  saving = saving.then(() => saveSettings(values));
   return saving;
 }
 

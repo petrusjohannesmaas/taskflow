@@ -9,17 +9,6 @@
   --dim-opacity: 55%;
   --border-color: color-mix(in srgb, var(--window-fg-color) var(--border-opacity), transparent);
   --dim-fg-color: color-mix(in srgb, var(--window-fg-color) var(--dim-opacity), transparent);
-
-  --light-1: #ffffff;
-  --light-2: #f6f5f4;
-  --light-3: #deddda;
-  --light-4: #c0bfbc;
-  --light-5: #9a9996;
-  --dark-1: #77767b;
-  --dark-2: #5e5c64;
-  --dark-3: #3d3846;
-  --dark-4: #241f31;
-  --dark-5: #000000;
 }
 
 @theme inline {
@@ -51,7 +40,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-color);
+    outline: 2px solid var(--accent-bg-color);
     outline-offset: 2px;
   }
 }

@@ -30,8 +30,12 @@
   <!-- Leaves room on the right for the pill. -->
   <div class="min-h-0 flex-1 px-6 pr-24 pb-6" data-testid="sub-feature">
     {#key subFeature.id}
-      {#await subFeature.load() then loaded}
+      {#await subFeature.load()}
+        <p class="text-dim">Loading {subFeature.name}…</p>
+      {:then loaded}
         <loaded.default {subFeature} />
+      {:catch error}
+        <p class="text-dim">{subFeature.name} could not be loaded: {error}</p>
       {/await}
     {/key}
   </div>

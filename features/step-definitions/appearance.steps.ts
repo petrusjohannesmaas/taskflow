@@ -116,5 +116,7 @@ Then('a focus ring uses the accent colour', async () => {
     return { colour: style.outlineColor, style: style.outlineStyle };
   });
   expect(ring.style).toBe('solid');
-  expect(ring.colour).toBe(await resolveColour('var(--accent-color)'));
+  // Compared against --accent-bg-color, the accent the user picked, so this
+  // fails if the ring is drawn in the clamped text-contrast variant.
+  expect(ring.colour).toBe(await resolveColour('var(--accent-bg-color)'));
 });

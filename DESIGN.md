@@ -117,8 +117,9 @@ Components never import `@tauri-apps/*` directly.
 | End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. |
 
 - This project uses no Playwright, because Playwright can't drive a Tauri window on Linux.
-- `npm run test:e2e` first builds with `VITE_E2E=1 npm run tauri build -- --debug --no-bundle`. `VITE_E2E` makes `main.ts` import `@wdio/tauri-plugin`, and normal builds leave it out. Then it runs `GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts` against `src-tauri/target/debug/knipmes`.
-- `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver` register only under `#[cfg(debug_assertions)]`, and `capabilities/wdio.json` grants `wdio:default` and `wdio-webdriver:default`.
+- `npm run test:e2e` first builds with `VITE_E2E=1 npm run tauri build -- --debug --no-bundle --features wdio --config src-tauri/tauri.wdio.json`. `VITE_E2E` makes `main.ts` import `@wdio/tauri-plugin`, and normal builds leave it out. Then it runs `GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts` against `src-tauri/target/debug/knipmes`.
+- `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver` are optional dependencies behind a `wdio` cargo feature, and `src/lib.rs` registers them under `#[cfg(feature = "wdio")]`. Cargo ignores `debug_assertions` in a `[target.'cfg()']` selector, so a release build would compile them without this.
+- `tauri.conf.json` enables only the `default` capability, which stops `capabilities/wdio.json` being applied. The e2e build merges `src-tauri/tauri.wdio.json`, which enables `default` and `wdio`. A release binary therefore carries no wdio permission strings.
 - WebdriverIO stays on 9.x, because `@wdio/tauri-service` 1.5.0 needs `webdriverio` ^9. Every `@wdio/*` package is pinned to ^9.32.0, and `@wdio/tauri-service` to ^1.5.0. The service uses the embedded driver, its default.
 - Each scenario starts by reloading the page from inside it (`location.reload()`), which resets the in-memory navigation state the way a fresh start does. WebDriver's own `refresh` command sometimes hangs in a relaunched app.
 - Layout checks call `settle()` from `helpers.ts`, which waits until `document.getAnimations()` is empty, so they don't measure a screen halfway through its slide.

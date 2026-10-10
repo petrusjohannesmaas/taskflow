@@ -64,8 +64,11 @@ describe('themes', () => {
 });
 
 describe('accent styles', () => {
-  it('draws focus rings in the accent colour', () => {
-    expect(appCss).toMatch(/:focus-visible\s*{[^}]*outline:[^;}]*var\(--accent-color\)/);
+  it('draws focus rings in the accent the user picked', () => {
+    // --accent-color is the lightness-clamped variant, which every accent is
+    // clamped away from. The ring has to use --accent-bg-color to match.
+    expect(appCss).toMatch(/:focus-visible\s*{[^}]*outline:[^;}]*var\(--accent-bg-color\)/);
+    expect(appCss).not.toMatch(/:focus-visible\s*{[^}]*outline:[^;}]*var\(--accent-color\)/);
   });
 
   it('gives primary buttons an accent background', () => {
