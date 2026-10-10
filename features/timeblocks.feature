@@ -86,3 +86,17 @@ Feature: Timeblocks
       | Start       |
       | End         |
       | Description |
+
+  Scenario Outline: Backspace in the edit <field> field stays in the module
+    Given the client "Acme Ltd" and the activity "Design" exist
+    And the timeblock on 2026-10-12 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Edit me" exists
+    When I open Tracker
+    And I start editing the timeblock on 2026-10-12 at 09:00
+    And I type "typing here" into the "Edit <field>" field
+    Then Backspace and Escape in the focused field keep the module on the same screen
+
+    Examples:
+      | field       |
+      | Start       |
+      | End         |
+      | Description |

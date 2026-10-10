@@ -231,6 +231,11 @@ When(
   },
 );
 
+When('I start editing the timeblock on {word} at {word}', async (date: string, start: string) => {
+  await $(`button[aria-label="Edit timeblock ${date} ${start}"]`).click();
+  await $('input[aria-label="Edit End"]').waitForDisplayed({ timeout: 5_000 });
+});
+
 When('I ask to delete the timeblock on {word} at {word}', async (date: string, start: string) => {
   await $(`button[aria-label="Delete timeblock ${date} ${start}"]`).click();
   await $('[role="alertdialog"]').waitForDisplayed({ timeout: 5_000 });

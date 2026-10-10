@@ -331,13 +331,13 @@ mod tests {
     use crate::db;
     use crate::error::ErrorKind;
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use tempfile::{tempdir, TempDir};
 
     /// A connection with no tables, so every query fails the way a damaged file would.
     fn broken_connection() -> Connection {
         Connection::open_in_memory().unwrap()
     }
-    use std::os::unix::fs::PermissionsExt;
-    use tempfile::{tempdir, TempDir};
 
     struct Setup {
         // Holds the temporary folder open. The Work folder is `work` inside it.
