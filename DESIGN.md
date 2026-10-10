@@ -93,11 +93,12 @@ Components never import `@tauri-apps/*` directly.
 - One window, labelled `main`, with no title bar. It starts at 1280 × 720, with a minimum of 640 × 480.
 - `capabilities/default.json` grants `core:default`, `core:app:allow-exit` and `store:default`.
 - The app icon is a black Chomsky K on a white square. `npm run tauri icon src-tauri/app-icon.svg` generates `src-tauri/icons/`.
-- `npm run desktop:install` builds a release binary without packaging it (`tauri build --no-bundle`). It then writes a desktop entry and the icon under `~/.local/share/`. On Wayland, the launcher and taskbar take a window's icon from the desktop entry that matches its app id, because the compositor ignores icons the window sets itself.
+- `npm run desktop:install` (`scripts/install-desktop-entry.sh`) builds a release binary without packaging it (`tauri build --no-bundle`). It then writes `~/.local/share/applications/knipmes.desktop` and copies the icons into `~/.local/share/icons/hicolor/`. On Wayland, the launcher and taskbar take a window's icon from the desktop entry that matches its app id, because the compositor ignores icons the window sets itself.
+- The Wayland app id is `knipmes`, the binary's name, not the identifier. The desktop entry sets `StartupWMClass=knipmes` to match it.
 
 ## Logo
 
-`scripts/make-logo.mjs` uses opentype.js to turn the Chomsky font into SVG outlines once: the "Knipmes" wordmark and the K. The app ships the SVGs, not the font. Both SVGs use `currentColor`, so they follow the theme's text colour. Chomsky is licensed under the SIL Open Font License 1.1.
+`scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the Chomsky font from `references/chomsky.zip` into SVG outlines once: the "Knipmes" wordmark, the K and `src-tauri/app-icon.svg`. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. The app ships the SVGs, not the font. Both SVGs use `currentColor`, so they follow the theme's text colour. Chomsky is licensed under the SIL Open Font License 1.1.
 
 ## Tests
 
