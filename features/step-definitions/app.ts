@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, openSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,6 +10,7 @@ import { join } from 'node:path';
 export const APP_BINARY = './src-tauri/target/debug/knipmes';
 export const EMBEDDED_PORT = 4445;
 export const RELAUNCHED_PIDS = join(tmpdir(), 'knipmes-e2e-relaunched.pids');
+export const RELAUNCHED_LOG = join(tmpdir(), 'knipmes-e2e-relaunched.log');
 
 async function serverUp(): Promise<boolean> {
   try {
@@ -51,7 +52,7 @@ export async function expectingExit(command: () => Promise<unknown>) {
 export async function launchApp() {
   const child = spawn(APP_BINARY, [], {
     env: { ...process.env, TAURI_WEBDRIVER_PORT: String(EMBEDDED_PORT), WDIO_EMBEDDED_SERVER: 'true' },
-    stdio: 'ignore',
+    stdio: ['ignore', openSync(RELAUNCHED_LOG, 'a'), openSync(RELAUNCHED_LOG, 'a')],
     detached: true,
   });
   child.unref();

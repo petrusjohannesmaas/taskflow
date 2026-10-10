@@ -1,5 +1,5 @@
 import { Then, When } from '@wdio/cucumber-framework';
-import { box, MENU, resolveColour, viewport } from './helpers';
+import { box, MENU, resolveColour, settle, viewport } from './helpers';
 import { restartApp } from './app';
 
 const TITLE = 'section h1';
@@ -18,6 +18,7 @@ Then("the screen has the theme's background colour and no hero image", async () 
 });
 
 Then('a back button is in the top left', async () => {
+  await settle();
   const back = await box('button[aria-label="Back"]');
   expect(back.left).toBeLessThan(60);
   expect(back.top).toBeLessThan(60);
@@ -25,6 +26,7 @@ Then('a back button is in the top left', async () => {
 
 Then('the title {string} is in the top right', async (title: string) => {
   await expect($(TITLE)).toHaveText(title);
+  await settle();
   const where = await box(TITLE);
   const view = await viewport();
   expect(view.width - where.right).toBeLessThan(60);

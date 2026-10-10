@@ -54,3 +54,39 @@ describe('opening modules', () => {
     expect(navigation.openModule).toBeNull();
   });
 });
+
+describe('sub-features', () => {
+  it('opens a module on its first sub-feature', () => {
+    navigation.activate(1);
+    expect(navigation.activeSubFeature?.name).toBe('Index');
+  });
+
+  it('moves to the next and previous sub-feature, wrapping at the ends', () => {
+    navigation.activate(3);
+    navigation.nextSubFeature();
+    expect(navigation.activeSubFeature?.name).toBe('Ports');
+    navigation.nextSubFeature();
+    navigation.nextSubFeature();
+    expect(navigation.activeSubFeature?.name).toBe('Processes');
+    navigation.previousSubFeature();
+    expect(navigation.activeSubFeature?.name).toBe('Services');
+  });
+
+  it('selects a sub-feature directly, as a click does', () => {
+    navigation.activate(0);
+    navigation.selectSubFeature(2);
+    expect(navigation.activeSubFeature?.name).toBe('Reports');
+  });
+
+  it('starts on the first sub-feature again when the module reopens', () => {
+    navigation.activate(0);
+    navigation.selectSubFeature(2);
+    navigation.back();
+    navigation.activate(0);
+    expect(navigation.activeSubFeature?.name).toBe('Tasks');
+  });
+
+  it('has no active sub-feature on the main menu', () => {
+    expect(navigation.activeSubFeature).toBeNull();
+  });
+});

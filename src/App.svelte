@@ -9,8 +9,11 @@
   // whether the shell used it.
   function handle(action: Action): boolean {
     if (navigation.openModule) {
-      if (action !== 'back') return false;
-      navigation.back();
+      // Up and Down move through the pill; Enter is left to the focused control.
+      if (action === 'up') navigation.previousSubFeature();
+      else if (action === 'down') navigation.nextSubFeature();
+      else if (action === 'back') navigation.back();
+      else return false;
       return true;
     }
 
@@ -37,7 +40,12 @@
 <main class="relative h-screen w-screen overflow-hidden" data-testid="app-shell">
   {#if navigation.openModule}
     <div class="absolute inset-0" transition:screenTransition>
-      <ModuleScreen module={navigation.openModule} onback={() => navigation.back()} />
+      <ModuleScreen
+        module={navigation.openModule}
+        active={navigation.activeSubIndex}
+        onback={() => navigation.back()}
+        onselect={(index) => navigation.selectSubFeature(index)}
+      />
     </div>
   {:else}
     <div class="absolute inset-0" transition:screenTransition>

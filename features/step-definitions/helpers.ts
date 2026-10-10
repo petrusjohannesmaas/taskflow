@@ -36,3 +36,12 @@ export async function box(selector: string): Promise<Box> {
 export async function viewport() {
   return browser.execute(() => ({ width: window.innerWidth, height: window.innerHeight }));
 }
+
+// Waits until no CSS or Web Animations are running, so layout checks don't
+// measure a screen halfway through its slide.
+export async function settle() {
+  await browser.waitUntil(() => browser.execute(() => document.getAnimations().length === 0), {
+    timeout: 5_000,
+    timeoutMsg: 'Animations were still running after 5 s',
+  });
+}

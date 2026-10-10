@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import App from './App.svelte';
 import { navigation } from './lib/navigation.svelte';
@@ -23,7 +23,12 @@ afterEach(() => {
 });
 
 const press = (key: string, target: Element | Window = window) => fireEvent.keyDown(target, { key });
-const selected = () => screen.getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'true');
+// Scoped to the main menu: while a module screen fades out, its pill's active
+// button is still in the DOM.
+const selected = () =>
+  within(screen.getByRole('navigation', { name: 'Main menu' }))
+    .getAllByRole('button')
+    .find((b) => b.getAttribute('aria-current') === 'true');
 const menu = () => screen.queryByRole('navigation', { name: 'Main menu' });
 const moduleTitle = () => screen.queryByRole('heading', { level: 1 })?.textContent?.trim();
 
@@ -76,6 +81,33 @@ describe('opening a module', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
     expect(moduleTitle()).toBe('Design');
     expect(screen.queryByTestId('hero')).toBeNull();
+  });
+
+  it('opens on the first sub-feature, showing its empty state', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Colour Picker' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Colour Picker' }).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('moves through the sub-features with Down and Up', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Passwords' }));
+    await press('ArrowDown');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Generator' })).toBeTruthy();
+    await press('ArrowUp');
+    await press('ArrowUp');
+    expect(await screen.findByRole('heading', { level: 2, name: 'TOTP' })).toBeTruthy();
+  });
+
+  it('switches sub-feature when a pill button is clicked', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Update' })).toBeTruthy();
   });
 
   it('ignores Up and Down for the menu while a module is open', async () => {
