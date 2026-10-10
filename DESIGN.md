@@ -21,7 +21,7 @@ The repository root also holds older projects imported with their history: `dock
 src/
   main.ts                    loads settings, then mounts App
   App.svelte                 shows the main menu or the open module, with the transition
-  app.css                    Tailwind, theme files, global focus ring
+  app.css                    Tailwind, shared colour variables, focus ring, primary button
   lib/platform.ts            the only code that calls Tauri APIs
   lib/settings.svelte.ts     theme and accent state, saved through platform.ts
   lib/navigation.svelte.ts   selected menu item, open module, active sub-feature
@@ -70,7 +70,8 @@ Screen changes use Svelte's `fly` transition: a 150 ms fade with an 8 px slide. 
 ## Theming
 
 - Each theme is a CSS file in `src/themes/` that sets the colour variables on `:root[data-theme="<id>"]`. `src/themes/index.ts` lists the themes for the Appearance selector. To add a theme, add a CSS file that sets the same variables, and add it to the list.
-- Light and Dark use libadwaita's named colours. The variables follow libadwaita's names, such as `--window-bg-color` and `--window-fg-color`.
+- Light and Dark use the named colours from libadwaita 1.7 (`defaults-light.css` and `defaults-dark.css`, extracted from the installed library with `gresource`). The variables follow libadwaita's names, such as `--window-bg-color` and `--window-fg-color`. Variables shared by every theme (the palette greys, `--border-color`, `--dim-fg-color` and `--accent-fg-color`) live in `app.css`.
+- `src/themes/index.ts` imports the theme files, so adding a theme touches only `src/themes/`.
 - The settings code sets `--accent-bg-color` on `<html>` from the accent list. Each theme derives `--accent-color`, used for accent text and icons, the way libadwaita does. In Light that is `oklab(from var(--accent-bg-color) min(l, 0.5) a b)`, and in Dark it is `max(l, 0.85)`. `--accent-fg-color` is white, for text on accent backgrounds.
 - Tailwind's `@theme` block maps the variables to utility classes.
 - Focus rings and primary buttons use the accent colour.

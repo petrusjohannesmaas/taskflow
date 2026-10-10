@@ -1,0 +1,21 @@
+/* libadwaita 1.7 dark style (defaults-dark.css). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --window-bg-color: #222226;
+  --window-fg-color: #ffffff;
+  --view-bg-color: #1d1d20;
+  --view-fg-color: #ffffff;
+  --headerbar-bg-color: #2e2e32;
+  --headerbar-fg-color: #ffffff;
+  --sidebar-bg-color: #2e2e32;
+  --sidebar-fg-color: #ffffff;
+  --sidebar-border-color: rgb(0 0 6 / 36%);
+  --card-bg-color: rgb(255 255 255 / 8%);
+  --card-fg-color: #ffffff;
+  --popover-bg-color: #36363a;
+  --popover-fg-color: #ffffff;
+  --shade-color: rgb(0 0 6 / 25%);
+
+  --accent-color: oklab(from var(--accent-bg-color) max(l, 0.85) a b);
+}

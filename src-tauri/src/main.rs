@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-  knipmes_lib::run();
+    knipmes_lib::run();
 }
