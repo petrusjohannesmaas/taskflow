@@ -201,11 +201,7 @@ pub async fn remove_routine_item(
 #[cfg(feature = "wdio")]
 #[tauri::command]
 pub async fn e2e_set_today(date: Option<String>, clock: State<'_, Clock>) -> Result<(), AppError> {
-    let date = date
-        .map(|text| chrono::NaiveDate::parse_from_str(&text, "%Y-%m-%d"))
-        .transpose()
-        .map_err(|_| AppError::invalid("The date must be in the form YYYY-MM-DD."))?;
-    clock.set_today(date);
+    clock.set_today(date.map(|text| routines::parse_day(&text)).transpose()?);
     Ok(())
 }
 
@@ -215,4 +211,3 @@ pub async fn e2e_set_today(date: Option<String>, clock: State<'_, Clock>) -> Res
 pub async fn e2e_reset_routines(database: State<'_, Database>) -> Result<(), AppError> {
     database.with(|connection| routines::clear(connection))
 }
-

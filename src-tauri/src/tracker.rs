@@ -380,10 +380,10 @@ mod tests {
 
     #[test]
     fn the_first_migration_creates_the_three_tables() {
-        let setup = Setup::new();
-        let tables: Vec<String> = setup
-            .connection
-            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'routine_%' ORDER BY name")
+        let mut connection = Connection::open_in_memory().unwrap();
+        db::migrate(&mut connection, &db::MIGRATIONS[..1]).unwrap();
+        let tables: Vec<String> = connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
             .unwrap()
             .query_map([], |r| r.get(0))
             .unwrap()

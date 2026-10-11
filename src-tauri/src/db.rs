@@ -279,12 +279,22 @@ mod tests {
         let first_only = &MIGRATIONS[..1];
         let connection = open_with(&path, first_only).unwrap();
         connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
+        connection.execute("INSERT INTO activities (name, name_key) VALUES ('Design', 'design')", []).unwrap();
+        connection
+            .execute(
+                "INSERT INTO timeblocks (client_id, activity_id, date, start_time, end_time, description)
+                 VALUES (1, 1, '2026-10-10', '09:00', '10:00', '')",
+                [],
+            )
+            .unwrap();
         drop(connection);
 
         let connection = open_with(&path, MIGRATIONS).unwrap();
 
-        let clients: i64 = connection.query_row("SELECT count(*) FROM clients", [], |row| row.get(0)).unwrap();
-        assert_eq!(clients, 1);
+        for table in ["clients", "activities", "timeblocks"] {
+            let rows: i64 = connection.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0)).unwrap();
+            assert_eq!(rows, 1, "{table}");
+        }
         for table in ["routine_items", "routine_titles", "routine_states"] {
             assert!(has_table(&connection, table), "{table}");
         }

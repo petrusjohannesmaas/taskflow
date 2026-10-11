@@ -88,7 +88,7 @@ pub fn routine_day(connection: &Connection, today: NaiveDate, date: Option<&str>
 }
 
 /// Parses `YYYY-MM-DD` strictly, so "2026-1-5" and "../x" are refused.
-fn parse_day(text: &str) -> Result<NaiveDate, AppError> {
+pub(crate) fn parse_day(text: &str) -> Result<NaiveDate, AppError> {
     Some(text)
         .filter(|t| t.len() == 10)
         .and_then(|t| NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
@@ -413,8 +413,7 @@ mod tests {
 
         set_routine_state(&mut connection, id, MONDAY, RoutineState::Open).unwrap();
         assert_eq!(state_of(&connection, id, MONDAY), RoutineState::Open);
-        let rows: i64 = connection.query_row("SELECT count(*) FROM routine_states", [], |r| r.get(0)).unwrap();
-        assert_eq!(rows, 0);
+        assert_eq!(rows(&connection, "routine_states"), 0);
     }
 
     #[test]
@@ -749,8 +748,7 @@ mod tests {
         clear(&connection).unwrap();
 
         for table in ["routine_items", "routine_titles", "routine_states"] {
-            let rows: i64 = connection.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap();
-            assert_eq!(rows, 0, "{table}");
+            assert_eq!(rows(&connection, table), 0, "{table}");
         }
     }
 }
