@@ -4,7 +4,7 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import Tracker from './Tracker.svelte';
 import { time } from './index';
 
-const subFeature = time.subFeatures[1];
+const subFeature = time.subFeatures[2];
 
 // A backend that keeps clients and activities, so adding shows up after the reload.
 function backend() {

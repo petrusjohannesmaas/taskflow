@@ -39,7 +39,7 @@ describe('menu registry', () => {
         menuItems.filter((item) => item.module).map((item) => [item.title, item.module!.subFeatures.map((sub) => sub.name)]),
       ),
     ).toEqual({
-      Time: ['Tasks', 'Tracker', 'Reports'],
+      Time: ['Tasks', 'Routines', 'Tracker', 'Reports'],
       Passwords: ['Index', 'Generator', 'TOTP'],
       Design: ['Colour Picker', 'Image Tools', 'Background Remover'],
       Processes: ['Processes', 'Ports', 'Services'],

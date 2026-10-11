@@ -74,7 +74,7 @@ describe('sub-features', () => {
 
   it('selects a sub-feature directly, as a click does', () => {
     navigation.activate(0);
-    navigation.selectSubFeature(2);
+    navigation.selectSubFeature(3);
     expect(navigation.activeSubFeature?.name).toBe('Reports');
   });
 

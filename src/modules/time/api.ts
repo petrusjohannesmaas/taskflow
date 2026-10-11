@@ -78,3 +78,17 @@ export const reportEntries = (clientId: number, from: string, to: string) =>
   call<ReportEntry[]>('report_entries', { clientId, from, to });
 export const saveReportCsv = (clientId: number, from: string, to: string, contents: string) =>
   call<string>('save_report_csv', { clientId, from, to, contents });
+
+// What the owner did with a routine item on one day.
+export type RoutineState = 'open' | 'ticked' | 'crossed';
+export type RoutineItem = { id: number; title: string; state: RoutineState };
+export type RoutineWindow = { key: string; name: string; items: RoutineItem[] };
+
+// One day of the checklist. `date` and `today` are YYYY-MM-DD. On a weekend
+// there are no windows.
+export type RoutineDay = { date: string; today: string; weekend: boolean; windows: RoutineWindow[] };
+
+// With no date the backend answers for today.
+export const routineDay = (date: string | null) => call<RoutineDay>('routine_day', { date });
+export const setRoutineState = (itemId: number, date: string, state: RoutineState) =>
+  call('set_routine_state', { itemId, date, state });

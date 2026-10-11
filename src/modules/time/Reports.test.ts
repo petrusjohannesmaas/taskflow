@@ -5,7 +5,7 @@ import Reports from './Reports.svelte';
 import { time } from './index';
 import { toCsv, toJson, withMinutes } from './reports';
 
-const subFeature = time.subFeatures[2];
+const subFeature = time.subFeatures[3];
 
 const acme = { id: 1, name: 'Acme Ltd', timeblocks: 3 };
 const beta = { id: 2, name: 'Beta', timeblocks: 1 };
