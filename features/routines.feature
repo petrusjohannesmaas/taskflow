@@ -219,6 +219,15 @@ Feature: Routines
     When I tick "Pray"
     Then "Pray" is ticked
 
+  Scenario: An open rename closes when the owner moves to a past day
+    Given the "Evening" window has the item "Pray"
+    And today is 2026-10-13
+    When I open Routines again
+    And I start renaming "Pray"
+    And I press "Previous day" on the day switcher
+    Then Routines shows the date "Monday 12 October 2026"
+    And no rename field is open
+
   Scenario: A change made on a future day starts today
     When I press "Next day" on the day switcher
     Then Routines shows the date "Tuesday 13 October 2026"

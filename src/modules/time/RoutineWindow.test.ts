@@ -237,5 +237,20 @@ describe('RoutineWindow, editing the checklist', () => {
     expect(disabled(screen.getByRole('button', { name: 'Tick Pray' }))).toBe(false);
     expect(disabled(screen.getByRole('button', { name: 'Cross out Pray' }))).toBe(false);
   });
+
+  it('closes an open rename form, with its message, when editing is switched off', async () => {
+    const onrename = vi.fn<Handlers['onrename']>().mockRejectedValue(refused);
+    const window: Window = { key: 'morning_routine', name: 'Morning routine', items: [pray] };
+    const { rerender } = render(RoutineWindow, { window, ...handlers({ onrename }), canEdit: true });
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename Pray' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('alert');
+
+    await rerender({ canEdit: false });
+
+    expect(screen.queryByRole('textbox', { name: 'Rename Pray' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Rename Pray' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });
 

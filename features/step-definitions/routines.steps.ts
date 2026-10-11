@@ -239,3 +239,10 @@ Then('the rename and remove buttons for {string} are disabled', async (title: st
   }
 });
 
+Then('no rename field is open', async () => {
+  await browser.waitUntil(async () => (await $$('input[aria-label^="Rename "]').length) === 0, {
+    timeout: 10_000,
+    timeoutMsg: 'A rename field was still open',
+  });
+});
+

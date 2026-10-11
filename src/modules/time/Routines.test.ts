@@ -128,8 +128,10 @@ describe('Routines', () => {
     const calls = await open();
     await screen.findByText('Pray');
     // Monday 12th back through the weekend to Friday the 9th.
-    for (let i = 0; i < 3; i++) await fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    await waitFor(() => expect(heading()).toBe('Friday 9 October 2026'));
+    for (const shown of ['Sunday 11 October 2026', 'Saturday 10 October 2026', 'Friday 9 October 2026']) {
+      await fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+      await waitFor(() => expect(heading()).toBe(shown));
+    }
 
     await fireEvent.click(tick());
 
@@ -175,12 +177,11 @@ describe('Routines', () => {
   });
 
   it('keeps the day on screen when moving to another day fails', async () => {
-    const calls = backend();
+    backend();
     render(Routines, { subFeature });
     await screen.findByText('Pray');
     // From here on the backend refuses every day.
-    mockIPC((cmd) => {
-      calls.push({ cmd, args: {} });
+    mockIPC(() => {
       throw { kind: 'storage', message: 'The database failed: disk full' };
     });
 
@@ -313,5 +314,30 @@ describe('Routines, editing the checklist', () => {
     expect(dayRequests(calls).at(-1)).toBe('2026-10-13');
     expect(heading()).toBe('Tuesday 13 October 2026');
   });
-});
 
+  it('says nothing about the checklist on a past weekend, which has none', async () => {
+    backend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    await waitFor(() => expect(heading()).toBe('Sunday 11 October 2026'));
+
+    expect(screen.getByText("It's weekend, enjoy your family time.")).toBeTruthy();
+    expect(screen.queryByText(LINE)).toBeNull();
+  });
+
+  it('closes an open rename when the owner moves to a past day', async () => {
+    editBackend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename Pray' }));
+    expect(screen.getByRole('textbox', { name: 'Rename Pray' })).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    await waitFor(() => expect(heading()).toBe('Sunday 11 October 2026'));
+
+    expect(screen.queryByRole('textbox', { name: 'Rename Pray' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Rename Pray' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

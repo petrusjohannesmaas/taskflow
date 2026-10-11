@@ -38,6 +38,14 @@
   let deleting = $state<RoutineItem | null>(null);
   let removeError = $state('');
 
+  // A rename left open on one day must not be saved on a past one.
+  $effect(() => {
+    if (!canEdit) {
+      editingId = null;
+      editError = '';
+    }
+  });
+
   // Pressing the button of the state an item already has sets it open again.
   const choose = (item: RoutineItem, state: 'ticked' | 'crossed') => onstate(item, item.state === state ? 'open' : state);
 

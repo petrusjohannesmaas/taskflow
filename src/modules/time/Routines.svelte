@@ -70,6 +70,8 @@
 
   {#if day}
     {@const shown = day}
+    <!-- A change made on a past day would start today and not show there. -->
+    {@const editable = shown.date >= shown.today}
     <div class="flex items-center gap-2">
       <button
         type="button"
@@ -93,19 +95,18 @@
       <button type="button" class="rounded-md bg-card px-3 py-1.5 text-sm" onclick={() => show(null)}>Today</button>
     </div>
 
-    {#if shown.date < shown.today}
-      <p class="text-center text-sm text-dim">Checklist changes start today. Go to today to change them.</p>
-    {/if}
-
     {#if shown.weekend}
       <p class="pt-6 text-center text-dim">It's weekend, enjoy your family time.</p>
     {:else}
+      {#if !editable}
+        <p class="text-center text-sm text-dim">Checklist changes start today. Go to today to change them.</p>
+      {/if}
       <div class="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
         {#each shown.windows as window (window.key)}
           <RoutineWindow
             {window}
             {busy}
-            canEdit={shown.date >= shown.today}
+            canEdit={editable}
             onstate={setState}
             onadd={(slot, title) => run(() => addRoutineItem(slot, title))}
             onrename={(item, title) => run(() => renameRoutineItem(item.id, title))}
