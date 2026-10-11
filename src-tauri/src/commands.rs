@@ -167,6 +167,35 @@ pub async fn set_routine_state(
     database.with(|connection| routines::set_routine_state(connection, item_id, &date, state))
 }
 
+#[tauri::command]
+pub async fn add_routine_item(
+    slot: String,
+    title: String,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::add_routine_item(connection, clock.today(), &slot, &title))
+}
+
+#[tauri::command]
+pub async fn rename_routine_item(
+    id: i64,
+    title: String,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::rename_routine_item(connection, clock.today(), id, &title))
+}
+
+#[tauri::command]
+pub async fn remove_routine_item(
+    id: i64,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::remove_routine_item(connection, clock.today(), id))
+}
+
 /// Moves today's date, or with no date goes back to the real one. Only a
 /// `wdio` build has this command.
 #[cfg(feature = "wdio")]
