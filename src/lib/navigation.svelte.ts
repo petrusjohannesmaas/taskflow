@@ -2,7 +2,7 @@ import { menuItems } from '../modules/registry';
 import type { ModuleInfo } from '../modules/types';
 import { quit } from './platform';
 
-// Lives in memory only, so a restart selects Tasks again.
+// Lives in memory only, so a restart selects Time again.
 let selectedIndex = $state(0);
 let openModule = $state<ModuleInfo | null>(null);
 let subIndex = $state(0);

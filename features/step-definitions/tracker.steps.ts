@@ -23,7 +23,7 @@ Given('no clients or activities exist', async () => {
 async function openTracker() {
   if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
   await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Tasks')).click();
+  await (await menuItem('Time')).click();
   await $('nav[aria-label="Sub-features"] button[aria-label="Tracker"]').click();
   await $('input[aria-label="New client"]').waitForDisplayed({ timeout: 10_000 });
 }

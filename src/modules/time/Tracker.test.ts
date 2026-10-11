@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import Tracker from './Tracker.svelte';
-import { tasks } from './index';
+import { time } from './index';
 
-const subFeature = tasks.subFeatures[1];
+const subFeature = time.subFeatures[1];
 
 // A backend that keeps clients and activities, so adding shows up after the reload.
 function backend() {

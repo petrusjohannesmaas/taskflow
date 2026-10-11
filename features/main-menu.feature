@@ -5,7 +5,7 @@ Feature: Main menu
     Given the app has just started
 
   Scenario: The menu lists the items in order
-    Then the main menu panel lists "Tasks, Passwords, Design, Processes, Databases, Settings, Quit"
+    Then the main menu panel lists "Time, Passwords, Design, Processes, Databases, Settings, Quit"
     And every menu item has its own icon
 
   Scenario: The wordmark, hero, version and key hint are shown
@@ -14,8 +14,8 @@ Feature: Main menu
     And the bottom left shows the version "v0.1.0"
     And the bottom right shows the key hint "↵ Select"
 
-  Scenario: Tasks is selected at start
-    Then "Tasks" is the selected menu item
+  Scenario: Time is selected at start
+    Then "Time" is the selected menu item
 
   Scenario: The selected item stands out
     Then the selected menu item is larger than the others

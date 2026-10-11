@@ -11,7 +11,7 @@ Feature: Module screens
 
     Examples:
       | module    |
-      | Tasks     |
+      | Time      |
       | Passwords |
       | Design    |
       | Processes |
@@ -52,8 +52,8 @@ Feature: Module screens
     And I press "Escape" 1 time
     Then "Databases" is the selected menu item
 
-  Scenario: A restart selects Tasks again
+  Scenario: A restart selects Time again
     When I click "Settings"
     And I press "Escape" 1 time
     And the app restarts
-    Then "Tasks" is the selected menu item
+    Then "Time" is the selected menu item

@@ -20,7 +20,7 @@ const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
 When('I open Reports', async () => {
   if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
   await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Tasks')).click();
+  await (await menuItem('Time')).click();
   await $('nav[aria-label="Sub-features"] button[aria-label="Reports"]').click();
   await $(START).waitForDisplayed({ timeout: 10_000 });
 });

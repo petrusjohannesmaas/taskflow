@@ -1,6 +1,6 @@
 import Power from '@lucide/svelte/icons/power';
 import type { IconComponent, ModuleInfo } from './types';
-import { tasks } from './tasks';
+import { time } from './time';
 import { passwords } from './passwords';
 import { design } from './design';
 import { processes } from './processes';
@@ -19,7 +19,7 @@ const fromModule = (module: ModuleInfo): MenuItem => ({ ...module, module });
 
 // The main menu, in order. To add a module, create its folder and add it here.
 export const menuItems: MenuItem[] = [
-  fromModule(tasks),
+  fromModule(time),
   fromModule(passwords),
   fromModule(design),
   fromModule(processes),

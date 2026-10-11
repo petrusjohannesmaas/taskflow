@@ -45,14 +45,14 @@ When('I open Tasks', async () => {
   // From a module screen, go back to the main menu first.
   if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
   await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Tasks')).click();
+  await (await menuItem('Time')).click();
   await waitForTasksScreen();
 });
 
 When('I open Tasks again', async () => {
   await $('button[aria-label="Back"]').click();
   await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Tasks')).click();
+  await (await menuItem('Time')).click();
   await waitForTasksScreen();
 });
 

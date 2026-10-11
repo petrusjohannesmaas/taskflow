@@ -13,7 +13,7 @@ Feature: Sub-feature pill
 
     Examples:
       | module    | sub-features                                       | first        |
-      | Tasks     | Tasks, Tracker, Reports                            | Tasks        |
+      | Time      | Tasks, Tracker, Reports                            | Tasks        |
       | Passwords | Index, Generator, TOTP                             | Index        |
       | Design    | Colour Picker, Image Tools, Background Remover     | Colour Picker |
       | Processes | Processes, Ports, Services                         | Processes    |

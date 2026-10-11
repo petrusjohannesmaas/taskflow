@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import Reports from './Reports.svelte';
-import { tasks } from './index';
+import { time } from './index';
 import { toCsv, toJson, withMinutes } from './reports';
 
-const subFeature = tasks.subFeatures[2];
+const subFeature = time.subFeatures[2];
 
 const acme = { id: 1, name: 'Acme Ltd', timeblocks: 3 };
 const beta = { id: 2, name: 'Beta', timeblocks: 1 };
