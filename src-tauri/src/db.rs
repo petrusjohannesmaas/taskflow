@@ -30,6 +30,31 @@ pub const MIGRATIONS: &[&str] = &[
      );
      CREATE INDEX timeblocks_client_date ON timeblocks (client_id, date);
      CREATE INDEX timeblocks_activity ON timeblocks (activity_id);",
+    // 2. Routines. An item shows from first_day up to, but not including,
+    // end_day. A title applies from its day until the next title's day. An
+    // open item has no routine_states row. The slot check lists the keys of
+    // `routines::WINDOWS`, and a test keeps the two in step.
+    "CREATE TABLE routine_items (
+         id INTEGER PRIMARY KEY,
+         slot TEXT NOT NULL CHECK (slot IN (
+             'morning_routine', 'morning_session', 'lunch_routine', 'afternoon_session', 'evening'
+         )),
+         first_day TEXT NOT NULL,
+         end_day TEXT,
+         CHECK (end_day IS NULL OR end_day > first_day)
+     );
+     CREATE TABLE routine_titles (
+         item_id INTEGER NOT NULL REFERENCES routine_items (id) ON DELETE CASCADE,
+         from_day TEXT NOT NULL,
+         title TEXT NOT NULL,
+         PRIMARY KEY (item_id, from_day)
+     );
+     CREATE TABLE routine_states (
+         item_id INTEGER NOT NULL REFERENCES routine_items (id) ON DELETE CASCADE,
+         day TEXT NOT NULL,
+         state TEXT NOT NULL CHECK (state IN ('ticked', 'crossed')),
+         PRIMARY KEY (item_id, day)
+     );",
 ];
 
 /// The shared database, or the reason it could not be opened.
@@ -245,5 +270,26 @@ mod tests {
         let database = Database::open(&blocker.join("knipmes.db"));
         let error = database.with(|_| Ok::<(), String>(())).unwrap_err();
         assert!(!error.is_empty());
+    }
+
+    #[test]
+    fn the_real_migrations_keep_tracker_data_and_add_the_routine_tables() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("knipmes.db");
+        let first_only = &MIGRATIONS[..1];
+        let connection = open_with(&path, first_only).unwrap();
+        connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
+        drop(connection);
+
+        let connection = open_with(&path, MIGRATIONS).unwrap();
+
+        let clients: i64 = connection.query_row("SELECT count(*) FROM clients", [], |row| row.get(0)).unwrap();
+        assert_eq!(clients, 1);
+        for table in ["routine_items", "routine_titles", "routine_states"] {
+            assert!(has_table(&connection, table), "{table}");
+        }
+        let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
+        assert_eq!(version(&backup), 1);
+        assert!(!has_table(&backup, "routine_items"));
     }
 }

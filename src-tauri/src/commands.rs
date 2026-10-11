@@ -1,10 +1,12 @@
 //! Thin `#[tauri::command]` wrappers. The rules live in the modules they call,
 //! so `cargo test` covers them without a window.
 
+use crate::clock::Clock;
 use crate::db::Database;
 use crate::error::AppError;
 use crate::paths::Paths;
 use crate::reports::{self, ReportEntry};
+use crate::routines::{self, RoutineDay, RoutineState};
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
 use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
@@ -145,3 +147,43 @@ pub async fn save_report_csv(
 ) -> Result<String, AppError> {
     database.with(|connection| reports::save_report_csv(connection, &paths.work_dir, client_id, &from, &to, &contents))
 }
+
+#[tauri::command]
+pub async fn routine_day(
+    date: Option<String>,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<RoutineDay, AppError> {
+    database.with(|connection| routines::routine_day(connection, clock.today(), date.as_deref()))
+}
+
+#[tauri::command]
+pub async fn set_routine_state(
+    item_id: i64,
+    date: String,
+    state: RoutineState,
+    database: State<'_, Database>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::set_routine_state(connection, item_id, &date, state))
+}
+
+/// Moves today's date, or with no date goes back to the real one. Only a
+/// `wdio` build has this command.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_set_today(date: Option<String>, clock: State<'_, Clock>) -> Result<(), AppError> {
+    let date = date
+        .map(|text| chrono::NaiveDate::parse_from_str(&text, "%Y-%m-%d"))
+        .transpose()
+        .map_err(|_| AppError::invalid("The date must be in the form YYYY-MM-DD."))?;
+    clock.set_today(date);
+    Ok(())
+}
+
+/// Deletes every routine item, title and state. Only a `wdio` build has this command.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_reset_routines(database: State<'_, Database>) -> Result<(), AppError> {
+    database.with(|connection| routines::clear(connection))
+}
+
