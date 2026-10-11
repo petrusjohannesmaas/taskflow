@@ -12,6 +12,12 @@ DEFERRED
 - 10 October 2026 | #12 | What if the Time folder is missing when saving a CSV? | Default: recreate it.
 - 10 October 2026 | #12 | Should Reports put the dropdown and the dates back when a load or a window is refused? | Default: a failed load puts the client back, and a refused window stays in its field.
 - 10 October 2026 | #12 | Which visual problems in Tasks, Tracker and Reports need fixing? | Default: the owner lists them and fixes them as more features are built.
+- 11 October 2026 | #23 | Does today roll over at midnight while the app is open? | Default: no. Routines reads today's date when it opens and when Today is pressed.
+- 11 October 2026 | #23 | May a window hold two items with the same title? | Default: yes.
+- 11 October 2026 | #23 | Can items be added while viewing a weekend? | Default: no. Move to a weekday.
+- 11 October 2026 | #23 | What order do routine items show in? | Default: order added, and a rename keeps the position.
+- 11 October 2026 | #23 | How do the item states look? | Default: two buttons per item, Tick and Cross out. Ticked shows a check mark and crossed out shows the title struck through.
+- 11 October 2026 | #23 | Is there a limit on how far the day switcher goes? | Default: none.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
@@ -23,6 +29,12 @@ OUT OF SCOPE
 - 10 October 2026 | #12 | Linking tasks to Tracker. | Tasks stands alone.
 - 10 October 2026 | #12 | A start and stop timer in Tracker. | Times are typed in.
 - 10 October 2026 | #12 | Renaming clients and activities. | Renaming a client would also mean renaming its folder.
+- 11 October 2026 | #23 | Exporting or saving routine data as a file. | Tracking and storing come first.
+- 11 October 2026 | #23 | Reports on routines. | Tracking and storing come first.
+- 11 October 2026 | #23 | Routine items that apply only on chosen weekdays. | Every weekday shows the same checklist for now.
+- 11 October 2026 | #23 | Editing routine window names or giving them clock times. | The five windows are fixed.
+- 11 October 2026 | #23 | Linking routines to Tracker or Tasks. | Routines stands alone.
+- 11 October 2026 | #23 | Reminders and notifications for routines. | Not needed for tracking.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 NOTES

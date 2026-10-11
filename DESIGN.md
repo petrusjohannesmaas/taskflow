@@ -54,6 +54,8 @@ src-tauri/
   src/secrets.rs             the SecretStore trait, with the keyring store and the e2e file store
   src/todoist.rs             the Todoist client
   src/tracker.rs             clients, activities, timeblocks and the Time folders
+  src/routines.rs            the routine windows, items, dated edits and day states
+  src/clock.rs               today's date, which a wdio build can set
   src/reports.rs             the report query and the CSV save
   src/commands.rs            thin #[tauri::command] wrappers over the functions above
   tauri.conf.json            window, bundle and security config
@@ -71,13 +73,15 @@ Each module is a folder in `src/modules/<id>/`:
 - `index.ts` exports the module's id, title, Lucide icon and its sub-features in pill order. Each sub-feature has an id, a name, an icon and a loader, `() => import('./<SubFeature>.svelte')`.
 - One `.svelte` file per sub-feature. It receives its sub-feature as the `subFeature` prop. A placeholder sub-feature renders `<EmptyState {subFeature} />`.
 
-`src/modules/registry.ts` lists the menu items in order: Tasks, Passwords, Design, Processes, Databases, Settings and Quit. Quit is an action, not a module. The menu imports only the modules' `index.ts` metadata. A sub-feature's component loads the first time it is shown, so module code stays out of the startup bundle.
+`src/modules/registry.ts` lists the menu items in order: Time, Passwords, Design, Processes, Databases, Settings and Quit. Quit is an action, not a module. The menu imports only the modules' `index.ts` metadata. A sub-feature's component loads the first time it is shown, so module code stays out of the startup bundle.
+
+The first module is Time (`src/modules/time/`), with the sub-features Tasks, Routines, Tracker and Reports. The module is called Time and its first sub-feature keeps the name Tasks.
 
 To add a module, create its folder with the same two kinds of file and add it to the registry. To add a sub-feature, add its `.svelte` file and an entry in the module's `index.ts`.
 
 ## Navigation
 
-`navigation.svelte.ts` holds three values in memory: the selected menu item, the open module (none on the main menu) and the active sub-feature. Nothing here is saved, so a restart selects Tasks again.
+`navigation.svelte.ts` holds three values in memory: the selected menu item, the open module (none on the main menu) and the active sub-feature. Nothing here is saved, so a restart selects Time again.
 
 1. `App.svelte` has one window `keydown` handler.
 2. `keys.ts` turns the key into an action: up, down, enter, back or nothing.
@@ -137,6 +141,8 @@ Commands:
 | Tasks | `list_tasks`, `add_task`, `update_task`, `complete_task`, `delete_task`. |
 | Tracker | `list_clients`, `add_client`, `delete_client`, `list_activities`, `add_activity`, `delete_activity`, `list_timeblocks`, `add_timeblock`, `update_timeblock`, `delete_timeblock`. |
 | Reports | `report_entries`, `save_report_csv`. |
+| Routines | `routine_day`, `set_routine_state`, `add_routine_item`, `rename_routine_item`, `remove_routine_item`. |
+| End-to-end only | `e2e_set_today` and `e2e_reset_routines`, which exist only in a `wdio` build. |
 
 ## Data
 
@@ -146,6 +152,12 @@ Tracker tables:
 
 - `clients(id, name, name_key UNIQUE)` and `activities(id, name, name_key UNIQUE)`. `name_key` is the trimmed name in lower case, so "Acme" and "acme" count as the same name, including for letters beyond ASCII.
 - `timeblocks(id, client_id, activity_id, date, start_time, end_time, description)`. `date` is `YYYY-MM-DD`, and the times are `HH:MM` in 24-hour form, stored as typed with no time zone. Both ids are foreign keys with `ON DELETE CASCADE`. A check requires `end_time > start_time`, which compares correctly because the times are zero-padded. `description` may be empty.
+
+Routine tables:
+
+- `routine_items(id, slot, first_day, end_day)`. `slot` is one of the five window keys, enforced by a check. `first_day` is the first day the item shows. `end_day` is empty while the item is live, and otherwise the first day it no longer shows. Dates are `YYYY-MM-DD` text.
+- `routine_titles(item_id, from_day, title)`, with the item and the day as the key. An item's title on a day is the row with the latest `from_day` on or before that day.
+- `routine_states(item_id, day, state)`, with the item and the day as the key. `state` is `ticked` or `crossed`. An open item has no row. Both tables cascade when an item is deleted.
 
 A timeblock's duration is worked out from its times and never stored. A report window is a pair of calendar days, both included.
 
@@ -172,6 +184,19 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - Tracker shows the timeblock form and list on the left and the clients and activities panel on the right. `Tracker.svelte` owns the three lists and reloads them after every change, because deleting a client or an activity also deletes timeblocks. The form and the list take them as props.
 - A timeblock needs an existing client and activity, a real calendar date, and two `HH:MM` times with the end after the start. Timeblocks may overlap, and one never crosses midnight. `list_timeblocks` returns them newest first, by date and then start time.
 
+## Routines
+
+Routines is a daily checklist in five fixed windows. `routines.rs` holds every rule as plain functions that take today's date as an argument, so `cargo test` picks the day. The command wrappers get today from the `Clock` in `clock.rs`, which reads the local date.
+
+- The windows are fixed in Rust, in this order, with these keys: `morning_routine` ("Morning routine"), `morning_session` ("Morning session"), `lunch_routine` ("Lunch routine"), `afternoon_session` ("Afternoon session") and `evening` ("Evening"). No command adds, renames, removes or reorders a window.
+- An item shows on a day from its `first_day` up to, but not including, its `end_day`. Items show in the order they were added, which is their id, so a rename keeps an item's place. A title can repeat.
+- Every edit starts today. `add_routine_item(slot, title)` creates an item whose first day is today. `rename_routine_item(id, title)` adds a title row from today, and a second rename on the same day replaces the first. `remove_routine_item(id)` sets the end day to today and deletes the item's states from today onward. An item whose first day is today was never shown earlier, so it is deleted outright. These commands take no date, so no screen can change an earlier day. Renaming or removing an item that already ended answers "That item no longer exists."
+- A title is trimmed and refused when empty with "Enter a title for the item."
+- `routine_day(date)` returns `{ date, today, weekend, windows }`, where each window is `{ key, name, items }` and each item is `{ id, title, state }` with `state` set to `open`, `ticked` or `crossed`. With no date it uses today, and a date that isn't a real `YYYY-MM-DD` is refused. On a Saturday or Sunday `weekend` is true and `windows` is empty.
+- `set_routine_state(item_id, date, state)` works on any day, past, today or future. It refuses a weekend date and a day the item doesn't show on. Setting `open` deletes the row.
+- The screen uses the `today` from `routine_day` and has no clock of its own. It disables the add field, rename and remove while the date shown is before `today`, and says "Checklist changes start today. Go to today to change them." The state buttons stay available. A change made on a future day shows on that day, because the item starts today. The day switcher works out the previous and next dates in TypeScript and asks `routine_day` for them.
+- `Routines.svelte` owns the day and reloads it after every change, as Tracker does. `RoutineWindow.svelte` shows one window with its items and its add field.
+
 ## Reports
 
 `report_entries(client_id, from, to)` returns that client's timeblocks with their activity names, oldest first, for the days from `from` to `to`. It refuses an end date before the start date. The screen works out the per-activity totals, the pie slices, the JSON text and the CSV text from those entries in plain TypeScript functions, so the table, the JSON and the CSV always agree.
@@ -185,7 +210,9 @@ A timeblock's duration is worked out from its times and never stored. A report w
 
 ## End-to-end overrides
 
-A build with the `wdio` cargo feature reads `KNIPMES_E2E_DIR`. When it is set, the app keeps its database and its secret file in `<dir>/data/`, and uses `<dir>/Work/` as the Work folder. The secret file replaces the keyring, which a headless run can't count on. A normal build ignores the variable, so the real app always uses the real paths and the real keyring. `wdio.conf.ts` creates a fresh temporary folder in `onPrepare`, removes it in `onComplete`, and passes the variable to every app launch.
+A build with the `wdio` cargo feature reads `KNIPMES_E2E_DIR`. When it is set, the app keeps its database and its secret file in `<dir>/data/`, and uses `<dir>/Work/` as the Work folder. The secret file replaces the keyring, which a headless run can't count on. A normal build ignores the variable, so the real app always uses the real paths and the real keyring.
+
+A `wdio` build also lets a scenario set today's date and empty the routine tables. Routine edits start today and the app reads the real clock, so a scenario can only build history by moving the date. `e2e_set_today(date)` sets the date the `Clock` returns, and with no date it goes back to the real one. `e2e_reset_routines` deletes every routine row. Neither command is available in a normal build. `wdio.conf.ts` creates a fresh temporary folder in `onPrepare`, removes it in `onComplete`, and passes the variable to every app launch.
 
 The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a file `.gitignore` excludes. They are tagged `@todoist`, and `wdio.conf.ts` skips them when the file or the key is missing. Every task a scenario creates has a title that starts with `[test]`, and an `After` hook deletes those tasks.
 
@@ -243,3 +270,8 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 10 October 2026. Every command returns one `AppError`, `{ kind, message }`, so a screen can react to the kind and show the message as it is.
 - 10 October 2026. Editing a task leaves its due value alone unless the user changed the date or time, because sending a date back would turn a recurring task into a one-off.
 - 10 October 2026. A database from a newer app version is refused, because an older app must not change a file it does not understand.
+- 11 October 2026. An item keeps one identity through renames, with dated titles and per-day states, so a rename keeps today's state while earlier days keep the old title. Every routine edit starts on today's date and the commands take no date, so history can't change.
+- 11 October 2026. Rust works out today and the weekend rule for Routines, and returns `today` with each day, so the screen never has a second clock.
+- 11 October 2026. Routine checklist edits are disabled on past days, because a change there starts today and would look like a failed save. Ticking and crossing out stay open on every day.
+- 11 October 2026. The module is called Time, and its first sub-feature keeps the name Tasks.
+- 11 October 2026. A `wdio` build can set today's date, because routine history can only be built by moving the date.
