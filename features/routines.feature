@@ -110,7 +110,137 @@ Feature: Routines
     Then "Eat" is ticked
     And "Rest" is crossed out
 
-  Scenario: Every control is a button in the tab order
+  Scenario: Every control is a button or a field in the tab order
     Given the "Evening" window has the items "Review the day" and "Plan tomorrow"
     When I open Routines again
-    Then these controls are in the tab order: "Previous day, Next day, Today, Tick Review the day, Cross out Review the day, Tick Plan tomorrow, Cross out Plan tomorrow"
+    Then these controls are in the tab order: "Previous day, Next day, Today, Tick Review the day, Cross out Review the day, Rename Review the day, Remove Review the day, Tick Plan tomorrow, Cross out Plan tomorrow, Rename Plan tomorrow, Remove Plan tomorrow, New item in Evening, Add to Evening"
+
+  Scenario: Every window has an add field, and an empty window says so
+    Then every window has an add field
+    And the "Evening" window shows "No items yet."
+
+  Scenario: Adding items puts them at the end of the window, open
+    When I add the item "Wake up" to the "Morning routine" window
+    And I add the item "Pray" to the "Morning routine" window
+    Then the "Morning routine" window lists "Wake up, Pray"
+    And "Wake up" is open
+    And "Pray" is open
+    And the "Evening" window shows "No items yet."
+
+  Scenario: An empty title is refused and nothing is added
+    When I add the item "   " to the "Evening" window
+    Then the message "Enter a title for the item." is shown
+    And the "Evening" window shows "No items yet."
+    And the "New item in Evening" field still holds "   "
+
+  Scenario: Renaming an item
+    Given the "Evening" window has the item "Review the day"
+    When I open Routines again
+    And I rename "Review the day" to "Review and plan"
+    Then the "Evening" window lists "Review and plan"
+
+  Scenario: A refused rename keeps the form open with the typed text
+    Given the "Evening" window has the item "Review the day"
+    When I open Routines again
+    And I start renaming "Review the day"
+    And I type "  " into the "Rename Review the day" field
+    And I save the rename
+    Then the message "Enter a title for the item." is shown
+    And the "Rename Review the day" field still holds "  "
+
+  Scenario: A rename keeps the item's state
+    Given the "Evening" window has the item "Review the day"
+    When I open Routines again
+    And I tick "Review the day"
+    And I rename "Review the day" to "Review and plan"
+    Then "Review and plan" is ticked
+
+  Scenario: Removing an item asks first, and Cancel keeps it
+    Given the "Evening" window has the item "Review the day"
+    When I open Routines again
+    And I ask to remove "Review the day"
+    Then the removal confirmation names "Review the day"
+    When I cancel the removal
+    Then the "Evening" window lists "Review the day"
+
+  Scenario: Removing an item takes it off the list
+    Given the "Evening" window has the items "Review the day" and "Plan tomorrow"
+    When I open Routines again
+    And I ask to remove "Review the day"
+    And I confirm the removal
+    Then the "Evening" window lists "Plan tomorrow"
+
+  Scenario: An added item starts today, and an earlier day does not show it
+    Given today is 2026-10-13
+    When I open Routines again
+    And I add the item "New habit" to the "Evening" window
+    Then "New habit" is open
+    When I press "Previous day" on the day switcher
+    Then Routines shows the date "Monday 12 October 2026"
+    And the "Evening" window shows "No items yet."
+    When I press "Next day" on the day switcher 2 times
+    Then Routines shows the date "Wednesday 14 October 2026"
+    And "New habit" is open
+
+  Scenario: A rename starts today, and an earlier day keeps the old title and state
+    Given the "Evening" window has the item "Pray"
+    When I open Routines again
+    And I tick "Pray"
+    And today is 2026-10-13
+    And I open Routines again
+    And I rename "Pray" to "Pray and read"
+    Then "Pray and read" is open
+    When I press "Previous day" on the day switcher
+    Then the "Evening" window lists "Pray"
+    And "Pray" is ticked
+
+  Scenario: A removal starts today, and an earlier day still shows the item with its state
+    Given the "Evening" window has the item "Pray"
+    When I open Routines again
+    And I tick "Pray"
+    And today is 2026-10-13
+    And I open Routines again
+    And I ask to remove "Pray"
+    And I confirm the removal
+    Then the "Evening" window shows "No items yet."
+    When I press "Previous day" on the day switcher
+    Then the "Evening" window lists "Pray"
+    And "Pray" is ticked
+
+  Scenario: Past days lock the checklist but not the states
+    Given the "Evening" window has the item "Pray"
+    And today is 2026-10-13
+    When I open Routines again
+    And I press "Previous day" on the day switcher
+    Then Routines shows the date "Monday 12 October 2026"
+    And the line "Checklist changes start today. Go to today to change them." is shown
+    And every add field is disabled
+    And the rename and remove buttons for "Pray" are disabled
+    When I tick "Pray"
+    Then "Pray" is ticked
+
+  Scenario: A change made on a future day starts today
+    When I press "Next day" on the day switcher
+    Then Routines shows the date "Tuesday 13 October 2026"
+    When I add the item "Early start" to the "Evening" window
+    Then "Early start" is open
+    When I press "Today" on the day switcher
+    Then "Early start" is open
+
+  Scenario: Items survive a restart
+    When I add the item "Persistent item" to the "Evening" window
+    And the app restarts
+    And today is 2026-10-12
+    And I open Routines
+    Then the "Evening" window lists "Persistent item"
+
+  Scenario: Backspace and Escape in the add field stay on the same screen
+    When I type "typing here" into the "New item in Evening" field
+    Then Backspace and Escape in the focused field keep the module on the same screen
+
+  Scenario: Backspace and Escape in the rename field stay on the same screen
+    Given the "Evening" window has the item "Review the day"
+    When I open Routines again
+    And I start renaming "Review the day"
+    And I type "typing here" into the "Rename Review the day" field
+    Then Backspace and Escape in the focused field keep the module on the same screen

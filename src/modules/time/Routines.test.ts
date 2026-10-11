@@ -191,3 +191,127 @@ describe('Routines', () => {
     expect(within(screen.getByRole('region', { name: 'Morning routine' })).getByText('Pray')).toBeTruthy();
   });
 });
+
+// A backend whose Morning routine items can be added, renamed and removed.
+function editBackend(today = TODAY) {
+  const calls: Call[] = [];
+  let next = 2;
+  let items = [{ id: 1, title: 'Pray', state: 'open' as RoutineState }];
+  mockIPC((cmd, args) => {
+    const a = (args ?? {}) as Record<string, unknown>;
+    calls.push({ cmd, args: a });
+    if (cmd === 'routine_day') {
+      const date = (a.date as string | null) ?? today;
+      return {
+        date,
+        today,
+        weekend: false,
+        windows: NAMES.map((name, i) => ({ key: `window_${i}`, name, items: i === 0 ? items : [] })),
+      } satisfies RoutineDay;
+    }
+    if (cmd === 'add_routine_item') items = [...items, { id: next++, title: (a.title as string).trim(), state: 'open' }];
+    if (cmd === 'rename_routine_item') items = items.map((i) => (i.id === a.id ? { ...i, title: a.title as string } : i));
+    if (cmd === 'remove_routine_item') items = items.filter((i) => i.id !== a.id);
+    return undefined;
+  });
+  return calls;
+}
+
+const newItemField = () => screen.getByLabelText('New item in Morning routine') as HTMLInputElement;
+const LINE = 'Checklist changes start today. Go to today to change them.';
+
+describe('Routines, editing the checklist', () => {
+  it('adds an item to its window, then shows the reloaded day', async () => {
+    const calls = editBackend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+
+    await fireEvent.input(newItemField(), { target: { value: 'Wake up' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Morning routine' }));
+
+    expect(await screen.findByText('Wake up')).toBeTruthy();
+    expect(calls.find((c) => c.cmd === 'add_routine_item')?.args).toEqual({ slot: 'window_0', title: 'Wake up' });
+    expect(dayRequests(calls)).toEqual([null, TODAY]);
+    expect(newItemField().value).toBe('');
+  });
+
+  it('renames an item and shows the new title after the reload', async () => {
+    const calls = editBackend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename Pray' }));
+    await fireEvent.input(screen.getByLabelText('Rename Pray'), { target: { value: 'Pray and read' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Pray and read')).toBeTruthy();
+    expect(calls.find((c) => c.cmd === 'rename_routine_item')?.args).toEqual({ id: 1, title: 'Pray and read' });
+  });
+
+  it('removes an item after the confirmation', async () => {
+    const calls = editBackend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Pray' }));
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => expect(screen.queryByText('Pray')).toBeNull());
+    expect(calls.find((c) => c.cmd === 'remove_routine_item')?.args).toEqual({ id: 1 });
+  });
+
+  it('keeps the typed text and shows the message when the backend refuses a title', async () => {
+    backend({ add_routine_item: { kind: 'invalid', message: 'Enter a title for the item.' } });
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+
+    await fireEvent.input(newItemField(), { target: { value: '   ' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Morning routine' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Enter a title for the item.');
+    expect(newItemField().value).toBe('   ');
+  });
+
+  it('allows edits today, and shows no line about them', async () => {
+    editBackend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+
+    expect(newItemField().disabled).toBe(false);
+    expect(screen.queryByText(LINE)).toBeNull();
+  });
+
+  it('disables the edit controls on a past day, says why, and still lets a state change', async () => {
+    const calls = editBackend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    await waitFor(() => expect(heading()).toBe('Sunday 11 October 2026'));
+
+    expect(screen.getByText(LINE)).toBeTruthy();
+    expect(newItemField().disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Rename Pray' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Remove Pray' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(tick());
+    await waitFor(() => expect(calls.some((c) => c.cmd === 'set_routine_state')).toBe(true));
+  });
+
+  it('allows edits on a future day, and the day shown reloads with the change', async () => {
+    const calls = editBackend();
+    render(Routines, { subFeature });
+    await screen.findByText('Pray');
+    await fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    await waitFor(() => expect(heading()).toBe('Tuesday 13 October 2026'));
+
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(newItemField().disabled).toBe(false);
+    await fireEvent.input(newItemField(), { target: { value: 'Wake up' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Morning routine' }));
+
+    expect(await screen.findByText('Wake up')).toBeTruthy();
+    expect(dayRequests(calls).at(-1)).toBe('2026-10-13');
+    expect(heading()).toBe('Tuesday 13 October 2026');
+  });
+});
+

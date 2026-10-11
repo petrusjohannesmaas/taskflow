@@ -4,7 +4,16 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { errorMessage } from '../../lib/errors';
   import RoutineWindow from './RoutineWindow.svelte';
-  import { routineDay, setRoutineState, type RoutineDay, type RoutineItem, type RoutineState } from './api';
+  import {
+    addRoutineItem,
+    removeRoutineItem,
+    renameRoutineItem,
+    routineDay,
+    setRoutineState,
+    type RoutineDay,
+    type RoutineItem,
+    type RoutineState,
+  } from './api';
   import { addDays, longDate } from './format';
   import type { SubFeature } from '../types';
 
@@ -26,16 +35,26 @@
     }
   }
 
-  async function setState(item: RoutineItem, state: RoutineState) {
-    if (busy || !day) return;
+  // Runs one change, then reloads the day on screen. A refusal rejects, so the
+  // caller can show it and keep what the owner typed.
+  async function run(action: () => Promise<unknown>) {
+    if (busy || !day) throw new Error('Another change is still saving.');
     busy = true;
     try {
-      await setRoutineState(item.id, day.date, state);
+      await action();
       await show(day.date);
-    } catch (e) {
-      error = errorMessage(e);
     } finally {
       busy = false;
+    }
+  }
+
+  async function setState(item: RoutineItem, state: RoutineState) {
+    const date = day?.date;
+    if (!date) return;
+    try {
+      await run(() => setRoutineState(item.id, date, state));
+    } catch (e) {
+      error = errorMessage(e);
     }
   }
 
@@ -74,12 +93,24 @@
       <button type="button" class="rounded-md bg-card px-3 py-1.5 text-sm" onclick={() => show(null)}>Today</button>
     </div>
 
+    {#if shown.date < shown.today}
+      <p class="text-center text-sm text-dim">Checklist changes start today. Go to today to change them.</p>
+    {/if}
+
     {#if shown.weekend}
       <p class="pt-6 text-center text-dim">It's weekend, enjoy your family time.</p>
     {:else}
       <div class="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
         {#each shown.windows as window (window.key)}
-          <RoutineWindow {window} {busy} onstate={setState} />
+          <RoutineWindow
+            {window}
+            {busy}
+            canEdit={shown.date >= shown.today}
+            onstate={setState}
+            onadd={(slot, title) => run(() => addRoutineItem(slot, title))}
+            onrename={(item, title) => run(() => renameRoutineItem(item.id, title))}
+            onremove={(item) => run(() => removeRoutineItem(item.id))}
+          />
         {/each}
       </div>
     {/if}

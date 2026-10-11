@@ -92,3 +92,8 @@ export type RoutineDay = { date: string; today: string; weekend: boolean; window
 export const routineDay = (date: string | null) => call<RoutineDay>('routine_day', { date });
 export const setRoutineState = (itemId: number, date: string, state: RoutineState) =>
   call('set_routine_state', { itemId, date, state });
+
+// Each change starts today and takes no date. The screen reloads the day after it.
+export const addRoutineItem = (slot: string, title: string) => call('add_routine_item', { slot, title });
+export const renameRoutineItem = (id: number, title: string) => call('rename_routine_item', { id, title });
+export const removeRoutineItem = (id: number) => call('remove_routine_item', { id });

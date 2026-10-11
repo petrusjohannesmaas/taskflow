@@ -65,23 +65,24 @@ When('I cross out {string}', async (title: string) => {
   await settledAfterChange();
 });
 
-// A change reloads the day, and the buttons are disabled until it has.
+// A change reloads the day, and the state buttons are disabled until it has.
+// The rename and remove buttons stay disabled on a past day, so they don't count.
 async function settledAfterChange() {
-  await browser.waitUntil(async () => (await $$('li button:disabled').length) === 0, { timeout: 10_000 });
+  await browser.waitUntil(async () => (await $$('li button[aria-pressed]:disabled').length) === 0, { timeout: 10_000 });
 }
 
 // The driver's key presses have no default action: Tab doesn't move focus, and
 // Enter and Space don't press a focused button. So a scenario can't walk the tab
 // order or press a button from the keyboard. It checks that each control is a
-// native button in the tab order (tab index 0, not disabled), in the order
+// native button or field in the tab order (tab index 0, not disabled), in the order
 // given. A browser presses a native button with Enter and Space itself.
 Then('these controls are in the tab order: {string}', async (labels: string) => {
   const wanted = labels.split(', ');
   await $(DATE).waitForDisplayed({ timeout: 10_000 });
   const order = await browser.execute((names) => {
     const found = names.map((name) =>
-      [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === name || b.textContent?.trim() === name),
-    );
+      [...document.querySelectorAll('button, input')].find((b) => b.getAttribute('aria-label') === name || b.textContent?.trim() === name),
+    ) as (HTMLButtonElement | HTMLInputElement | undefined)[];
     return {
       focusable: found.map((b) => !!b && b.tabIndex === 0 && !b.disabled),
       inOrder: found.every(
@@ -142,3 +143,99 @@ Then('no windows are shown', async () => {
   await $(`//p[normalize-space(.)="${WEEKEND}"]`).waitForDisplayed({ timeout: 10_000 });
   expect((await $$('[data-window]')).length).toBe(0);
 });
+
+const section = (window: string) => $(`//section[@data-window="${windowKey(window)}"]`);
+const titlesIn = (window: string) => $$(`//section[@data-window="${windowKey(window)}"]//li/span[1]`).map((span) => span.getText());
+const addField = (window: string) => $(`input[aria-label="New item in ${window}"]`);
+const DIALOG = '[role="alertdialog"]';
+
+When('I add the item {string} to the {string} window', async (title: string, window: string) => {
+  const field = addField(window);
+  await field.click();
+  await field.setValue(title);
+  await $(`button[aria-label="Add to ${window}"]`).click();
+  // The field empties once the item is added and the day has reloaded, or the
+  // message shows if the title was refused.
+  await browser.waitUntil(async () => (await field.getValue()) === '' || (await $('[role="alert"]').isExisting()), {
+    timeout: 10_000,
+    timeoutMsg: 'Adding the item did not finish',
+  });
+});
+
+When('I start renaming {string}', async (title: string) => {
+  await $(`button[aria-label="Rename ${title}"]`).click();
+  await $(`input[aria-label="Rename ${title}"]`).waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I save the rename', async () => {
+  await $('//button[normalize-space(.)="Save"]').click();
+});
+
+When('I rename {string} to {string}', async (title: string, to: string) => {
+  await $(`button[aria-label="Rename ${title}"]`).click();
+  const field = $(`input[aria-label="Rename ${title}"]`);
+  await field.waitForDisplayed({ timeout: 5_000 });
+  await field.setValue(to);
+  await $('//button[normalize-space(.)="Save"]').click();
+  await field.waitForExist({ reverse: true, timeout: 10_000 });
+});
+
+When('I ask to remove {string}', async (title: string) => {
+  await $(`button[aria-label="Remove ${title}"]`).click();
+  await $(DIALOG).waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I confirm the removal', async () => {
+  await $(DIALOG).$('button=Remove').click();
+  await $(DIALOG).waitForExist({ reverse: true, timeout: 10_000 });
+});
+
+When('I cancel the removal', async () => {
+  await $(DIALOG).$('button=Cancel').click();
+  await $(DIALOG).waitForExist({ reverse: true, timeout: 5_000 });
+});
+
+Then('the removal confirmation names {string}', async (title: string) => {
+  await expect($(DIALOG)).toHaveText(expect.stringContaining(`Remove "${title}"?`));
+});
+
+Then('the {string} window lists {string}', async (window: string, titles: string) => {
+  await browser.waitUntil(async () => (await titlesIn(window)).join(', ') === titles, {
+    timeout: 10_000,
+    timeoutMsg: `The "${window}" window did not list "${titles}"`,
+  });
+});
+
+Then('the {string} window shows {string}', async (window: string, text: string) => {
+  await browser.waitUntil(async () => (await section(window).getText()).includes(text), {
+    timeout: 10_000,
+    timeoutMsg: `The "${window}" window did not show "${text}"`,
+  });
+});
+
+Then('every window has an add field', async () => {
+  await $('[data-window]').waitForDisplayed({ timeout: 10_000 });
+  expect(await $$('[data-window] input[aria-label^="New item in "]').length).toBe(5);
+});
+
+Then('the {string} field still holds {string}', async (label: string, value: string) => {
+  expect(await $(`input[aria-label="${label}"]`).getValue()).toBe(value);
+});
+
+Then('the line {string} is shown', async (line: string) => {
+  await $(`//p[normalize-space(.)="${line}"]`).waitForDisplayed({ timeout: 10_000 });
+});
+
+Then('every add field is disabled', async () => {
+  await $('[data-window]').waitForDisplayed({ timeout: 10_000 });
+  const disabled = await $$('input[aria-label^="New item in "], button[aria-label^="Add to "]').map((e) => e.getAttribute('disabled'));
+  expect(disabled.length).toBe(10);
+  expect(disabled.every((d) => d !== null)).toBe(true);
+});
+
+Then('the rename and remove buttons for {string} are disabled', async (title: string) => {
+  for (const verb of ['Rename', 'Remove']) {
+    expect(await $(`button[aria-label="${verb} ${title}"]`).getAttribute('disabled')).not.toBeNull();
+  }
+});
+

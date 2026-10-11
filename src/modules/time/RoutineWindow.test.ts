@@ -1,18 +1,43 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import RoutineWindow from './RoutineWindow.svelte';
-import type { RoutineItem, RoutineWindow as Window } from './api';
+import type { RoutineItem, RoutineState, RoutineWindow as Window } from './api';
 
 const pray: RoutineItem = { id: 1, title: 'Pray', state: 'open' };
 const read: RoutineItem = { id: 2, title: 'Read', state: 'ticked' };
 const eat: RoutineItem = { id: 3, title: 'Eat', state: 'crossed' };
 
-function show(items: RoutineItem[]) {
-  const window: Window = { key: 'morning_routine', name: 'Morning routine', items };
-  const onstate = vi.fn();
-  render(RoutineWindow, { window, onstate });
-  return onstate;
+type Handlers = {
+  onstate: Mock<(item: RoutineItem, state: RoutineState) => void>;
+  onadd: Mock<(slot: string, title: string) => Promise<unknown>>;
+  onrename: Mock<(item: RoutineItem, title: string) => Promise<unknown>>;
+  onremove: Mock<(item: RoutineItem) => Promise<unknown>>;
+};
+
+// Every handler succeeds unless the test gives it a rejection.
+function handlers(overrides: Partial<Handlers> = {}): Handlers {
+  return {
+    onstate: vi.fn(),
+    onadd: vi.fn<Handlers['onadd']>().mockResolvedValue(undefined),
+    onrename: vi.fn<Handlers['onrename']>().mockResolvedValue(undefined),
+    onremove: vi.fn<Handlers['onremove']>().mockResolvedValue(undefined),
+    ...overrides,
+  };
 }
+
+function render_(items: RoutineItem[], extra: Partial<Handlers> = {}, props: { canEdit?: boolean; busy?: boolean } = {}) {
+  const window: Window = { key: 'morning_routine', name: 'Morning routine', items };
+  const given = handlers(extra);
+  render(RoutineWindow, { window, ...given, ...props });
+  return given;
+}
+
+function show(items: RoutineItem[]) {
+  return render_(items).onstate;
+}
+
+const refused = { kind: 'invalid', message: 'Enter a title for the item.' };
+const newItem = () => screen.getByLabelText('New item in Morning routine') as HTMLInputElement;
 
 const tick = (title: string) => screen.getByRole('button', { name: `Tick ${title}` });
 const cross = (title: string) => screen.getByRole('button', { name: `Cross out ${title}` });
@@ -80,14 +105,137 @@ describe('RoutineWindow', () => {
     show([pray]);
 
     const region = within(screen.getByRole('region', { name: 'Morning routine' }));
-    expect(region.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Tick Pray', 'Cross out Pray']);
+    expect(region.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Tick Pray',
+      'Cross out Pray',
+      'Rename Pray',
+      'Remove Pray',
+      'Add to Morning routine',
+    ]);
   });
 
   it('disables the buttons while a change is saving', () => {
-    const window: Window = { key: 'evening', name: 'Evening', items: [pray] };
-    render(RoutineWindow, { window, onstate: vi.fn(), busy: true });
+    render_([pray], {}, { busy: true });
 
     expect((tick('Pray') as HTMLButtonElement).disabled).toBe(true);
     expect((cross('Pray') as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('RoutineWindow, editing the checklist', () => {
+  it('says an empty window has no items yet, and still offers the add field', () => {
+    show([]);
+
+    expect(screen.getByText('No items yet.')).toBeTruthy();
+    expect(newItem()).toBeTruthy();
+  });
+
+  it('does not say there are no items when there are some', () => {
+    show([pray]);
+
+    expect(screen.queryByText('No items yet.')).toBeNull();
+  });
+
+  it('adds the typed title to this window and clears the field', async () => {
+    const { onadd } = render_([]);
+
+    await fireEvent.input(newItem(), { target: { value: 'Wake up' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Morning routine' }));
+
+    await waitFor(() => expect(newItem().value).toBe(''));
+    expect(onadd).toHaveBeenCalledWith('morning_routine', 'Wake up');
+  });
+
+  it('shows a refused title as it is and keeps the typed text', async () => {
+    const onadd = vi.fn<Handlers['onadd']>().mockRejectedValue(refused);
+    render_([], { onadd });
+
+    await fireEvent.input(newItem(), { target: { value: '   ' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Morning routine' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Enter a title for the item.');
+    expect(newItem().value).toBe('   ');
+  });
+
+  it('opens a rename form with the current title, and saves the new one', async () => {
+    const { onrename } = render_([pray]);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename Pray' }));
+    const field = screen.getByLabelText('Rename Pray') as HTMLInputElement;
+    expect(field.value).toBe('Pray');
+    await fireEvent.input(field, { target: { value: 'Pray and read' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Rename Pray' })).toBeNull());
+    expect(onrename).toHaveBeenCalledWith(pray, 'Pray and read');
+  });
+
+  it('keeps the rename form open with the typed text when the title is refused', async () => {
+    const onrename = vi.fn<Handlers['onrename']>().mockRejectedValue(refused);
+    render_([pray], { onrename });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename Pray' }));
+    await fireEvent.input(screen.getByLabelText('Rename Pray'), { target: { value: '  ' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Enter a title for the item.');
+    expect((screen.getByLabelText('Rename Pray') as HTMLInputElement).value).toBe('  ');
+  });
+
+  it('closes the rename form on Cancel without renaming', async () => {
+    const { onrename } = render_([pray]);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename Pray' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('textbox', { name: 'Rename Pray' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tick Pray' })).toBeTruthy();
+    expect(onrename).not.toHaveBeenCalled();
+  });
+
+  it('asks once before removing, naming the item, and removes it on confirm', async () => {
+    const { onremove } = render_([pray]);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Pray' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('Remove "Pray"?');
+    expect(onremove).not.toHaveBeenCalled();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => expect(onremove).toHaveBeenCalledWith(pray));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('keeps the item when the removal is cancelled', async () => {
+    const { onremove } = render_([pray]);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Pray' }));
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onremove).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed removal as it is', async () => {
+    const onremove = vi.fn<Handlers['onremove']>().mockRejectedValue({ kind: 'invalid', message: 'That item no longer exists.' });
+    render_([pray], { onremove });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Pray' }));
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('That item no longer exists.');
+  });
+
+  it('disables the add field and the rename and remove buttons when editing is off, but not the state buttons', () => {
+    render_([pray], {}, { canEdit: false });
+
+    const disabled = (el: HTMLElement) => (el as HTMLButtonElement | HTMLInputElement).disabled;
+    expect(disabled(newItem())).toBe(true);
+    expect(disabled(screen.getByRole('button', { name: 'Add to Morning routine' }))).toBe(true);
+    expect(disabled(screen.getByRole('button', { name: 'Rename Pray' }))).toBe(true);
+    expect(disabled(screen.getByRole('button', { name: 'Remove Pray' }))).toBe(true);
+    expect(disabled(screen.getByRole('button', { name: 'Tick Pray' }))).toBe(false);
+    expect(disabled(screen.getByRole('button', { name: 'Cross out Pray' }))).toBe(false);
+  });
+});
+
