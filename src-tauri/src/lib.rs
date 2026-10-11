@@ -1,8 +1,10 @@
+pub mod clock;
 pub mod commands;
 pub mod db;
 pub mod error;
 pub mod paths;
 pub mod reports;
+pub mod routines;
 pub mod secrets;
 pub mod todoist;
 pub mod tracker;
@@ -20,6 +22,7 @@ pub fn run() {
             let database = db::Database::open(&paths.data_dir.join("knipmes.db"));
             app.manage(secrets::open_store(&paths));
             app.manage(paths);
+            app.manage(clock::Clock::default());
             app.manage(database);
             Ok(())
         })
@@ -44,6 +47,15 @@ pub fn run() {
             commands::delete_timeblock,
             commands::report_entries,
             commands::save_report_csv,
+            commands::routine_day,
+            commands::set_routine_state,
+            commands::add_routine_item,
+            commands::rename_routine_item,
+            commands::remove_routine_item,
+            #[cfg(feature = "wdio")]
+            commands::e2e_set_today,
+            #[cfg(feature = "wdio")]
+            commands::e2e_reset_routines,
         ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no

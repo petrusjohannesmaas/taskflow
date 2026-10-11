@@ -9,8 +9,8 @@ beforeEach(async () => {
 });
 
 describe('main menu selection', () => {
-  it('selects Tasks at start', () => {
-    expect(navigation.selected.title).toBe('Tasks');
+  it('selects Time at start', () => {
+    expect(navigation.selected.title).toBe('Time');
   });
 
   it('moves to the next and previous item', () => {
@@ -27,7 +27,7 @@ describe('main menu selection', () => {
     expect(navigation.selected.title).toBe('Quit');
 
     navigation.next();
-    expect(navigation.selected.title).toBe('Tasks');
+    expect(navigation.selected.title).toBe('Time');
   });
 
   it('selects an item directly, as hovering does', () => {
@@ -74,7 +74,7 @@ describe('sub-features', () => {
 
   it('selects a sub-feature directly, as a click does', () => {
     navigation.activate(0);
-    navigation.selectSubFeature(2);
+    navigation.selectSubFeature(3);
     expect(navigation.activeSubFeature?.name).toBe('Reports');
   });
 

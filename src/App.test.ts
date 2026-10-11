@@ -8,14 +8,14 @@ let calls: string[];
 
 beforeEach(() => {
   // Module state outlives each render, so start every test on the main menu
-  // with Tasks selected.
+  // with Time selected.
   navigation.back();
   navigation.select(0);
   calls = [];
   mockIPC((cmd) => {
     calls.push(cmd);
     if (cmd === 'plugin:app|version') return '0.1.0';
-    // Opening Tasks lists the Inbox, so it needs a list and not `null`.
+    // Opening Time opens Tasks, which lists the Inbox, so it needs a list and not `null`.
     return cmd === 'list_tasks' ? [] : null;
   });
 });
@@ -119,7 +119,7 @@ describe('opening a module', () => {
     await press('ArrowDown');
     await press('Escape');
     await vi.waitFor(() => expect(menu()).not.toBeNull());
-    expect(selected()?.textContent?.trim()).toBe('Tasks');
+    expect(selected()?.textContent?.trim()).toBe('Time');
   });
 });
 
@@ -160,7 +160,7 @@ describe('going back', () => {
   it.each(['Escape', 'Backspace'])('stays in the module when %s is pressed in a text field', async (key) => {
     render(App);
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Time' }));
     await vi.waitFor(() => expect(menu()).toBeNull());
     const field = document.createElement('input');
     document.body.append(field);
@@ -168,7 +168,7 @@ describe('going back', () => {
 
     await press(key, field);
     expect(menu()).toBeNull();
-    expect(moduleTitle()).toBe('Tasks');
+    expect(moduleTitle()).toBe('Time');
     field.remove();
   });
 });

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import Tasks from './Tasks.svelte';
-import { tasks as tasksModule } from './index';
+import { time } from './index';
 
-const subFeature = tasksModule.subFeatures[0];
+const subFeature = time.subFeatures[0];
 
 type Task = { id: string; title: string; description: string; date: string | null; time: string | null };
 type Call = { cmd: string; args: Record<string, unknown> };

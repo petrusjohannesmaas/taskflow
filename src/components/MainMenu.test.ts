@@ -7,7 +7,7 @@ import { navigation } from '../lib/navigation.svelte';
 let calls: string[];
 
 beforeEach(() => {
-  // Module state outlives each render, so start every test on Tasks.
+  // Module state outlives each render, so start every test on Time.
   navigation.select(0);
   calls = [];
   mockIPC((cmd) => {
@@ -24,7 +24,7 @@ describe('MainMenu', () => {
     render(MainMenu);
 
     expect(items().map((b) => b.textContent?.trim())).toEqual([
-      'Tasks',
+      'Time',
       'Passwords',
       'Design',
       'Processes',
@@ -53,11 +53,11 @@ describe('MainMenu', () => {
     expect(screen.getByText('↵ Select')).toBeTruthy();
   });
 
-  it('marks Tasks as selected at start, with its icon in the accent colour', () => {
+  it('marks Time as selected at start, with its icon in the accent colour', () => {
     render(MainMenu);
 
-    expect(item('Tasks').getAttribute('aria-current')).toBe('true');
-    expect(item('Tasks').querySelector('svg')?.getAttribute('class')).toContain('text-accent');
+    expect(item('Time').getAttribute('aria-current')).toBe('true');
+    expect(item('Time').querySelector('svg')?.getAttribute('class')).toContain('text-accent');
     for (const name of ['Passwords', 'Quit']) {
       expect(item(name).hasAttribute('aria-current')).toBe(false);
       expect(item(name).getAttribute('class')).toContain('text-dim');
@@ -69,7 +69,7 @@ describe('MainMenu', () => {
 
     await fireEvent.mouseMove(item('Databases'));
     expect(item('Databases').getAttribute('aria-current')).toBe('true');
-    expect(item('Tasks').hasAttribute('aria-current')).toBe(false);
+    expect(item('Time').hasAttribute('aria-current')).toBe(false);
   });
 
   it('closes the app when Quit is clicked', async () => {

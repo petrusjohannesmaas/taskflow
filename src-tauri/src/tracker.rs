@@ -31,7 +31,7 @@ pub(crate) fn db_error(error: rusqlite::Error) -> AppError {
 
 /// A lookup that found no row says the thing no longer exists. Any other
 /// failure is the real database error.
-fn missing_row(error: rusqlite::Error, what: &str) -> AppError {
+pub(crate) fn missing_row(error: rusqlite::Error, what: &str) -> AppError {
     match error {
         rusqlite::Error::QueryReturnedNoRows => AppError::invalid(format!("That {what} no longer exists.")),
         other => db_error(other),
@@ -380,9 +380,9 @@ mod tests {
 
     #[test]
     fn the_first_migration_creates_the_three_tables() {
-        let setup = Setup::new();
-        let tables: Vec<String> = setup
-            .connection
+        let mut connection = Connection::open_in_memory().unwrap();
+        db::migrate(&mut connection, &db::MIGRATIONS[..1]).unwrap();
+        let tables: Vec<String> = connection
             .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
             .unwrap()
             .query_map([], |r| r.get(0))

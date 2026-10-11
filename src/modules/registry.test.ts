@@ -4,7 +4,7 @@ import { menuItems } from './registry';
 describe('menu registry', () => {
   it('lists the menu items in order', () => {
     expect(menuItems.map((item) => item.title)).toEqual([
-      'Tasks',
+      'Time',
       'Passwords',
       'Design',
       'Processes',
@@ -22,7 +22,7 @@ describe('menu registry', () => {
 
   it('backs every item except Quit with a module', () => {
     expect(menuItems.filter((item) => item.module).map((item) => item.module!.id)).toEqual([
-      'tasks',
+      'time',
       'passwords',
       'design',
       'processes',
@@ -39,7 +39,7 @@ describe('menu registry', () => {
         menuItems.filter((item) => item.module).map((item) => [item.title, item.module!.subFeatures.map((sub) => sub.name)]),
       ),
     ).toEqual({
-      Tasks: ['Tasks', 'Tracker', 'Reports'],
+      Time: ['Tasks', 'Routines', 'Tracker', 'Reports'],
       Passwords: ['Index', 'Generator', 'TOTP'],
       Design: ['Colour Picker', 'Image Tools', 'Background Remover'],
       Processes: ['Processes', 'Ports', 'Services'],

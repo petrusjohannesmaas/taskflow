@@ -1,10 +1,12 @@
 //! Thin `#[tauri::command]` wrappers. The rules live in the modules they call,
 //! so `cargo test` covers them without a window.
 
+use crate::clock::Clock;
 use crate::db::Database;
 use crate::error::AppError;
 use crate::paths::Paths;
 use crate::reports::{self, ReportEntry};
+use crate::routines::{self, RoutineDay, RoutineState};
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
 use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
@@ -144,4 +146,68 @@ pub async fn save_report_csv(
     paths: State<'_, Paths>,
 ) -> Result<String, AppError> {
     database.with(|connection| reports::save_report_csv(connection, &paths.work_dir, client_id, &from, &to, &contents))
+}
+
+#[tauri::command]
+pub async fn routine_day(
+    date: Option<String>,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<RoutineDay, AppError> {
+    database.with(|connection| routines::routine_day(connection, clock.today(), date.as_deref()))
+}
+
+#[tauri::command]
+pub async fn set_routine_state(
+    item_id: i64,
+    date: String,
+    state: RoutineState,
+    database: State<'_, Database>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::set_routine_state(connection, item_id, &date, state))
+}
+
+#[tauri::command]
+pub async fn add_routine_item(
+    slot: String,
+    title: String,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::add_routine_item(connection, clock.today(), &slot, &title))
+}
+
+#[tauri::command]
+pub async fn rename_routine_item(
+    id: i64,
+    title: String,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::rename_routine_item(connection, clock.today(), id, &title))
+}
+
+#[tauri::command]
+pub async fn remove_routine_item(
+    id: i64,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<(), AppError> {
+    database.with(|connection| routines::remove_routine_item(connection, clock.today(), id))
+}
+
+/// Moves today's date, or with no date goes back to the real one. Only a
+/// `wdio` build has this command.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_set_today(date: Option<String>, clock: State<'_, Clock>) -> Result<(), AppError> {
+    clock.set_today(date.map(|text| routines::parse_day(&text)).transpose()?);
+    Ok(())
+}
+
+/// Deletes every routine item, title and state. Only a `wdio` build has this command.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_reset_routines(database: State<'_, Database>) -> Result<(), AppError> {
+    database.with(|connection| routines::clear(connection))
 }
