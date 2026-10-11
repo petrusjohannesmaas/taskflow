@@ -18,6 +18,7 @@ DEFERRED
 - 11 October 2026 | #23 | What order do routine items show in? | Default: order added, and a rename keeps the position.
 - 11 October 2026 | #23 | How do the item states look? | Default: two buttons per item, Tick and Cross out. Ticked shows a check mark and crossed out shows the title struck through.
 - 11 October 2026 | #23 | Is there a limit on how far the day switcher goes? | Default: none.
+- 11 October 2026 | #23 | Should the day switcher ignore presses while a day is loading? | Default: no. Two quick presses both move from the day on screen, and a late load can replace a newer one.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
