@@ -4,13 +4,18 @@
 use crate::clock::Clock;
 use crate::db::Database;
 use crate::error::AppError;
+use crate::generator::{self, Generated, PassphraseOptions, PasswordOptions};
+use crate::passwords::{self, SharedVault};
 use crate::paths::Paths;
 use crate::reports::{self, ReportEntry};
 use crate::routines::{self, RoutineDay, RoutineState};
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
+use crate::totp::TotpCode;
 use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
-use tauri::State;
+use crate::vault::{EntrySummary, Field};
+use tauri::{AppHandle, State};
+use tauri_plugin_clipboard_manager::ClipboardExt;
 
 /// Runs blocking work, such as a keyring call, off the async threads.
 async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, AppError> + Send + 'static) -> Result<T, AppError> {
@@ -210,4 +215,63 @@ pub async fn e2e_set_today(date: Option<String>, clock: State<'_, Clock>) -> Res
 #[tauri::command]
 pub async fn e2e_reset_routines(database: State<'_, Database>) -> Result<(), AppError> {
     database.with(|connection| routines::clear(connection))
+}
+
+#[tauri::command]
+pub fn passwords_status(vault: State<'_, SharedVault>) -> Result<passwords::VaultStatus, AppError> {
+    Ok(vault.status())
+}
+
+#[tauri::command]
+pub async fn passwords_open(path: String, vault: State<'_, SharedVault>) -> Result<(), AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.open(&path)).await
+}
+
+/// Unlocks the vault and returns every entry, so the screen needs one call.
+#[tauri::command]
+pub async fn passwords_unlock(password: String, vault: State<'_, SharedVault>) -> Result<Vec<EntrySummary>, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.unlock(&password)).await
+}
+
+#[tauri::command]
+pub async fn passwords_search(query: String, vault: State<'_, SharedVault>) -> Result<Vec<EntrySummary>, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.search(&query)).await
+}
+
+#[tauri::command]
+pub async fn passwords_copy_field(app: AppHandle, id: String, field: String, vault: State<'_, SharedVault>) -> Result<(), AppError> {
+    let field = match field.as_str() {
+        "username" => Field::Username,
+        "password" => Field::Password,
+        other => return Err(AppError::invalid(format!("Unknown field: {other}"))),
+    };
+
+    let vault = vault.inner().clone();
+    off_thread(move || vault.copy(&app, &id, field)).await
+}
+
+#[tauri::command]
+pub async fn passwords_totp(id: String, vault: State<'_, SharedVault>) -> Result<TotpCode, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.totp(&id)).await
+}
+
+#[tauri::command]
+pub async fn generate_password(options: PasswordOptions) -> Result<Generated, AppError> {
+    off_thread(move || generator::password(&options)).await
+}
+
+#[tauri::command]
+pub async fn generate_passphrase(options: PassphraseOptions) -> Result<Generated, AppError> {
+    off_thread(move || generator::passphrase(&options)).await
+}
+
+/// Puts any text on the clipboard. The Generator has values that are not in the
+/// vault, so it cannot go through the Passwords commands.
+#[tauri::command]
+pub async fn copy_text(app: AppHandle, text: String) -> Result<(), AppError> {
+    app.clipboard().write_text(text).map_err(|e| AppError::storage(format!("Could not reach the clipboard: {e}")))
 }

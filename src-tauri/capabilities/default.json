@@ -8,6 +8,7 @@
   "permissions": [
     "core:default",
     "core:app:allow-exit",
-    "store:default"
+    "store:default",
+    "clipboard-manager:allow-write-text"
   ]
 }

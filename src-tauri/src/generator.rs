@@ -1,0 +1,272 @@
+//! Password and passphrase generation, with the entropy and quality the
+//! Generator screen shows.
+//!
+//! Every choice comes from the thread's CSPRNG, never from a weaker source.
+
+use std::sync::OnceLock;
+
+use rand::{RngExt, rng};
+use serde::{Deserialize, Serialize};
+
+use crate::error::AppError;
+
+/// 7776 words, so each one carries log2(7776) = 12.925 bits.
+const WORD_LIST: &str = include_str!("words.txt");
+
+/// Longer than any password worth using, and a guard on a runaway request.
+const MAX_LENGTH: usize = 1024;
+const MAX_WORDS: usize = 50;
+
+const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
+const DIGITS: &str = "0123456789";
+const SYMBOLS: &str = "!#$%&'()*+,-./:;<=>?@[]^_`{|}~\"";
+/// The accented Latin-1 letters, which KeePass calls extended ASCII.
+const EXTENDED: &str = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ";
+
+/// Which character types the password is drawn from.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordOptions {
+    pub length: usize,
+    pub upper: bool,
+    pub lower: bool,
+    pub digits: bool,
+    pub symbols: bool,
+    pub extended: bool,
+}
+
+/// How the passphrase is put together.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PassphraseOptions {
+    pub words: usize,
+    pub separator: String,
+    /// Uppercases the first letter of every word.
+    pub capitalise: bool,
+    /// Appends a two digit number.
+    pub include_number: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Quality {
+    Weak,
+    Fair,
+    Good,
+    Excellent,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Generated {
+    pub value: String,
+    /// Bits of entropy, rounded for display.
+    pub entropy: f64,
+    pub quality: Quality,
+}
+
+/// Draws a password from the selected character types.
+pub fn password(options: &PasswordOptions) -> Result<Generated, AppError> {
+    let pool = pool(options);
+
+    if pool.is_empty() {
+        return Err(AppError::invalid("Choose at least one character type"));
+    }
+
+    let length = options.length.clamp(1, MAX_LENGTH);
+    let mut rng = rng();
+    let value: String = (0..length).map(|_| pool[rng.random_range(0..pool.len())]).collect();
+
+    Ok(measure(value, length as f64 * (pool.len() as f64).log2()))
+}
+
+/// Draws a passphrase from the bundled word list.
+pub fn passphrase(options: &PassphraseOptions) -> Result<Generated, AppError> {
+    let words = words();
+    let count = options.words.clamp(1, MAX_WORDS);
+    let mut rng = rng();
+
+    let chosen: Vec<String> = (0..count)
+        .map(|_| words[rng.random_range(0..words.len())].to_string())
+        .map(|word| {
+            if options.capitalise {
+                capitalise(&word)
+            } else {
+                word
+            }
+        })
+        .collect();
+
+    let mut value = chosen.join(&options.separator);
+
+    // The number is drawn from 100 values, so it adds log2(100) bits.
+    let mut entropy = count as f64 * (words.len() as f64).log2();
+    if options.include_number {
+        value.push_str(&format!(" {}", rng.random_range(0..100)));
+        entropy += 100f64.log2();
+    }
+
+    Ok(measure(value, entropy))
+}
+
+/// The characters the options select, in a fixed order so the pool size is
+/// stable between runs.
+fn pool(options: &PasswordOptions) -> Vec<char> {
+    [
+        options.upper.then_some(UPPER),
+        options.lower.then_some(LOWER),
+        options.digits.then_some(DIGITS),
+        options.symbols.then_some(SYMBOLS),
+        options.extended.then_some(EXTENDED),
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(str::chars)
+    .collect()
+}
+
+/// The word list, read once. Blank lines are dropped so the file can end with
+/// a newline.
+fn words() -> &'static [&'static str] {
+    static CACHE: OnceLock<Vec<&'static str>> = OnceLock::new();
+
+    CACHE.get_or_init(|| {
+        let words: Vec<&str> = WORD_LIST.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+
+        assert!(words.len() > 1, "the word list is empty");
+
+        words
+    })
+}
+
+fn capitalise(word: &str) -> String {
+    let mut chars = word.chars();
+
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+/// Rounds entropy for display and names the band it falls in. The cut-offs are
+/// the ones KeePass uses, so the two read the same.
+fn measure(value: String, entropy: f64) -> Generated {
+    let quality = match entropy {
+        e if e < 30.0 => Quality::Weak,
+        e if e < 50.0 => Quality::Fair,
+        e if e < 70.0 => Quality::Good,
+        _ => Quality::Excellent,
+    };
+
+    Generated {
+        value,
+        entropy: (entropy * 100.0).round() / 100.0,
+        quality,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn all_types(length: usize) -> PasswordOptions {
+        PasswordOptions {
+            length,
+            upper: true,
+            lower: true,
+            digits: true,
+            symbols: true,
+            extended: true,
+        }
+    }
+
+    #[test]
+    fn password_is_the_requested_length_and_only_uses_the_selected_types() {
+        let options = PasswordOptions {
+            length: 64,
+            upper: true,
+            lower: true,
+            digits: false,
+            symbols: false,
+            extended: false,
+        };
+
+        let generated = password(&options).unwrap();
+
+        assert_eq!(generated.value.chars().count(), 64);
+        assert!(generated.value.chars().all(|c| c.is_ascii_alphabetic()));
+    }
+
+    #[test]
+    fn entropy_follows_the_pool_and_the_length() {
+        // 26 letters in each case, so log2(52) per character.
+        let options = PasswordOptions { extended: false, symbols: false, digits: false, ..all_types(16) };
+
+        let generated = password(&options).unwrap();
+
+        assert!((generated.entropy - 16.0 * 52f64.log2()).abs() < 0.01);
+        assert_eq!(generated.quality, Quality::Excellent);
+    }
+
+    #[test]
+    fn a_short_password_from_one_type_is_weak() {
+        // Six letters is log2(26) * 6 = 28 bits, under the 30 bit cut-off.
+        let options = PasswordOptions {
+            length: 6,
+            upper: false,
+            lower: true,
+            digits: false,
+            symbols: false,
+            extended: false,
+        };
+
+        assert_eq!(password(&options).unwrap().quality, Quality::Weak);
+    }
+
+    #[test]
+    fn no_character_type_is_refused_rather_than_returning_nothing() {
+        let options = PasswordOptions { length: 16, upper: false, lower: false, digits: false, symbols: false, extended: false };
+
+        assert_eq!(password(&options).unwrap_err(), AppError::invalid("Choose at least one character type"));
+    }
+
+    #[test]
+    fn passphrase_uses_the_requested_words_and_joins_them() {
+        let options = PassphraseOptions {
+            words: 6,
+            separator: "-".to_string(),
+            capitalise: false,
+            include_number: false,
+        };
+
+        let generated = passphrase(&options).unwrap();
+
+        assert_eq!(generated.value.split('-').count(), 6);
+        assert!(generated.value.split('-').all(|word| word.chars().all(|c| c.is_ascii_lowercase())));
+        assert!((generated.entropy - 6.0 * 7776f64.log2()).abs() < 0.01);
+    }
+
+    #[test]
+    fn capitalise_and_include_number_change_the_value_not_the_word_count() {
+        let options = PassphraseOptions {
+            words: 5,
+            separator: " ".to_string(),
+            capitalise: true,
+            include_number: true,
+        };
+
+        let generated = passphrase(&options).unwrap();
+
+        assert_eq!(generated.value.split_whitespace().count(), 6);
+        assert!(generated.value.split_whitespace().take(5).all(|w| w.starts_with(|c: char| c.is_uppercase())));
+        assert!((generated.entropy - 5.0 * 7776f64.log2() - 100f64.log2()).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_word_list_is_the_size_the_entropy_assumes() {
+        let words = words();
+
+        assert_eq!(words.len(), 7776);
+        assert!(words.iter().all(|word| word.chars().all(|c| c.is_ascii_lowercase())));
+    }
+}
