@@ -2,30 +2,28 @@ use keepass::db::{Entry, TOTPAlgorithm};
 use serde::Serialize;
 use totp_rs::{Algorithm, Builder};
 
-/// Which fields the TOTP settings came from.
+/// Where an entry stores its TOTP settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TotpSource {
-    /// KeePassXC 2.7 and newer: one `otp` field holding an `otpauth://` URL.
+    /// One `otp` field with an `otpauth://` URL, as KeePassXC 2.7 and newer write it.
     OtpField,
-    /// Older KeePassXC and the KeePass TOTP plugin: `TOTP Seed` plus `TOTP Settings`.
+    /// A `TOTP Seed` field and a `TOTP Settings` field, as older KeePassXC and the KeePass plugin write them.
     LegacyFields,
 }
 
 /// A TOTP code, ready to show or copy.
 #[derive(Debug, Clone, Serialize)]
 pub struct TotpCode {
-    /// The digits to enter.
     pub code: String,
-    /// Seconds left before the code rolls over.
+    /// Seconds before the code changes.
     pub valid_for: u64,
-    /// Length of one code's life in seconds.
+    /// How long one code lasts, in seconds.
     pub period: u64,
-    /// Which fields this entry stores its settings in.
     pub source: TotpSource,
 }
 
-/// The settings and secret read out of an entry, before a code is made from them.
+/// The secret and settings read from an entry.
 pub struct Config {
     source: TotpSource,
     secret: Vec<u8>,
@@ -34,11 +32,10 @@ pub struct Config {
     period: u64,
 }
 
-/// Reads the TOTP settings an entry already has, or `None` when it has none.
-///
-/// Both storage formats are tried, newest first, so no entry needs changing.
+/// Reads an entry's TOTP settings, trying the `otp` field before the older
+/// fields. Returns `None` when the entry has neither.
 pub fn config(entry: &Entry) -> Option<Config> {
-    if let Some(otp) = entry.get_otp().ok()
+    if let Ok(otp) = entry.get_otp()
         && let Some(secret) = decode_secret(&otp.get_secret())
     {
         return Some(Config {
@@ -69,12 +66,10 @@ pub fn config(entry: &Entry) -> Option<Config> {
 }
 
 impl Config {
-    /// Generates the code for right now.
+    /// Makes the code for the current time.
     pub fn generate(&self) -> TotpCode {
-        // `build` refuses a secret under 128 bits, which RFC 4226 recommends
-        // but never requires. Plenty of real entries carry a 10 byte seed, and
-        // those still produce the codes their site expects, so the check is
-        // skipped rather than the entry being dropped.
+        // `build` refuses secrets under 128 bits, but many real entries carry a
+        // 10 byte seed and their sites expect the code anyway.
         let totp = Builder::new()
             .with_algorithm(self.algorithm)
             .with_digits(self.digits)
@@ -91,7 +86,7 @@ impl Config {
     }
 }
 
-/// Reads a field by name, ignoring case, so older key spellings still match.
+/// Reads a field by name, ignoring case. Blank values count as missing.
 fn field<'a>(entry: &'a Entry, key: &str) -> Option<&'a str> {
     entry
         .fields
@@ -101,8 +96,7 @@ fn field<'a>(entry: &'a Entry, key: &str) -> Option<&'a str> {
         .filter(|v| !v.trim().is_empty())
 }
 
-/// Turns a stored base32 secret into bytes. Separators and padding are dropped
-/// first, because KeePass stores the secret both ways.
+/// Decodes a base32 secret, ignoring spaces, dashes and padding.
 fn decode_secret(encoded: &str) -> Option<Vec<u8>> {
     let cleaned: String = encoded
         .chars()
@@ -115,8 +109,8 @@ fn decode_secret(encoded: &str) -> Option<Vec<u8>> {
     base32::decode(base32::Alphabet::Rfc4648 { padding: false }, &cleaned.to_uppercase())
 }
 
-/// Reads a `TOTP Settings` value, which is `period;digits;algorithm` with every
-/// part after the first optional. Missing parts fall back to the usual 30;6;SHA1.
+/// Reads a `TOTP Settings` value, `period;digits;algorithm`. A missing or
+/// invalid part falls back to 30, 6 and SHA1.
 fn settings(raw: Option<&str>) -> (u64, u8, Algorithm) {
     let mut parts = raw
         .unwrap_or_default()
@@ -143,7 +137,7 @@ fn settings(raw: Option<&str>) -> (u64, u8, Algorithm) {
     (period, digits, algorithm)
 }
 
-/// Keeps the digit count inside the range RFC 6238 allows.
+/// Keeps the digit count between 6 and 8.
 fn clamp_digits(digits: impl Into<u64>) -> u8 {
     digits.into().clamp(6, 8) as u8
 }

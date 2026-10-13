@@ -1,7 +1,5 @@
 //! Password and passphrase generation, with the entropy and quality the
-//! Generator screen shows.
-//!
-//! Every choice comes from the thread's CSPRNG, never from a weaker source.
+//! Generator screen shows. Every choice comes from the thread's CSPRNG.
 
 use std::sync::OnceLock;
 
@@ -13,7 +11,7 @@ use crate::error::AppError;
 /// 7776 words, so each one carries log2(7776) = 12.925 bits.
 const WORD_LIST: &str = include_str!("words.txt");
 
-/// Longer than any password worth using, and a guard on a runaway request.
+/// Limits on a single request.
 const MAX_LENGTH: usize = 1024;
 const MAX_WORDS: usize = 50;
 
@@ -44,7 +42,7 @@ pub struct PassphraseOptions {
     pub separator: String,
     /// Uppercases the first letter of every word.
     pub capitalise: bool,
-    /// Appends a two digit number.
+    /// Appends a number from 0 to 99, joined with the separator.
     pub include_number: bool,
 }
 
@@ -102,15 +100,15 @@ pub fn passphrase(options: &PassphraseOptions) -> Result<Generated, AppError> {
     // The number is drawn from 100 values, so it adds log2(100) bits.
     let mut entropy = count as f64 * (words.len() as f64).log2();
     if options.include_number {
-        value.push_str(&format!(" {}", rng.random_range(0..100)));
+        value.push_str(&options.separator);
+        value.push_str(&rng.random_range(0..100).to_string());
         entropy += 100f64.log2();
     }
 
     Ok(measure(value, entropy))
 }
 
-/// The characters the options select, in a fixed order so the pool size is
-/// stable between runs.
+/// The characters the options select.
 fn pool(options: &PasswordOptions) -> Vec<char> {
     [
         options.upper.then_some(UPPER),
@@ -125,18 +123,11 @@ fn pool(options: &PasswordOptions) -> Vec<char> {
     .collect()
 }
 
-/// The word list, read once. Blank lines are dropped so the file can end with
-/// a newline.
+/// The word list, split once. Blank lines are skipped.
 fn words() -> &'static [&'static str] {
     static CACHE: OnceLock<Vec<&'static str>> = OnceLock::new();
 
-    CACHE.get_or_init(|| {
-        let words: Vec<&str> = WORD_LIST.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
-
-        assert!(words.len() > 1, "the word list is empty");
-
-        words
-    })
+    CACHE.get_or_init(|| WORD_LIST.lines().map(str::trim).filter(|line| !line.is_empty()).collect())
 }
 
 fn capitalise(word: &str) -> String {
@@ -148,8 +139,8 @@ fn capitalise(word: &str) -> String {
     }
 }
 
-/// Rounds entropy for display and names the band it falls in. The cut-offs are
-/// the ones KeePass uses, so the two read the same.
+/// Rounds the entropy for display and names its quality band. The cut-offs
+/// are KeePass's.
 fn measure(value: String, entropy: f64) -> Generated {
     let quality = match entropy {
         e if e < 30.0 => Quality::Weak,
@@ -260,6 +251,37 @@ mod tests {
         assert_eq!(generated.value.split_whitespace().count(), 6);
         assert!(generated.value.split_whitespace().take(5).all(|w| w.starts_with(|c: char| c.is_uppercase())));
         assert!((generated.entropy - 5.0 * 7776f64.log2() - 100f64.log2()).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_number_is_joined_with_the_chosen_separator() {
+        let options = PassphraseOptions {
+            words: 3,
+            separator: "-".to_string(),
+            capitalise: false,
+            include_number: true,
+        };
+
+        let generated = passphrase(&options).unwrap();
+        let parts: Vec<&str> = generated.value.split('-').collect();
+
+        assert_eq!(parts.len(), 4);
+        assert!(parts[3].parse::<u32>().is_ok_and(|number| number < 100));
+    }
+
+    #[test]
+    fn an_empty_separator_leaves_no_space_before_the_number() {
+        let options = PassphraseOptions {
+            words: 3,
+            separator: String::new(),
+            capitalise: false,
+            include_number: true,
+        };
+
+        let generated = passphrase(&options).unwrap();
+
+        assert!(!generated.value.contains(' '));
+        assert!(generated.value.ends_with(|c: char| c.is_ascii_digit()));
     }
 
     #[test]

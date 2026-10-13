@@ -1,5 +1,5 @@
 //! The Passwords module's backend. It holds the one open vault and puts values
-//! on the clipboard, so the rules live outside the command layer.
+//! on the clipboard.
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -9,17 +9,17 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use crate::error::AppError;
 use crate::totp::TotpCode;
-use crate::vault::{self, EntrySummary, Field, Vault};
+use crate::vault::{EntrySummary, Field, Vault};
 
-/// The open vault, shared with every command. It stays locked until a master
-/// password is given, and holds nothing until a file is chosen.
+/// The open vault, shared with every command. It holds nothing until a file is
+/// chosen, and stays locked until the master password is given.
 #[derive(Clone, Default)]
 pub struct SharedVault(Arc<Mutex<Option<Vault>>>);
 
-/// What the screens need to know before they can show anything.
+/// What a screen needs to know before it can show anything.
 #[derive(Serialize)]
 pub struct VaultStatus {
-    /// The file the vault was opened from, empty when none is open.
+    /// The open file, or empty when none is open.
     pub path: String,
     pub unlocked: bool,
 }
@@ -30,95 +30,136 @@ impl SharedVault {
 
         VaultStatus {
             path: vault.as_ref().map(|v| v.path().display().to_string()).unwrap_or_default(),
-            unlocked: vault.as_ref().is_some_and(|v| v.is_unlocked()),
+            unlocked: vault.as_ref().is_some_and(Vault::is_unlocked),
         }
     }
 
-    /// Points the module at a file, replacing any vault already open.
+    /// Points at a file, replacing any vault that is open.
     pub fn open(&self, path: &str) -> Result<(), AppError> {
-        let vault = Vault::open(path).map_err(map)?;
-
-        *self.lock() = Some(vault);
+        *self.lock() = Some(Vault::open(path)?);
 
         Ok(())
     }
 
+    /// Unlocks the vault and returns every entry.
     pub fn unlock(&self, password: &str) -> Result<Vec<EntrySummary>, AppError> {
-        self.with_mut(|vault| {
-            vault.unlock(password).map_err(map)?;
+        let mut guard = self.lock();
+        let vault = guard.as_mut().ok_or_else(no_database)?;
 
-            vault.search("").map_err(map)
-        })
+        vault.unlock(password)?;
+
+        vault.search("")
     }
 
     pub fn search(&self, query: &str) -> Result<Vec<EntrySummary>, AppError> {
-        self.with(|vault| vault.search(query).map_err(map))
-    }
-
-    pub fn copy(&self, app: &AppHandle, id: &str, field: Field) -> Result<(), AppError> {
-        self.with(|vault| copy_field(vault, app, id, field).map_err(map))
+        self.with(|vault| vault.search(query))
     }
 
     pub fn totp(&self, id: &str) -> Result<TotpCode, AppError> {
-        self.with(|vault| vault.totp(id).map_err(map))
+        self.with(|vault| vault.totp(id))
     }
 
-    /// Runs `read` against the open vault. A locked vault is an error, since no
-    /// screen asks for anything before unlocking.
+    /// Copies an entry's username or password.
+    pub fn copy<R: Runtime>(&self, app: &AppHandle<R>, id: &str, field: Field) -> Result<(), AppError> {
+        let value = self.with(|vault| vault.field(id, field))?;
+
+        copy(app, &value)
+    }
+
     fn with<T>(&self, read: impl FnOnce(&Vault) -> Result<T, AppError>) -> Result<T, AppError> {
         let guard = self.lock();
 
-        let vault = guard.as_ref().ok_or_else(|| AppError::invalid("No database is open"))?;
-
-        read(vault)
-    }
-
-    /// The same, for the calls that change the vault, such as unlocking.
-    fn with_mut<T>(&self, read: impl FnOnce(&mut Vault) -> Result<T, AppError>) -> Result<T, AppError> {
-        let mut guard = self.lock();
-
-        let vault = guard.as_mut().ok_or_else(|| AppError::invalid("No database is open"))?;
-
-        read(vault)
+        read(guard.as_ref().ok_or_else(no_database)?)
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Vault>> {
-        // A panic while the vault was held would only mean it is dropped, and
-        // the user unlocks again anyway.
+        // A panic while the lock was held only loses the open vault, and the
+        // user unlocks again anyway.
         self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
-/// A bad password or an unknown entry is the caller's mistake. Anything else
-/// is the file, the disk or the clipboard.
-fn map(e: vault::Error) -> AppError {
-    match e {
-        vault::Error::WrongPassword
-        | vault::Error::Locked
-        | vault::Error::NoSuchEntry(_)
-        | vault::Error::EmptyField { .. }
-        | vault::Error::NoTotp(_) => AppError::invalid(e.to_string()),
-        _ => AppError::storage(e.to_string()),
-    }
+fn no_database() -> AppError {
+    AppError::invalid("No database is open")
 }
 
-/// Puts a value on the system clipboard.
-pub fn copy<R: Runtime>(app: &AppHandle<R>, text: &str) -> vault::Result<()> {
+/// Puts text on the system clipboard.
+pub fn copy<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<(), AppError> {
     app.clipboard()
-        .write_text(text.to_string())
-        .map_err(|e| vault::Error::Clipboard(e.to_string()))
+        .write_text(text)
+        .map_err(|e| AppError::storage(format!("Could not reach the clipboard: {e}")))
 }
 
-/// Reads a username or password from the vault and copies it.
-pub fn copy_field<R: Runtime>(vault: &Vault, app: &AppHandle<R>, id: &str, field: Field) -> vault::Result<()> {
-    copy(app, &vault.field(id, field)?)
-}
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
 
-/// Reads an entry's TOTP settings, generates the code and copies it. The code
-/// is returned as well, so the caller can show how long it lasts.
-pub fn copy_totp<R: Runtime>(vault: &Vault, app: &AppHandle<R>, id: &str) -> vault::Result<TotpCode> {
-    let code = vault.totp(id)?;
-    copy(app, &code.code)?;
+    use super::*;
 
-    Ok(code)
+    const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../features/fixtures/passwords.kdbx");
+
+    fn opened() -> SharedVault {
+        let vault = SharedVault::default();
+        vault.open(FIXTURE).unwrap();
+        vault
+    }
+
+    #[test]
+    fn nothing_is_open_at_first() {
+        let status = SharedVault::default().status();
+
+        assert_eq!(status.path, "");
+        assert!(!status.unlocked);
+    }
+
+    #[test]
+    fn calls_before_a_file_is_chosen_are_refused() {
+        let vault = SharedVault::default();
+
+        assert_eq!(vault.search("").unwrap_err(), AppError::invalid("No database is open"));
+        assert_eq!(vault.unlock("x").unwrap_err(), AppError::invalid("No database is open"));
+    }
+
+    #[test]
+    fn opening_a_file_shows_its_path_and_stays_locked() {
+        let vault = opened();
+        let status = vault.status();
+
+        assert!(Path::new(&status.path).ends_with("passwords.kdbx"));
+        assert!(!status.unlocked);
+    }
+
+    #[test]
+    fn unlocking_returns_every_entry_and_unlocks() {
+        let vault = opened();
+
+        assert_eq!(vault.unlock("fixture-password").unwrap().len(), 7);
+        assert!(vault.status().unlocked);
+    }
+
+    #[test]
+    fn a_wrong_master_password_keeps_the_vault_locked() {
+        let vault = opened();
+
+        assert_eq!(vault.unlock("wrong").unwrap_err(), AppError::invalid("Wrong master password"));
+        assert!(!vault.status().unlocked);
+    }
+
+    #[test]
+    fn choosing_another_file_replaces_an_unlocked_vault_with_a_locked_one() {
+        let vault = opened();
+        vault.unlock("fixture-password").unwrap();
+
+        vault.open(FIXTURE).unwrap();
+
+        assert!(!vault.status().unlocked);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_leaves_the_open_vault_alone() {
+        let vault = opened();
+
+        assert!(vault.open("/nonexistent/passwords.kdbx").is_err());
+        assert!(Path::new(&vault.status().path).ends_with("passwords.kdbx"));
+    }
 }
