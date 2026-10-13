@@ -20,6 +20,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let paths = paths::resolve(&app.path().home_dir()?, &app.path().app_data_dir()?);
             // A database that won't open must not stop the app. The Database

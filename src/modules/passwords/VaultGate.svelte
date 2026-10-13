@@ -2,55 +2,69 @@
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
   import { errorMessage } from '../../lib/errors';
+  import { loadVaultPath, pickDatabase, saveVaultPath } from '../../lib/platform';
   import { openVault, searchEntries, unlockVault, vaultStatus } from './api';
   import type { EntrySummary } from './api';
   import type { SubFeature } from '../types';
 
   type Props = {
     subFeature: SubFeature;
-    // Hands over every entry once the vault is open, so the screen can show them.
+    // Hands over every entry once the vault is unlocked.
     onunlock: (entries: EntrySummary[]) => void;
     children: Snippet;
   };
 
   let { subFeature, onunlock, children }: Props = $props();
 
-  // The last used path comes back from the backend, so opening a file is a
-  // one-time step rather than something to repeat every launch.
   let path = $state('');
-  let hasVault = $state(false);
+  let opened = $state(false);
   let unlocked = $state(false);
   let password = $state('');
   let error = $state('');
   let busy = $state(false);
 
+  let fileName = $derived(path.split(/[\\/]/).pop() || path);
+
+  async function openFile(file: string) {
+    await openVault(file);
+    path = file;
+    opened = true;
+  }
+
   onMount(async () => {
     try {
       const status = await vaultStatus();
-      path = status.path;
-      hasVault = Boolean(status.path);
 
-      // The backend keeps the vault unlocked between screens, and this screen
-      // is rebuilt each time its sub-feature is chosen. Without this the user
-      // would be asked for the password again on every switch.
-      if (status.unlocked) {
-        onunlock(await searchEntries(''));
-        unlocked = true;
+      // The backend keeps the vault between screens, and each sub-feature
+      // builds this gate again when it is chosen.
+      if (status.path) {
+        path = status.path;
+        opened = true;
+        if (status.unlocked) {
+          onunlock(await searchEntries(''));
+          unlocked = true;
+        }
+        return;
       }
+
+      // A fresh launch has no vault open, so reopen the file from last time.
+      const saved = await loadVaultPath();
+      if (saved) await openFile(saved);
     } catch (e) {
       error = errorMessage(e);
     }
   });
 
-  async function open(event: SubmitEvent) {
-    event.preventDefault();
-    if (busy || !path.trim()) return;
+  async function choose() {
+    if (busy) return;
     busy = true;
     error = '';
     try {
-      await openVault(path.trim());
-      hasVault = true;
-      password = '';
+      const picked = await pickDatabase();
+      if (!picked) return;
+
+      await openFile(picked);
+      await saveVaultPath(picked);
     } catch (e) {
       error = errorMessage(e);
     } finally {
@@ -69,31 +83,21 @@
     } catch (e) {
       error = errorMessage(e);
     } finally {
-      // The password is dropped as soon as the vault answers, either way.
       password = '';
       busy = false;
     }
   }
 </script>
 
-{#if !hasVault}
-  <div class="mx-auto flex max-w-xl flex-col gap-6 pt-10">
+{#if !opened}
+  <div class="mx-auto flex max-w-xl flex-col gap-4 pt-10">
     <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
-    <form class="flex flex-col gap-2" onsubmit={open}>
-      <label for="vault-path" class="text-sm font-medium text-dim">KeePass database</label>
-      <input
-        id="vault-path"
-        class="input w-full"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="/home/you/Passwords.kdbx"
-        bind:value={path}
-      />
-      <button type="submit" class="btn-primary self-start rounded-md px-4 py-1.5 text-sm disabled:opacity-50" disabled={busy || !path.trim()}>
-        {busy ? 'Opening…' : 'Open'}
-      </button>
-    </form>
+    <p class="text-sm text-dim">Choose your KeePass database to get started.</p>
+
+    <button type="button" class="btn-primary self-start rounded-md px-4 py-1.5 text-sm disabled:opacity-50" disabled={busy} onclick={choose}>
+      Choose file
+    </button>
 
     {#if error}
       <p role="alert" class="text-sm text-red-500">{error}</p>
@@ -103,6 +107,8 @@
   <div class="mx-auto flex max-w-xl flex-col gap-4 pt-10">
     <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
+    <p class="text-sm text-dim" title={path}>{fileName}</p>
+
     <form class="flex flex-col gap-2" onsubmit={unlock}>
       <label for="vault-password" class="text-sm font-medium text-dim">Master password</label>
       <input
@@ -111,7 +117,6 @@
         class="input w-full"
         autocomplete="off"
         spellcheck="false"
-        placeholder="Unlock {path.split('/').pop()}"
         bind:value={password}
       />
       <button type="submit" class="btn-primary self-start rounded-md px-4 py-1.5 text-sm disabled:opacity-50" disabled={busy || !password}>
@@ -126,8 +131,8 @@
       <p role="alert" class="text-sm text-red-500">{error}</p>
     {/if}
 
-    <button type="button" class="self-start text-xs text-dim underline" onclick={() => { hasVault = false; error = ''; }}>
-      Use another file
+    <button type="button" class="self-start text-xs text-dim underline disabled:opacity-50" disabled={busy} onclick={choose}>
+      Choose another file
     </button>
   </div>
 {:else}

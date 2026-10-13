@@ -1,8 +1,12 @@
 import { mockIPC } from '@tauri-apps/api/mocks';
 
 // An in-memory stand-in for tauri-plugin-store, answering the IPC commands
-// that LazyStore sends.
-export function fakeStore(initial: Record<string, unknown> = {}) {
+// that LazyStore sends. `others` answers every other command, since a test
+// has only one IPC handler.
+export function fakeStore(
+  initial: Record<string, unknown> = {},
+  others: (cmd: string, args?: unknown) => unknown = () => undefined,
+) {
   const data = new Map<string, unknown>(Object.entries(initial));
   const saves: Record<string, unknown>[] = [];
   const paths: string[] = [];
@@ -22,7 +26,7 @@ export function fakeStore(initial: Record<string, unknown> = {}) {
         saves.push(Object.fromEntries(data));
         return null;
       default:
-        return undefined;
+        return others(cmd, args);
     }
   });
 

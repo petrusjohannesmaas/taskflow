@@ -1,5 +1,6 @@
 import { exit, getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
+import { open } from '@tauri-apps/plugin-dialog';
 import { LazyStore } from '@tauri-apps/plugin-store';
 
 // End-to-end builds keep their own settings file, so test runs never touch the
@@ -23,6 +24,28 @@ export async function saveSettings(values: { theme: string; accent: string }): P
   await store.set('theme', values.theme);
   await store.set('accent', values.accent);
   await store.save();
+}
+
+// The KeePass database from last time. Only the path is kept, never anything
+// from inside the file.
+export async function loadVaultPath(): Promise<string | undefined> {
+  const path = await store.get('vaultPath');
+  return typeof path === 'string' && path ? path : undefined;
+}
+
+export async function saveVaultPath(path: string): Promise<void> {
+  await store.set('vaultPath', path);
+  await store.save();
+}
+
+// Asks the system file dialog for one .kdbx file. Returns null when the user
+// cancels.
+export async function pickDatabase(): Promise<string | null> {
+  return open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: 'KeePass database', extensions: ['kdbx'] }],
+  });
 }
 
 export async function quit(): Promise<void> {

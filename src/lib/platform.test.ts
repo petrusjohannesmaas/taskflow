@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockIPC } from '@tauri-apps/api/mocks';
-import { call, getAppVersion } from './platform';
+import { fakeStore } from '../test/fake-store';
+import { call, getAppVersion, pickDatabase } from './platform';
 
 describe('getAppVersion', () => {
   it('returns the version the backend sends back', async () => {
@@ -23,5 +24,60 @@ describe('call', () => {
     });
 
     await expect(call('anything')).rejects.toEqual({ kind: 'invalid', message: 'No.' });
+  });
+});
+
+describe('the vault path', () => {
+  // Fresh modules per test, so each test gets its own LazyStore.
+  let platform: typeof import('./platform');
+
+  beforeEach(async () => {
+    vi.resetModules();
+    platform = await import('./platform');
+  });
+
+  it('is undefined while none is saved', async () => {
+    fakeStore();
+
+    await expect(platform.loadVaultPath()).resolves.toBeUndefined();
+  });
+
+  it('is read back after it is saved, and the store is written to disk', async () => {
+    const store = fakeStore();
+
+    await platform.saveVaultPath('/home/me/Passwords.kdbx');
+
+    await expect(platform.loadVaultPath()).resolves.toBe('/home/me/Passwords.kdbx');
+    expect(store.saves).toEqual([{ vaultPath: '/home/me/Passwords.kdbx' }]);
+  });
+
+  it('is ignored when the saved value is not text', async () => {
+    fakeStore({ vaultPath: 42 });
+
+    await expect(platform.loadVaultPath()).resolves.toBeUndefined();
+  });
+});
+
+describe('pickDatabase', () => {
+  it('asks the system dialog for one .kdbx file and returns the path', async () => {
+    let options: Record<string, unknown> | undefined;
+    mockIPC((cmd, args) => {
+      if (cmd !== 'plugin:dialog|open') return undefined;
+      options = (args as { options: Record<string, unknown> }).options;
+      return '/home/me/Passwords.kdbx';
+    });
+
+    await expect(pickDatabase()).resolves.toBe('/home/me/Passwords.kdbx');
+    expect(options).toMatchObject({
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'KeePass database', extensions: ['kdbx'] }],
+    });
+  });
+
+  it('returns null when the dialog is cancelled', async () => {
+    mockIPC((cmd) => (cmd === 'plugin:dialog|open' ? null : undefined));
+
+    await expect(pickDatabase()).resolves.toBeNull();
   });
 });
