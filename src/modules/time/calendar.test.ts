@@ -5,11 +5,14 @@ import {
   blockStyle,
   calendarHeight,
   draftFor,
+  dragRange,
+  edgeMinutes,
   groupByDay,
   isWeekLabel,
   minutesOf,
   mondayOf,
   pixelsToMinutes,
+  resizeRange,
   snapDown,
   snapUp,
   toPixels,
@@ -145,6 +148,63 @@ describe('draftFor', () => {
       const { start, end } = draftFor(minutes);
       expect(minutesOf(end)).toBeGreaterThan(minutesOf(start));
     }
+  });
+});
+
+describe('edgeMinutes', () => {
+  it('puts a dragged top edge on the grid step at or below the pointer', () => {
+    expect(edgeMinutes(547, 'top')).toBe(545);
+    expect(edgeMinutes(540, 'top')).toBe(540);
+    expect(edgeMinutes(543, 'top')).toBe(540);
+  });
+
+  it('puts a dragged bottom edge on the grid step at or above the pointer', () => {
+    expect(edgeMinutes(547, 'bottom')).toBe(550);
+    expect(edgeMinutes(540, 'bottom')).toBe(540);
+    expect(edgeMinutes(543, 'bottom')).toBe(545);
+  });
+
+  it('keeps both edges inside the day', () => {
+    expect(edgeMinutes(-30, 'top')).toBe(0);
+    expect(edgeMinutes(-30, 'bottom')).toBe(0);
+    expect(edgeMinutes(MINUTES_PER_DAY - 1, 'bottom')).toBe(MINUTES_PER_DAY - 1);
+    expect(edgeMinutes(MINUTES_PER_DAY + 60, 'top')).toBe(MINUTES_PER_DAY - 1);
+  });
+});
+
+describe('dragRange', () => {
+  it('makes a block of the dragged length', () => {
+    expect(dragRange(540, 600)).toEqual({ start: '09:00', end: '10:00' });
+    expect(dragRange(600, 540)).toEqual({ start: '09:00', end: '10:00' });
+    expect(dragRange(547, 602)).toEqual({ start: '09:05', end: '10:05' });
+  });
+
+  it('rounds the end out and the start down, so the block is never shorter than the drag', () => {
+    expect(dragRange(543, 543)).toEqual({ start: '09:00', end: '09:05' });
+    expect(dragRange(540, 541)).toEqual({ start: '09:00', end: '09:05' });
+  });
+
+  it('never runs past the last minute of the day', () => {
+    expect(dragRange(1400, MINUTES_PER_DAY + 60)).toEqual({ start: '23:20', end: '23:59' });
+  });
+});
+
+describe('resizeRange', () => {
+  it('moves one edge and leaves the other', () => {
+    expect(resizeRange('09:00', '10:00', 'bottom', 660)).toEqual({ start: '09:00', end: '11:00' });
+    expect(resizeRange('09:00', '10:00', 'top', 480)).toEqual({ start: '08:00', end: '10:00' });
+    expect(resizeRange('09:00', '10:00', 'bottom', 547)).toEqual({ start: '09:00', end: '09:10' });
+  });
+
+  it('keeps a block one step long, whichever edge moves', () => {
+    expect(resizeRange('09:00', '10:00', 'bottom', 300)).toEqual({ start: '09:00', end: '09:05' });
+    expect(resizeRange('09:00', '10:00', 'top', 900)).toEqual({ start: '09:55', end: '10:00' });
+  });
+
+  it('keeps both edges inside the day', () => {
+    expect(resizeRange('09:00', '10:00', 'top', -60)).toEqual({ start: '00:00', end: '10:00' });
+    expect(resizeRange('09:00', '10:00', 'bottom', MINUTES_PER_DAY + 60)).toEqual({ start: '09:00', end: '23:59' });
+    expect(resizeRange('23:00', '23:59', 'bottom', MINUTES_PER_DAY + 60)).toEqual({ start: '23:00', end: '23:59' });
   });
 });
 

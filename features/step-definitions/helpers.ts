@@ -101,26 +101,35 @@ export async function clickAt(point: { x: number; y: number }) {
   await browser.releaseActions();
 }
 
-// Drags from one point to another, pressing at the first and letting go at the
-// second, with the pointer moving in between.
-export async function dragBetween(from: { x: number; y: number }, to: { x: number; y: number }) {
-  await browser.performActions([
-    {
-      type: 'pointer',
-      id: 'mouse',
-      parameters: { pointerType: 'mouse' },
-      actions: [
-        { type: 'pointerMove', duration: 0, x: from.x, y: from.y },
-        { type: 'pointerDown', button: 0 },
-        { type: 'pause', duration: 40 },
-        { type: 'pointerMove', duration: 150, x: to.x, y: to.y },
-        { type: 'pause', duration: 40 },
-        { type: 'pointerUp', button: 0 },
-        { type: 'pause', duration: 60 },
-      ],
+// Drags over the calendar, pressing on the element `press` names and letting
+// go over the day column it sits in.
+//
+// The driver's own actions only reach the webview as mouse events, and the
+// calendar reads a drag from pointer events, so a scenario sends them from the
+// page. That also means the drag does not have to be on screen: the press goes
+// to the element and the rest to its column. The two offsets are pixels down
+// the column, where a minute of the grid is a pixel, and a press with no offset
+// lands in the middle of the element.
+export async function dragPointer(press: string, from: number | null, to: number) {
+  await browser.execute(
+    (selector, start, end) => {
+      const node = document.querySelector(selector);
+      if (!node) throw new Error(`no element for ${selector}`);
+      const column = node.closest('[data-date]');
+      if (!column) throw new Error(`no day column for ${selector}`);
+      const box = node.getBoundingClientRect();
+      // The offsets are not rounded, because a fraction of a pixel past a grid
+      // step would round the end of a drag up a whole step.
+      const down = box.top + (start ?? box.height / 2);
+      const up = column.getBoundingClientRect().top + end;
+      node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientY: down, pointerId: 1, isPrimary: true }));
+      column.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: up, pointerId: 1, isPrimary: true }));
+      column.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientY: up, pointerId: 1, isPrimary: true }));
     },
-  ]);
-  await browser.releaseActions();
+    press,
+    from,
+    to,
+  );
 }
 
 // Sets a field's value the way typing would, for inputs WebDriver can't type

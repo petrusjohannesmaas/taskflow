@@ -47,7 +47,9 @@
   let editing = $state<Timeblock | null>(null);
   let draft = $state<{ date: string; start: string; end: string } | null>(null);
 
-  async function reload() {
+  // The week reloads after every change. `keepError` leaves a refusal's message
+  // on screen, because the reload after a refusal is what puts a block back.
+  async function reload(keepError = false) {
     try {
       const state = await timerState();
       today = state.today;
@@ -57,7 +59,7 @@
         listActivities(),
         listTimeblocks(monday, addDays(monday, 6)),
       ]);
-      error = '';
+      if (!keepError) error = '';
     } catch (e) {
       error = errorMessage(e);
     }
@@ -77,6 +79,33 @@
   function onslot(date: string, minutes: number) {
     draft = { date, ...draftFor(minutes) };
     editing = null;
+  }
+
+  // A drag over the empty slots draws a block of the length dragged, which the
+  // modal takes over in the same way a click does.
+  function ondraw(date: string, start: string, end: string) {
+    draft = { date, start, end };
+    editing = null;
+  }
+
+  // A drag on an edge saves the block's new times. A refusal says so and leaves
+  // the block where it was, which the reload after it puts back on screen.
+  async function resizeBlock(block: Timeblock, start: string, end: string) {
+    const input: TimeblockInput = {
+      client_id: block.client_id,
+      activity_id: block.activity_id,
+      date: block.date,
+      start,
+      end,
+      description: block.description,
+    };
+    try {
+      await updateTimeblock(block.id, input);
+      await reload();
+    } catch (e) {
+      error = errorMessage(e);
+      await reload(true);
+    }
   }
 
   function onblock(block: Timeblock) {
@@ -140,7 +169,7 @@
         <div class="flex min-h-0 flex-1 gap-4">
           <div class="flex min-h-0 flex-1 flex-col">
             {#if view === 'calendar'}
-              <WeekCalendar {monday} {timeblocks} {draft} {onblock} {onslot} />
+              <WeekCalendar {monday} {timeblocks} {draft} {onblock} {onslot} {ondraw} onresize={resizeBlock} />
             {:else}
               <WeekList {timeblocks} {onblock} />
             {/if}

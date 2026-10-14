@@ -9,14 +9,17 @@ const TODAY = '2026-10-14';
 
 // The windows the screen asked the backend for, oldest first.
 let asked: { from: string; to: string }[] = [];
+// The updates the screen saved, oldest first.
+let saved: { id: number; input: Record<string, unknown> }[] = [];
 
 // A backend that keeps clients, activities and the timeblocks of whatever week
 // it is asked for, so a change shows up after the reload.
-function backend(fail?: string) {
+function backend(fail?: string, refuseUpdate = false) {
   let clients: { id: number; name: string; timeblocks: number }[] = [{ id: 1, name: 'Acme', timeblocks: 0 }];
   let activities: { id: number; name: string; timeblocks: number }[] = [{ id: 1, name: 'Design', timeblocks: 0 }];
   let timeblocks: (Record<string, unknown> & { date: string; start: string })[] = [];
   asked = [];
+  saved = [];
   mockIPC((cmd, args) => {
     if (cmd === fail) throw { kind: 'storage', message: 'The database failed: disk I/O error' };
     if (cmd === 'timer_state') return { today: TODAY, timer: null };
@@ -47,9 +50,10 @@ function backend(fail?: string) {
     if (cmd === 'update_timeblock') {
       const { id, input } = args as { id: number; input: Record<string, unknown> };
       const before = timeblocks.find((b) => b.id === id);
-      if (!before) throw { kind: 'invalid', message: 'That timeblock no longer exists.' };
+      if (!before || refuseUpdate) throw { kind: 'invalid', message: 'That timeblock no longer exists.' };
       const after = { ...before, ...input };
       timeblocks = timeblocks.map((b) => (b.id === id ? after : b));
+      saved.push({ id, input });
       return after;
     }
     return undefined;
@@ -80,6 +84,22 @@ function backend(fail?: string) {
 const openPicker = async (label: 'Client' | 'Activity') => {
   await fireEvent.click(screen.getByRole('button', { name: label }));
   await screen.findByRole('dialog', { name: label });
+};
+
+const column = (date: string) => screen.getByRole('group', { name: new RegExp(date) });
+
+// A drag over the empty slots of a day, from one time to another.
+const dragOnCalendar = (date: string, from: number, to: number) => {
+  fireEvent.pointerDown(column(date), { clientY: from, pointerId: 1 });
+  fireEvent.pointerMove(column(date), { clientY: to, pointerId: 1 });
+  fireEvent.pointerUp(column(date), { clientY: to, pointerId: 1 });
+};
+
+// The same for one edge of a stored block.
+const dragEdgeOnCalendar = (id: number, edge: string, from: number, to: number) => {
+  fireEvent.pointerDown(document.querySelector(`[data-block="${id}"][data-edge="${edge}"]`)!, { clientY: from, pointerId: 1 });
+  fireEvent.pointerMove(column(TODAY), { clientY: to, pointerId: 1 });
+  fireEvent.pointerUp(column(TODAY), { clientY: to, pointerId: 1 });
 };
 
 describe('Tracker', () => {
@@ -163,6 +183,54 @@ describe('Tracker', () => {
     expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-10-14');
     expect((screen.getByLabelText('Start') as HTMLInputElement).value).toBe('23:55');
     expect((screen.getByLabelText('End') as HTMLInputElement).value).toBe('23:59');
+  });
+
+  it('saves a drawn block once the modal saves it', async () => {
+    backend();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+    await openPicker('Client');
+    await fireEvent.click(screen.getByRole('button', { name: 'Acme' }));
+    await openPicker('Activity');
+    await fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+
+    dragOnCalendar(TODAY, 540, 600);
+
+    await screen.findByRole('dialog', { name: 'New timeblock' });
+    expect((screen.getByLabelText('Start') as HTMLInputElement).value).toBe('09:00');
+    expect((screen.getByLabelText('End') as HTMLInputElement).value).toBe('10:00');
+
+    await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'Dragged' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+    expect(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:00' })).toBeTruthy();
+  });
+
+  it('saves a dragged edge once, when the pointer is let go', async () => {
+    const fake = backend();
+    fake.seed();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:00' });
+
+    dragEdgeOnCalendar(1, 'bottom', 600, 660);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Design for Acme, 09:00 to 11:00' })).toBeTruthy());
+    expect(saved).toEqual([
+      { id: 1, input: { client_id: 1, activity_id: 1, date: TODAY, start: '09:00', end: '11:00', description: 'Kept' } },
+    ]);
+  });
+
+  it('puts a block back on its stored times when the backend refuses a resize', async () => {
+    const fake = backend(undefined, true);
+    fake.seed();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:00' });
+
+    dragEdgeOnCalendar(1, 'bottom', 600, 660);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('no longer exists');
+    expect(screen.getByRole('button', { name: 'Design for Acme, 09:00 to 10:00' })).toBeTruthy();
+    expect(saved).toHaveLength(0);
   });
 
   it('leaves nothing behind when a draft is cancelled', async () => {

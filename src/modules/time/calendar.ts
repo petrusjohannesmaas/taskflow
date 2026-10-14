@@ -97,6 +97,34 @@ export function blockStyle(start: string, end: string): { top: number; height: n
 // One day of the week's timeblocks, in the order the backend sends them.
 export type DayGroup = { date: string; blocks: Timeblock[] };
 
+// The grid step a dragged edge lands on, from the minutes the pointer is at. A
+// top edge goes down to the step at or below the pointer and a bottom edge up
+// to the step at or above it, the way a click's start and end do, and neither
+// leaves the day.
+export function edgeMinutes(minutes: number, edge: 'top' | 'bottom'): number {
+  const snapped = edge === 'top' ? snapDown(minutes) : snapUp(minutes);
+  return Math.max(0, Math.min(snapped, MINUTES_PER_DAY - 1));
+}
+
+// The block a drag over empty slots makes, whichever way the pointer went.
+export function dragRange(from: number, to: number): { start: string; end: string } {
+  const start = edgeMinutes(Math.min(from, to), 'top');
+  const end = edgeMinutes(Math.max(from, to), 'bottom');
+  return { start: atMinutes(start), end: atMinutes(Math.max(end, start + STEP_MINUTES)) };
+}
+
+// The times a block has after one of its edges is dragged to `minutes`. The
+// other edge stays where it is, so a block keeps a step in it and both ends
+// stay inside the day.
+export function resizeRange(start: string, end: string, edge: 'top' | 'bottom', minutes: number): { start: string; end: string } {
+  const from = minutesOf(start);
+  const to = minutesOf(end);
+  if (edge === 'top') return { start: atMinutes(Math.min(edgeMinutes(minutes, edge), to - STEP_MINUTES)), end };
+  return { start, end: atMinutes(Math.max(edgeMinutes(minutes, edge), from + STEP_MINUTES)) };
+}
+
+// The week grouped by day, only for the days that have any.
+
 // The length a click on an empty slot makes.
 export const CLICK_MINUTES = 30;
 

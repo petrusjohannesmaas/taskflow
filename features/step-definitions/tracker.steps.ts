@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { backend, clickAt, menuItem, MENU, pointAt, setValue, typeInto } from './helpers';
+import { backend, clickAt, dragPointer, menuItem, MENU, pointAt, setValue, typeInto } from './helpers';
 
 // The Work folder of the end-to-end build. wdio.conf.ts sets KNIPMES_E2E_DIR,
 // and the app puts its Work folder under it.
@@ -420,6 +420,24 @@ When('I click the empty slot at {word} on {word}', async (time: string, date: st
   await clickAt(await pointAt(dayColumn(date), slotOffset(time)));
   await modal().waitForDisplayed({ timeout: 5_000 });
 });
+
+// The top or bottom edge handle of a block, found by the times in its name. A
+// block carries its id and its handles carry it too, so a CSS selector finds
+// one without an XPath.
+const EDGE_HANDLE = (edge: string, times: string) =>
+  `div[aria-label="Calendar"] [data-block]:not([data-edge])[aria-label*="${times}"] [data-edge="${edge}"]`;
+
+When('I drag from the empty slot at {word} on {word} to {word}', async (from: string, date: string, to: string) => {
+  await dragPointer(dayColumn(date), slotOffset(from), slotOffset(to));
+  await modal().waitForDisplayed({ timeout: 5_000 });
+});
+
+When(
+  'I drag the {word} edge of the timeblock from {word} to {word} on {word} to {word}',
+  async (edge: string, start: string, end: string, _date: string, to: string) => {
+    await dragPointer(EDGE_HANDLE(edge, `${start} to ${end}`), null, slotOffset(to));
+  },
+);
 
 When('I change the modal\'s {word} to {word}', async (field: string, value: string) => {
   const input = modalField(field[0].toUpperCase() + field.slice(1));

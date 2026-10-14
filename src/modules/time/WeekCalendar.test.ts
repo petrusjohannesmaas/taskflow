@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import WeekCalendar from './WeekCalendar.svelte';
 import { toPixels } from './calendar';
 import type { Timeblock } from './api';
@@ -23,9 +23,23 @@ const inColumn = (date: string) => {
   return column ? [...column.querySelectorAll('button')] : [];
 };
 
+const columnOf = (date: string) => screen.getByRole('group', { name: new RegExp(date) });
+
+// One edge handle of a block on screen.
+const handle = (edge: string) => screen.getByRole('button', { name: /Design for Acme/ }).querySelector(`[data-edge="${edge}"]`)!;
+
+// The calendar with every callback a spy, so a test can read what it asked for.
+function calendar(over: Partial<Timeblock>[] = [], props: Record<string, unknown> = {}) {
+  const callbacks = { onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() };
+  render(WeekCalendar, {
+    props: { monday: '2026-10-12', timeblocks: over.map(block), ...callbacks, ...props },
+  });
+  return callbacks;
+}
+
 describe('WeekCalendar', () => {
   it('shows Monday to Friday of the week', () => {
-    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [], onblock: vi.fn(), onslot: vi.fn() } });
+    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [], onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() } });
 
     for (const date of ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16']) {
       expect(screen.getByRole('group', { name: new RegExp(date) })).toBeTruthy();
@@ -34,7 +48,7 @@ describe('WeekCalendar', () => {
   });
 
   it('puts a block in its own day column, at its times', () => {
-    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [block()], onblock: vi.fn(), onslot: vi.fn() } });
+    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [block()], onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() } });
 
     const [shown] = inColumn('2026-10-14');
     expect(shown.getAttribute('aria-label')).toBe('Design for Acme Ltd, 09:00 to 10:00');
@@ -43,7 +57,7 @@ describe('WeekCalendar', () => {
   });
 
   it('leaves a weekend block out, because the calendar is Monday to Friday', () => {
-    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [block({ date: '2026-10-17' })], onblock: vi.fn(), onslot: vi.fn() } });
+    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [block({ date: '2026-10-17' })], onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() } });
 
     expect(screen.queryByRole('button', { name: /Design for Acme Ltd/ })).toBeNull();
   });
@@ -55,6 +69,8 @@ describe('WeekCalendar', () => {
         timeblocks: [block({ id: 1, start: '09:00', end: '11:00' }), block({ id: 2, start: '10:00', end: '12:00' })],
         onblock: vi.fn(),
         onslot: vi.fn(),
+        ondraw: vi.fn(),
+        onresize: vi.fn(),
       },
     });
 
@@ -63,7 +79,7 @@ describe('WeekCalendar', () => {
 
   it('names each block by its activity, client and times', () => {
     render(WeekCalendar, {
-      props: { monday: '2026-10-12', timeblocks: [block({ id: 3, activity: 'Review', client: 'Beta', start: '13:00', end: '13:30' })], onblock: vi.fn(), onslot: vi.fn() },
+      props: { monday: '2026-10-12', timeblocks: [block({ id: 3, activity: 'Review', client: 'Beta', start: '13:00', end: '13:30' })], onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() },
     });
 
     expect(screen.getByRole('button', { name: 'Review for Beta, 13:00 to 13:30' })).toBeTruthy();
@@ -71,10 +87,113 @@ describe('WeekCalendar', () => {
 
   it('calls back with the block that was clicked', () => {
     const onblock = vi.fn();
-    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [block()], onblock, onslot: vi.fn() } });
+    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [block()], onblock, onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() } });
 
     screen.getByRole('button', { name: /Design for Acme Ltd/ }).click();
 
     expect(onblock.mock.calls[0][0].id).toBe(1);
+  });
+
+  it('calls back with the slot that was clicked', () => {
+    const onslot = vi.fn();
+    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [], onblock: vi.fn(), onslot, ondraw: vi.fn(), onresize: vi.fn() } });
+
+    fireEvent.click(columnOf('2026-10-14'), { clientY: 547 });
+
+    expect(onslot).toHaveBeenCalledWith('2026-10-14', 547);
+  });
+
+  it('draws a block as the pointer is dragged, and hands it over when let go', () => {
+    const { ondraw, onslot } = calendar();
+    const column = columnOf('2026-10-14');
+
+    fireEvent.pointerDown(column, { clientY: 547, pointerId: 1 });
+    fireEvent.pointerMove(column, { clientY: 600, pointerId: 1 });
+
+    // The block being drawn is on screen before it is saved.
+    expect(screen.getByTestId('draft').textContent).toContain('09:05 to 10:00');
+
+    fireEvent.pointerUp(column, { clientY: 600, pointerId: 1 });
+
+    expect(ondraw).toHaveBeenCalledWith('2026-10-14', '09:05', '10:00');
+    expect(screen.queryByTestId('draft')).toBeNull();
+    expect(onslot).not.toHaveBeenCalled();
+  });
+
+  it('draws the same block whichever way the pointer went', () => {
+    const { ondraw } = calendar();
+    const column = columnOf('2026-10-14');
+
+    fireEvent.pointerDown(column, { clientY: 600, pointerId: 1 });
+    fireEvent.pointerUp(column, { clientY: 540, pointerId: 1 });
+
+    expect(ondraw).toHaveBeenCalledWith('2026-10-14', '09:00', '10:00');
+  });
+
+  it('counts a press and a release without movement as a click', () => {
+    const { ondraw, onslot } = calendar();
+    const column = columnOf('2026-10-14');
+
+    fireEvent.pointerDown(column, { clientY: 547, pointerId: 1 });
+    fireEvent.pointerUp(column, { clientY: 547, pointerId: 1 });
+    // The browser sends a click of its own once the pointer is up.
+    fireEvent.click(column, { clientY: 547 });
+
+    expect(ondraw).not.toHaveBeenCalled();
+    expect(onslot).toHaveBeenCalledWith('2026-10-14', 547);
+  });
+
+  it('draws nothing when a block is dragged over', () => {
+    const { ondraw, onresize } = calendar([{}]);
+    const shown = screen.getByRole('button', { name: /Design for Acme/ });
+
+    fireEvent.pointerDown(shown, { clientY: 550, pointerId: 1 });
+    fireEvent.pointerMove(columnOf('2026-10-14'), { clientY: 700, pointerId: 1 });
+    fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 700, pointerId: 1 });
+
+    expect(ondraw).not.toHaveBeenCalled();
+    expect(onresize).not.toHaveBeenCalled();
+  });
+
+  it('shows a block at its dragged times while the edge is moving', () => {
+    const { onresize } = calendar([{}]);
+
+    fireEvent.pointerDown(handle('bottom'), { clientY: 600, pointerId: 1 });
+    fireEvent.pointerMove(columnOf('2026-10-14'), { clientY: 663, pointerId: 1 });
+
+    expect(screen.getByRole('button', { name: /Design for Acme/ }).style.height).toBe(`${toPixels(125)}px`);
+
+    fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 663, pointerId: 1 });
+
+    expect(onresize).toHaveBeenCalledTimes(1);
+    expect(onresize.mock.calls[0].slice(1)).toEqual(['09:00', '11:05']);
+  });
+
+  it('keeps a block one step long when its bottom edge is dragged past its start', () => {
+    const { onresize } = calendar([{}]);
+
+    fireEvent.pointerDown(handle('bottom'), { clientY: 600, pointerId: 1 });
+    fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 300, pointerId: 1 });
+
+    expect(onresize.mock.calls[0].slice(1)).toEqual(['09:00', '09:05']);
+  });
+
+  it('moves a start with the top edge and leaves the end alone', () => {
+    const { onresize } = calendar([{}]);
+
+    fireEvent.pointerDown(handle('top'), { clientY: 540, pointerId: 1 });
+    fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 477, pointerId: 1 });
+
+    expect(onresize.mock.calls[0].slice(1)).toEqual(['07:55', '10:00']);
+  });
+
+  it('leaves the modal closed after a dragged edge, because the click belongs to the drag', () => {
+    const { onblock } = calendar([{}]);
+
+    fireEvent.pointerDown(handle('bottom'), { clientY: 600, pointerId: 1 });
+    fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 660, pointerId: 1 });
+    fireEvent.click(screen.getByRole('button', { name: /Design for Acme/ }), { clientY: 660 });
+
+    expect(onblock).not.toHaveBeenCalled();
   });
 });
