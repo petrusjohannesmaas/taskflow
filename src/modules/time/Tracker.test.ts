@@ -516,4 +516,74 @@ describe('Tracker', () => {
     expect(screen.getByRole('button', { name: 'Client' }).textContent?.trim()).toBe('Acme');
     expect((screen.getByLabelText('What are you working on?') as HTMLInputElement).value).toBe('Wrote the brief');
   });
+
+  it('stops a paused run, because Stop works on a run that is not counting', async () => {
+    backend();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+    await fillFields();
+    await fireEvent.click(startPause());
+    await waitFor(() => expect(startPause().textContent?.trim()).toBe('Pause'));
+    await fireEvent.click(startPause());
+    await waitFor(() => expect(startPause().textContent?.trim()).toBe('Start'));
+    // jsdom still delivers a click to a disabled button, so the state is checked too.
+    expect((screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement).disabled).toBe(false);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 09:05' })).toBeTruthy();
+    expect(counter()).toBe('00:00:00');
+    expect(timerCalls.map((call) => call.command)).toEqual(['start_timer', 'pause_timer', 'stop_timer']);
+  });
+
+  it('keeps a description typed in the modal for a new block away from the run and the top bar', async () => {
+    backend(undefined, false, goingRun);
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+
+    fireEvent.click(column('2026-10-12'), { clientY: 60 });
+    await screen.findByRole('dialog', { name: 'New timeblock' });
+    // A new block starts from the top bar's description.
+    const field = screen.getByLabelText('Description') as HTMLInputElement;
+    expect(field.value).toBe('Wrote the brief');
+    await fireEvent.input(field, { target: { value: 'Testing the modal' } });
+    await fireEvent.change(field);
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(timerCalls).toHaveLength(0);
+    expect((screen.getByLabelText('What are you working on?') as HTMLInputElement).value).toBe('Wrote the brief');
+  });
+
+  it('keeps a description edited on a stored block away from the run and the top bar', async () => {
+    const fake = backend(undefined, false, goingRun);
+    fake.seed();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:00' }));
+    await screen.findByRole('dialog', { name: 'Timeblock' });
+    const field = screen.getByLabelText('Description') as HTMLInputElement;
+    await fireEvent.input(field, { target: { value: 'Edited later' } });
+    await fireEvent.change(field);
+    await fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].input.description).toBe('Edited later');
+    expect(timerCalls).toHaveLength(0);
+    expect((screen.getByLabelText('What are you working on?') as HTMLInputElement).value).toBe('Wrote the brief');
+  });
+
+  it('leaves the top bar empty when a block is edited with no run going', async () => {
+    const fake = backend();
+    fake.seed();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:00' }));
+    await screen.findByRole('dialog', { name: 'Timeblock' });
+    await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'Edited later' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect((screen.getByLabelText('What are you working on?') as HTMLInputElement).value).toBe('');
+  });
 });

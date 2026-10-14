@@ -7,7 +7,7 @@ const clients: Client[] = [{ id: 1, name: 'Acme Ltd', timeblocks: 2 }];
 const activities: Activity[] = [{ id: 7, name: 'Design', timeblocks: 0 }];
 
 // A top bar that records what it passes up.
-function harness(over: { description?: string; clientId?: number | ''; activityId?: number | ''; running?: boolean; clock?: string } = {}) {
+function harness(over: { description?: string; clientId?: number | ''; activityId?: number | ''; running?: boolean; hasTimer?: boolean; clock?: string } = {}) {
   const calls: { description: string[]; client: (number | '')[]; activity: (number | '')[]; commit: number; start: number; stop: number } = {
     description: [],
     client: [],
@@ -24,6 +24,7 @@ function harness(over: { description?: string; clientId?: number | ''; activityI
       clientId: over.clientId ?? '',
       activityId: over.activityId ?? '',
       running: over.running ?? false,
+      hasTimer: over.hasTimer ?? over.running ?? false,
       clock: over.clock ?? '00:00:00',
       ondescription: (value: string) => calls.description.push(value),
       oncommit: () => (calls.commit += 1),
@@ -100,6 +101,7 @@ describe('TopBar', () => {
         clientId: '',
         activityId: '',
         running: false,
+        hasTimer: false,
         clock: '00:00:00',
         ondescription: vi.fn(),
         oncommit: vi.fn(),
@@ -147,6 +149,13 @@ describe('TopBar', () => {
     harness({ running: true });
 
     expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('offers Start and a live Stop while a run is paused', () => {
+    harness({ running: false, hasTimer: true });
+
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement).disabled).toBe(false);
   });
 

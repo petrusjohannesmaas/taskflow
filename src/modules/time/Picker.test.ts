@@ -192,4 +192,24 @@ describe('Picker', () => {
 
     expect(calls.chosen).toEqual([clients[0]]);
   });
+
+  it('offers no Delete button when it is given no way to delete', async () => {
+    render(Picker, {
+      props: {
+        label: 'Client',
+        listLabel: 'Clients',
+        fieldLabel: 'New client',
+        addLabel: 'Add client',
+        emptyLabel: 'No clients yet.',
+        items: clients,
+        chosen: null,
+        onadd: vi.fn(),
+        onchoose: vi.fn(),
+      },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Client' }));
+
+    expect(within(popover()).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Delete client/ })).toBeNull();
+  });
 });

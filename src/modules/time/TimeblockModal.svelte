@@ -15,13 +15,9 @@
     draft = null,
     clients,
     activities,
-    description,
-    clientId,
-    activityId,
-    ondescription,
-    oncommit,
-    onchooseclient,
-    onchooseactivity,
+    startingDescription,
+    startingClientId,
+    startingActivityId,
     onadd,
     onupdate,
     ondelete,
@@ -33,14 +29,11 @@
     draft?: { date: string; start: string; end: string } | null;
     clients: Client[];
     activities: Activity[];
-    description: string;
-    clientId: number | '';
-    activityId: number | '';
-    ondescription: (value: string) => void;
-    // The description field is settled, which is when a live run is told.
-    oncommit: () => void;
-    onchooseclient: (id: number | '') => void;
-    onchooseactivity: (id: number | '') => void;
+    // What a new block starts with, taken from the top bar when the modal opens.
+    // The modal keeps its own values after that and never hands them back.
+    startingDescription: string;
+    startingClientId: number | '';
+    startingActivityId: number | '';
     onadd: (input: TimeblockInput) => Promise<Timeblock>;
     onupdate: (id: number, input: TimeblockInput) => Promise<Timeblock>;
     ondelete: (id: number) => Promise<void>;
@@ -64,11 +57,11 @@
   // svelte-ignore state_referenced_locally
   let end = $state(timeblock?.end ?? draft?.end ?? '09:30');
   // svelte-ignore state_referenced_locally
-  let text = $state(timeblock?.description ?? description);
+  let text = $state(timeblock?.description ?? startingDescription);
   // svelte-ignore state_referenced_locally
-  let client = $state<number | ''>(timeblock?.client_id ?? clientId);
+  let client = $state<number | ''>(timeblock?.client_id ?? startingClientId);
   // svelte-ignore state_referenced_locally
-  let activity = $state<number | ''>(timeblock?.activity_id ?? activityId);
+  let activity = $state<number | ''>(timeblock?.activity_id ?? startingActivityId);
 
   const isDraft = $derived(timeblock === null);
 
@@ -173,11 +166,7 @@
           aria-label="Description"
           placeholder="What are you working on?"
           value={text}
-          oninput={(event) => {
-            text = event.currentTarget.value;
-            ondescription(text);
-          }}
-          onchange={oncommit}
+          oninput={(event) => (text = event.currentTarget.value)}
         />
       </div>
 
@@ -194,8 +183,6 @@
             chosen={activities.find((item) => item.id === activity) ?? null}
             onadd={onnewactivity}
             onchoose={(item) => (activity = item?.id ?? '')}
-            ondelete={async () => {}}
-            confirmTitle={(item) => `Delete activity "${item.name}"?`}
           />
         </div>
         <div class="flex min-w-40 flex-1 flex-col gap-1">
@@ -210,8 +197,6 @@
             chosen={clients.find((item) => item.id === client) ?? null}
             onadd={onnewclient}
             onchoose={(item) => (client = item?.id ?? '')}
-            ondelete={async () => {}}
-            confirmTitle={(item) => `Delete client "${item.name}"?`}
           />
         </div>
       </div>

@@ -6,9 +6,8 @@
   import WeekCalendar from './WeekCalendar.svelte';
   import WeekList from './WeekList.svelte';
   import WeekNavigator from './WeekNavigator.svelte';
-  import { addDays } from './format';
+  import { addDays, formatClock, minutesOfDay } from './format';
   import { draftFor, liveRange, mondayOf } from './calendar';
-  import { formatClock, minutesOfDay } from './format';
   import {
     addActivity,
     addClient,
@@ -28,10 +27,10 @@
     type Activity,
     type Client,
     type Timeblock,
+    type TimeblockInput,
     type TimerRun,
   } from './api';
   import type { SubFeature } from '../types';
-  import type { TimeblockInput } from './api';
 
   let { subFeature }: { subFeature: SubFeature } = $props();
 
@@ -116,77 +115,77 @@
   }
 
   // Everything a run needs before it starts, named when something is missing, the
-// way the backend names it.
-const missing = $derived.by(() => {
-  const out: string[] = [];
-  if (description.trim() === '') out.push('a description');
-  if (clientId === '') out.push('a client');
-  if (activityId === '') out.push('an activity');
-  return out;
-});
+  // way the backend names it.
+  const missing = $derived.by(() => {
+    const out: string[] = [];
+    if (description.trim() === '') out.push('a description');
+    if (clientId === '') out.push('a client');
+    if (activityId === '') out.push('an activity');
+    return out;
+  });
 
-function missingMessage(names: string[]): string {
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-  return `The timer needs ${list}.`;
-}
-
-// A run keeps its fields, so a change to the top bar's fields is a change to
-// the run. The start is only sent when the calendar moves it.
-async function commit(start?: string | null) {
-  if (!timer) return;
-  const change = {
-    description: description.trim(),
-    client_id: clientId as number,
-    activity_id: activityId as number,
-    ...(start === undefined ? {} : { start }),
-  };
-  await apply(() => updateTimer(change));
-}
-
-// A run reports back what it is doing, and the screen counts on from that.
-async function apply(action: () => Promise<TimerRun>) {
-  try {
-    const run = await action();
-    timer = run;
-    ran = run.seconds;
-    minute = minutesOfDay();
-    error = '';
-  } catch (e) {
-    error = errorMessage(e);
+  function missingMessage(names: string[]): string {
+    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    return `The timer needs ${list}.`;
   }
-}
 
-async function start() {
-  if (missing.length > 0) {
-    error = missingMessage(missing);
-    return;
+  // A run keeps its fields, so a change to the top bar's fields is a change to
+  // the run. The start is only sent when the calendar moves it.
+  async function commit(start?: string | null) {
+    if (!timer) return;
+    const fields = {
+      description: description.trim(),
+      client_id: clientId as number,
+      activity_id: activityId as number,
+      ...(start === undefined ? {} : { start }),
+    };
+    await apply(() => updateTimer(fields));
   }
-  await apply(() =>
-    startTimer({ description: description.trim(), client_id: clientId as number, activity_id: activityId as number }),
-  );
-}
 
-async function pause() {
-  await apply(() => pauseTimer());
-}
-
-// Stopping saves the run's timeblocks, which the week shows straight away. The
-// top bar keeps its fields, ready for the next run.
-async function stop() {
-  try {
-    await stopTimer();
-    timer = null;
-    ran = 0;
-    minute = 0;
-    error = '';
-  } catch (e) {
-    error = errorMessage(e);
-    return;
+  // A run reports back what it is doing, and the screen counts on from that.
+  async function apply(action: () => Promise<TimerRun>) {
+    try {
+      const run = await action();
+      timer = run;
+      ran = run.seconds;
+      minute = minutesOfDay();
+      error = '';
+    } catch (e) {
+      error = errorMessage(e);
+    }
   }
-  await reload();
-}
 
-// A click on an empty slot makes a draft and opens the modal on it. Nothing
+  async function start() {
+    if (missing.length > 0) {
+      error = missingMessage(missing);
+      return;
+    }
+    await apply(() =>
+      startTimer({ description: description.trim(), client_id: clientId as number, activity_id: activityId as number }),
+    );
+  }
+
+  async function pause() {
+    await apply(() => pauseTimer());
+  }
+
+  // Stopping saves the run's timeblocks, which the week shows straight away. The
+  // top bar keeps its fields, ready for the next run.
+  async function stop() {
+    try {
+      await stopTimer();
+      timer = null;
+      ran = 0;
+      minute = 0;
+      error = '';
+    } catch (e) {
+      error = errorMessage(e);
+      return;
+    }
+    await reload();
+  }
+
+  // A click on an empty slot makes a draft and opens the modal on it. Nothing
   // is stored until Update saves it, and cancelling leaves nothing behind.
   function onslot(date: string, minutes: number) {
     draft = { date, ...draftFor(minutes) };
@@ -261,6 +260,7 @@ async function stop() {
     {clientId}
     {activityId}
     {running}
+    hasTimer={timer !== null}
     {clock}
     ondescription={(value) => (description = value)}
     oncommit={() => commit()}
@@ -343,19 +343,9 @@ async function stop() {
     {draft}
     {clients}
     {activities}
-    {description}
-    {clientId}
-    {activityId}
-    ondescription={(value) => (description = value)}
-    oncommit={() => commit()}
-    onchooseclient={(id) => {
-      clientId = id;
-      commit();
-    }}
-    onchooseactivity={(id) => {
-      activityId = id;
-      commit();
-    }}
+    startingDescription={description}
+    startingClientId={clientId}
+    startingActivityId={activityId}
     onadd={addBlock}
     onupdate={saveBlock}
     ondelete={async (id) => {

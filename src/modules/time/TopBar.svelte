@@ -12,6 +12,7 @@
     clientId,
     activityId,
     running,
+    hasTimer,
     clock,
     ondescription,
     oncommit,
@@ -29,8 +30,10 @@
     activities: Activity[];
     clientId: number | '';
     activityId: number | '';
-    // Whether a run is going, and what its counter reads as HH:MM:SS.
+    // Whether a run is going, whether a run exists at all, going or paused, and
+    // what its counter reads as HH:MM:SS.
     running: boolean;
+    hasTimer: boolean;
     clock: string;
     ondescription: (value: string) => void;
     // The fields are settled, which is when a run that is holding them is told.
@@ -128,7 +131,7 @@
     <button
       type="button"
       class="rounded-md bg-card px-4 py-2 text-sm disabled:opacity-50"
-      disabled={!running}
+      disabled={!hasTimer}
       onclick={onstop}
     >
       Stop

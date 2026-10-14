@@ -34,12 +34,9 @@ function harness(blocked: Timeblock | null = block(), top: Top = {}, draft: { da
       draft,
       clients: top.clients ?? clients,
       activities: top.activities ?? activities,
-      description: top.description ?? '',
-      clientId: top.clientId ?? '',
-      activityId: top.activityId ?? '',
-      ondescription: vi.fn(),
-      onchooseclient: vi.fn(),
-      onchooseactivity: vi.fn(),
+      startingDescription: top.description ?? '',
+      startingClientId: top.clientId ?? '',
+      startingActivityId: top.activityId ?? '',
       onadd: async (input: unknown) => calls.added.push(input),
       onupdate: async (id: number, input: unknown) => {
         calls.updated.push({ id, input });
@@ -234,5 +231,18 @@ describe('TimeblockModal', () => {
 
     expect(screen.getByRole('dialog', { name: 'Timeblock' })).toBeTruthy();
     expect(description.value).toBe('Wrot');
+  });
+
+  it('offers no way to delete a client or an activity from its pickers', async () => {
+    harness();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Client' }));
+    await screen.findByRole('dialog', { name: 'Client' });
+    expect(screen.queryByRole('button', { name: /^Delete client/ })).toBeNull();
+    await fireEvent.keyDown(screen.getByLabelText('New client'), { key: 'Escape' });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+    await screen.findByRole('dialog', { name: 'Activity' });
+    expect(screen.queryByRole('button', { name: /^Delete activity/ })).toBeNull();
   });
 });

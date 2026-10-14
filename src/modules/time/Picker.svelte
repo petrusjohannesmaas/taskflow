@@ -8,8 +8,8 @@
   export type PickerItem = { id: number; name: string; timeblocks: number };
 
   // A button that shows the choice, and a popover with a field and the list.
-  // The field adds a name that is not there yet, and every row can be deleted
-  // after the confirmation the screen hands in.
+  // The field adds a name that is not there yet. When the screen hands in a way
+  // to delete, every row can be deleted after the confirmation it also hands in.
   let {
     label,
     listLabel,
@@ -33,8 +33,8 @@
     chosen: PickerItem | null;
     onadd: (name: string) => Promise<PickerItem>;
     onchoose: (item: PickerItem | null) => void;
-    ondelete: (id: number) => Promise<void>;
-    confirmTitle: (item: PickerItem) => string;
+    ondelete?: (id: number) => Promise<void>;
+    confirmTitle?: (item: PickerItem) => string;
     confirmBody?: Snippet<[PickerItem]>;
   } = $props();
 
@@ -123,7 +123,7 @@
     if (!target) return;
     error = '';
     try {
-      await ondelete(target.id);
+      await ondelete?.(target.id);
     } catch (e) {
       error = errorMessage(e);
     }
@@ -195,15 +195,17 @@
               <button type="button" class="min-w-0 flex-1 truncate py-1 text-left text-sm" onclick={() => choose(item)}>
                 {item.name}
               </button>
-              <button
-                type="button"
-                aria-label="Delete {label.toLowerCase()} {item.name}"
-                title="Delete"
-                class="rounded-md p-1 text-dim hover:bg-window hover:text-red-500"
-                onclick={() => (deleting = item)}
-              >
-                <Trash2 aria-hidden="true" class="size-4" />
-              </button>
+              {#if ondelete}
+                <button
+                  type="button"
+                  aria-label="Delete {label.toLowerCase()} {item.name}"
+                  title="Delete"
+                  class="rounded-md p-1 text-dim hover:bg-window hover:text-red-500"
+                  onclick={() => (deleting = item)}
+                >
+                  <Trash2 aria-hidden="true" class="size-4" />
+                </button>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -212,7 +214,7 @@
   {/if}
 </div>
 
-{#if deleting}
+{#if deleting && confirmTitle}
   {@const target = deleting}
   <ConfirmDialog title={confirmTitle(target)} confirmLabel="Delete" onconfirm={confirmDelete} oncancel={() => (deleting = null)}>
     {@render confirmBody?.(target)}
