@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { fakeStore } from '../test/fake-store';
 import { call, getAppVersion, pickDatabase } from './platform';
@@ -79,5 +79,47 @@ describe('pickDatabase', () => {
     mockIPC((cmd) => (cmd === 'plugin:dialog|open' ? null : undefined));
 
     await expect(pickDatabase()).resolves.toBeNull();
+  });
+
+  describe('in an end-to-end build', () => {
+    const window_ = window as unknown as { __knipmesDialogAnswer?: string | null };
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      delete window_.__knipmesDialogAnswer;
+    });
+
+    it('returns the answer a scenario set, without opening the dialog', async () => {
+      vi.stubEnv('VITE_E2E', '1');
+      const opened = vi.fn();
+      mockIPC((cmd) => opened(cmd));
+      window_.__knipmesDialogAnswer = '/tmp/test.kdbx';
+
+      await expect(pickDatabase()).resolves.toBe('/tmp/test.kdbx');
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('treats a null answer as a cancel', async () => {
+      vi.stubEnv('VITE_E2E', '1');
+      window_.__knipmesDialogAnswer = null;
+
+      await expect(pickDatabase()).resolves.toBeNull();
+    });
+
+    it('opens the dialog when no answer was set', async () => {
+      vi.stubEnv('VITE_E2E', '1');
+      mockIPC((cmd) => (cmd === 'plugin:dialog|open' ? '/home/me/Passwords.kdbx' : undefined));
+
+      await expect(pickDatabase()).resolves.toBe('/home/me/Passwords.kdbx');
+    });
+  });
+
+  it('ignores a set answer outside an end-to-end build', async () => {
+    mockIPC((cmd) => (cmd === 'plugin:dialog|open' ? '/home/me/Passwords.kdbx' : undefined));
+    (window as unknown as { __knipmesDialogAnswer?: string }).__knipmesDialogAnswer = '/tmp/test.kdbx';
+
+    await expect(pickDatabase()).resolves.toBe('/home/me/Passwords.kdbx');
+
+    delete (window as unknown as { __knipmesDialogAnswer?: string }).__knipmesDialogAnswer;
   });
 });

@@ -38,9 +38,19 @@ export async function saveVaultPath(path: string): Promise<void> {
   await store.save();
 }
 
+// WebDriver cannot drive the system file dialog, and the app's own invoke calls
+// cannot be intercepted. So an end-to-end build lets a scenario set the answer
+// on the window first.
+type DialogAnswer = { __knipmesDialogAnswer?: string | null };
+
 // Asks the system file dialog for one .kdbx file. Returns null when the user
 // cancels.
 export async function pickDatabase(): Promise<string | null> {
+  if (import.meta.env.VITE_E2E) {
+    const answer = (window as unknown as DialogAnswer).__knipmesDialogAnswer;
+    if (answer !== undefined) return answer;
+  }
+
   return open({
     multiple: false,
     directory: false,

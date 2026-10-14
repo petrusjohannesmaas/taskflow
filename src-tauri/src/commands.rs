@@ -15,6 +15,8 @@ use crate::totp::TotpCode;
 use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
 use crate::vault::{EntrySummary, Field};
 use tauri::{AppHandle, State};
+#[cfg(feature = "wdio")]
+use tauri_plugin_store::StoreExt;
 
 /// Runs blocking work, such as a keyring call, off the async threads.
 async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, AppError> + Send + 'static) -> Result<T, AppError> {
@@ -266,4 +268,16 @@ pub async fn generate_passphrase(options: PassphraseOptions) -> Result<Generated
 #[tauri::command]
 pub async fn copy_text(app: AppHandle, text: String) -> Result<(), AppError> {
     off_thread(move || passwords::copy(&app, &text)).await
+}
+
+/// Closes the open vault and forgets the saved file, so a scenario starts with
+/// nothing open or remembered.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_reset_vault(app: AppHandle, vault: State<'_, SharedVault>) -> Result<(), AppError> {
+    vault.close();
+
+    let store = app.store("settings.e2e.json").map_err(|e| AppError::storage(e.to_string()))?;
+    store.delete("vaultPath");
+    store.save().map_err(|e| AppError::storage(e.to_string()))
 }

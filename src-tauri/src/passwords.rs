@@ -66,6 +66,13 @@ impl SharedVault {
         copy(app, &value)
     }
 
+    /// Drops the open vault. Only the end-to-end tests need this, to start a
+    /// scenario with nothing open.
+    #[cfg(feature = "wdio")]
+    pub fn close(&self) {
+        *self.lock() = None;
+    }
+
     fn with<T>(&self, read: impl FnOnce(&Vault) -> Result<T, AppError>) -> Result<T, AppError> {
         let guard = self.lock();
 
