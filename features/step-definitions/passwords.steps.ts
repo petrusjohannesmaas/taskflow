@@ -10,6 +10,10 @@ const SEARCH = 'input[aria-label="Search entries"]';
 
 const button = (name: string) => $(`//button[normalize-space(.)="${name}" or @aria-label="${name}"]`);
 const row = (title: string) => $(`//li[.//span[normalize-space(.)="${title}"]]`);
+// The Nth row with a title, for titles more than one entry shares.
+const nth = { first: 0, second: 1 } as const;
+const rowAt = async (position: keyof typeof nth, title: string) =>
+  (await $$(`//li[.//span[normalize-space(.)="${title}"]]`))[nth[position]];
 const rowButton = (label: string, title: string) => row(title).$(`.//button[normalize-space(.)="${label}"]`);
 const TITLES = 'section ul li span.font-medium';
 const GENERATED = '[aria-label="Generated value"]';
@@ -139,8 +143,12 @@ When('I unlock the test database', async () => {
   await $(SEARCH).waitForDisplayed({ timeout: 30_000 });
 });
 
+// One call reads every title, so a slow machine cannot catch the list half way.
 async function titles() {
-  return $$(TITLES).map((title) => title.getText());
+  return browser.execute(
+    (selector) => Array.from(document.querySelectorAll(selector)).map((title) => (title.textContent ?? '').trim()),
+    TITLES,
+  );
 }
 
 When('I search the Index for {string}', async (query: string) => {
@@ -151,14 +159,22 @@ When('I search the Index for {string}', async (query: string) => {
 
 Then('the Index shows only the entries {string}', async (expected: string) => {
   const wanted = expected.split(', ');
-  await browser.waitUntil(async () => JSON.stringify(await titles()) === JSON.stringify(wanted), {
-    timeout: 10_000,
-    timeoutMsg: `The Index did not narrow to ${expected}`,
-  });
+  let last: string[] = [];
+  try {
+    await browser.waitUntil(
+      async () => {
+        last = await titles();
+        return JSON.stringify(last) === JSON.stringify(wanted);
+      },
+      { timeout: 15_000 },
+    );
+  } catch {
+    throw new Error(`The Index did not narrow to ${expected}, it shows ${last.join(', ') || 'nothing'}`);
+  }
 });
 
 Then('the Index shows no entries', async () => {
-  await browser.waitUntil(async () => (await titles()).length === 0, { timeout: 10_000 });
+  await browser.waitUntil(async () => (await titles()).length === 0, { timeout: 15_000 });
 });
 
 Then('Passwords says {string}', async (text: string) => {
@@ -207,4 +223,41 @@ Then('the generator reports {int} characters', async (count: number) => {
 When('I reveal the generated value', async () => {
   await $('button[aria-label="Reveal"]').click();
   await $('button[aria-label="Hide"]').waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I open Passwords, TOTP', async () => {
+  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
+  await $(MENU).waitForDisplayed({ timeout: 5_000 });
+  await (await menuItem('Passwords')).click();
+  await $('nav[aria-label="Sub-features"] button[aria-label="TOTP"]').click();
+  await $('section h2').waitForDisplayed({ timeout: 10_000 });
+});
+
+Then('the TOTP list shows the entries {string}', async (expected: string) => {
+  await $(TITLES).waitForDisplayed({ timeout: 10_000 });
+  expect((await titles()).sort()).toEqual(expected.split(', ').sort());
+});
+
+const CODE = 'section .font-mono';
+
+async function codeOnScreen() {
+  await $(CODE).waitForDisplayed({ timeout: 10_000 });
+  return (await $(CODE).getText()).trim();
+}
+
+Then('the code on screen has {int} digits', async (digits: number) => {
+  expect(await codeOnScreen()).toMatch(new RegExp(`^\\d{${digits}}$`));
+});
+
+Then('the clipboard holds the code on screen', async () => {
+  await clipboardBecomes(await codeOnScreen());
+});
+
+When('I press {string} on the {word} {string} entry', async (label: string, position: keyof typeof nth, title: string) => {
+  await (await rowAt(position, title)).$(`.//button[normalize-space(.)="${label}"]`).click();
+});
+
+Then('the {word} {string} entry offers {string}', async (position: keyof typeof nth, title: string, label: string) => {
+  const target = (await rowAt(position, title)).$(`.//button[normalize-space(.)="${label}"]`);
+  await target.waitForDisplayed({ timeout: 5_000 });
 });

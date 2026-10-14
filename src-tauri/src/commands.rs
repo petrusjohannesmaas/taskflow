@@ -250,10 +250,11 @@ pub async fn passwords_copy_field(app: AppHandle, id: String, field: Field, vaul
     off_thread(move || vault.copy(&app, &id, field)).await
 }
 
+/// Copies the current code of an entry and returns it.
 #[tauri::command]
-pub async fn passwords_totp(id: String, vault: State<'_, SharedVault>) -> Result<TotpCode, AppError> {
+pub async fn passwords_totp(app: AppHandle, id: String, vault: State<'_, SharedVault>) -> Result<TotpCode, AppError> {
     let vault = vault.inner().clone();
-    off_thread(move || vault.totp(&id)).await
+    off_thread(move || vault.copy_totp(&app, &id)).await
 }
 
 #[tauri::command]

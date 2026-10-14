@@ -12,13 +12,11 @@
   let shown = $state<EntrySummary[]>([]);
   let query = $state('');
   let error = $state('');
-  // The code that is on screen, with the seconds it has left.
-  let current = $state<{ title: string; code: TotpCode } | null>(null);
+  // The code on screen, and the entry it belongs to.
+  let current = $state<{ id: string; title: string; code: TotpCode } | null>(null);
   let remaining = $state(0);
   let busy = $state(false);
 
-  // Only entries with TOTP settings, so the screen is a short list of what can
-  // actually produce a code.
   let entries = $derived(shown.filter((e) => e.has_totp));
 
   const search = vaultSearch();
@@ -26,6 +24,7 @@
   async function runSearch(text: string) {
     try {
       shown = await search(text);
+      error = '';
     } catch (e) {
       error = errorMessage(e);
     }
@@ -35,21 +34,23 @@
 
   onDestroy(() => clearInterval(ticker));
 
-  async function generate(entry: EntrySummary) {
+  // The backend copies the code as it makes it, so a code on screen was copied.
+  async function copyCode(entry: EntrySummary) {
     if (busy) return;
     busy = true;
     error = '';
+    clearInterval(ticker);
     try {
       const code = await entryTotp(entry.id);
-      current = { title: entry.title, code };
+      current = { id: entry.id, title: entry.title, code };
       remaining = code.valid_for;
-      clearInterval(ticker);
-      // Ticks down locally. The next code is read when the button is pressed again.
+      // The countdown is local. Pressing the button again makes the next code.
       ticker = setInterval(() => {
         remaining -= 1;
         if (remaining <= 0) clearInterval(ticker);
       }, 1000);
     } catch (e) {
+      current = null;
       error = errorMessage(e);
     } finally {
       busy = false;
@@ -101,9 +102,9 @@
             type="button"
             class="btn-primary ml-auto shrink-0 rounded-md px-3 py-1 text-xs disabled:opacity-50"
             disabled={busy}
-            onclick={() => generate(entry)}
+            onclick={() => copyCode(entry)}
           >
-            {current?.title === entry.title ? 'Copy again' : 'Copy code'}
+            {current?.id === entry.id ? 'Copy again' : 'Copy code'}
           </button>
         </li>
       {:else}

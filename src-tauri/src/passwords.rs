@@ -55,8 +55,14 @@ impl SharedVault {
         self.with(|vault| vault.search(query))
     }
 
-    pub fn totp(&self, id: &str) -> Result<TotpCode, AppError> {
-        self.with(|vault| vault.totp(id))
+    /// Makes an entry's current TOTP code and copies it. The code is returned
+    /// too, so the screen can show how long it lasts.
+    pub fn copy_totp<R: Runtime>(&self, app: &AppHandle<R>, id: &str) -> Result<TotpCode, AppError> {
+        let code = self.with(|vault| vault.totp(id))?;
+
+        copy(app, &code.code)?;
+
+        Ok(code)
     }
 
     /// Copies an entry's username or password.
