@@ -16,6 +16,8 @@ use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
 use crate::vault::{EntrySummary, Field};
 use tauri::{AppHandle, State};
 #[cfg(feature = "wdio")]
+use tauri_plugin_clipboard_manager::ClipboardExt;
+#[cfg(feature = "wdio")]
 use tauri_plugin_store::StoreExt;
 
 /// Runs blocking work, such as a keyring call, off the async threads.
@@ -280,4 +282,11 @@ pub async fn e2e_reset_vault(app: AppHandle, vault: State<'_, SharedVault>) -> R
     let store = app.store("settings.e2e.json").map_err(|e| AppError::storage(e.to_string()))?;
     store.delete("vaultPath");
     store.save().map_err(|e| AppError::storage(e.to_string()))
+}
+
+/// Reads the system clipboard, so a scenario can check what a copy button put there.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_read_clipboard(app: AppHandle) -> Result<String, AppError> {
+    app.clipboard().read_text().map_err(|e| AppError::storage(e.to_string()))
 }

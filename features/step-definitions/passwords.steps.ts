@@ -8,7 +8,11 @@ const PASSWORD_FIELD = '#vault-password';
 const ALERT = '[role="alert"]';
 const SEARCH = 'input[aria-label="Search entries"]';
 
-const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
+const button = (name: string) => $(`//button[normalize-space(.)="${name}" or @aria-label="${name}"]`);
+const row = (title: string) => $(`//li[.//span[normalize-space(.)="${title}"]]`);
+const rowButton = (label: string, title: string) => row(title).$(`.//button[normalize-space(.)="${label}"]`);
+const TITLES = 'section ul li span.font-medium';
+const GENERATED = '[aria-label="Generated value"]';
 
 // The committed test database, or a copy of it made for the scenario in the
 // temporary folder the run uses.
@@ -25,6 +29,10 @@ async function dialogReturns(answer: string | null) {
     (window as unknown as { __knipmesDialogAnswer: string | null }).__knipmesDialogAnswer = value;
   }, answer);
 }
+
+Given('the clipboard is set to {string}', async (text: string) => {
+  await backend('copy_text', { text });
+});
 
 Given('no database is open or remembered', async () => {
   await backend('e2e_reset_vault');
@@ -98,4 +106,105 @@ Then('Passwords shows an error naming {string}', async (name: string) => {
 Then('the Index lists {int} entries', async (count: number) => {
   await $(SEARCH).waitForDisplayed({ timeout: 30_000 });
   expect(await $(SEARCH).getAttribute('placeholder')).toBe(`Search ${count} entries`);
+});
+
+async function clipboard() {
+  return backend<string>('e2e_read_clipboard');
+}
+
+async function clipboardBecomes(expected: string) {
+  let last = '';
+  await browser.waitUntil(
+    async () => {
+      last = await clipboard();
+      return last === expected;
+    },
+    { timeout: 5_000, timeoutMsg: `The clipboard never held the expected text, it held "${last}"` },
+  );
+}
+
+Then('the clipboard holds {string}', clipboardBecomes);
+
+Then('the clipboard holds the generated value', async () => {
+  await clipboardBecomes((await $(GENERATED).getText()).trim());
+});
+
+When('I unlock the test database', async () => {
+  await button('Choose file').waitForClickable({ timeout: 10_000 });
+  await button('Choose file').click();
+  const field = $(PASSWORD_FIELD);
+  await field.waitForDisplayed({ timeout: 10_000 });
+  await field.setValue('fixture-password');
+  await button('Unlock').click();
+  await $(SEARCH).waitForDisplayed({ timeout: 30_000 });
+});
+
+async function titles() {
+  return $$(TITLES).map((title) => title.getText());
+}
+
+When('I search the Index for {string}', async (query: string) => {
+  const field = $(SEARCH);
+  await field.click();
+  await field.setValue(query);
+});
+
+Then('the Index shows only the entries {string}', async (expected: string) => {
+  const wanted = expected.split(', ');
+  await browser.waitUntil(async () => JSON.stringify(await titles()) === JSON.stringify(wanted), {
+    timeout: 10_000,
+    timeoutMsg: `The Index did not narrow to ${expected}`,
+  });
+});
+
+Then('the Index shows no entries', async () => {
+  await browser.waitUntil(async () => (await titles()).length === 0, { timeout: 10_000 });
+});
+
+Then('Passwords says {string}', async (text: string) => {
+  await $(`//*[contains(normalize-space(.), "${text}")]`).waitForDisplayed({ timeout: 10_000 });
+});
+
+Then('the entry {string} shows the username {string} and the folder {string}', async (title: string, username: string, folder: string) => {
+  const text = await row(title).getText();
+  expect(text).toContain(username);
+  expect(text).toContain(folder);
+});
+
+Then('the entry {string} shows {string}', async (title: string, text: string) => {
+  expect(await row(title).getText()).toContain(text);
+});
+
+When('I press {string} on the entry {string}', async (label: string, title: string) => {
+  await rowButton(label, title).click();
+});
+
+Then('the button {string} is shown on the entry {string}', async (label: string, title: string) => {
+  await rowButton(label, title).waitForDisplayed({ timeout: 5_000 });
+});
+
+Then('the button {string} on the entry {string} is disabled', async (label: string, title: string) => {
+  await rowButton(label, title).waitForDisplayed({ timeout: 5_000 });
+  expect(await rowButton(label, title).isEnabled()).toBe(false);
+});
+
+When('I open Passwords, Generator', async () => {
+  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
+  await $(MENU).waitForDisplayed({ timeout: 5_000 });
+  await (await menuItem('Passwords')).click();
+  await $('nav[aria-label="Sub-features"] button[aria-label="Generator"]').click();
+  await $(GENERATED).waitForDisplayed({ timeout: 10_000 });
+});
+
+Then('the generated value is hidden', async () => {
+  await browser.waitUntil(async () => /^•+$/.test((await $(GENERATED).getText()).trim()), { timeout: 5_000 });
+});
+
+Then('the generator reports {int} characters', async (count: number) => {
+  await $(`//span[starts-with(normalize-space(.), "Characters:")]/span[normalize-space(.)="${count}"]`).waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I reveal the generated value', async () => {
+  await $('button[aria-label="Reveal"]').click();
+  await $('button[aria-label="Hide"]').waitForDisplayed({ timeout: 5_000 });
 });

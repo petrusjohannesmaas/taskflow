@@ -16,11 +16,7 @@
 
   let mode = $state<Mode>('password');
   let length = $state(16);
-  let upper = $state(true);
-  let lower = $state(true);
-  let digits = $state(true);
-  let symbols = $state(true);
-  let extended = $state(false);
+  let chars = $state({ upper: true, lower: true, digits: true, symbols: true, extended: false });
   let words = $state(6);
   let separator = $state('-');
   let capitalise = $state(false);
@@ -32,7 +28,7 @@
   let generated = $state<Generated | null>(null);
   let error = $state('');
 
-// The character types, in the order the row shows them.
+  // The character types, in the order the row shows them.
   const types = [
     { key: 'upper', label: 'A-Z' },
     { key: 'lower', label: 'a-z' },
@@ -40,8 +36,6 @@
     { key: 'symbols', label: '/ * + & % …' },
     { key: 'extended', label: 'Extended ASCII' },
   ] as const;
-
-  type TypeKey = (typeof types)[number]['key'];
 
   const qualityText: Record<Quality, string> = {
     weak: 'Weak',
@@ -57,43 +51,47 @@
     excellent: 'bg-green-500',
   };
 
-  // Any character type left on would produce a password of one character.
-  let anyType = $derived(upper || lower || digits || symbols || extended);
-  let marks = $derived({ upper, lower, digits, symbols, extended });
+  let anyType = $derived(Object.values(chars).some(Boolean));
   let characters = $derived(generated?.value.length ?? 0);
   let barWidth = $derived(Math.min(((generated?.entropy ?? 0) / 128) * 100, 100));
-  let masked = $derived(revealed || !generated ? generated?.value ?? '' : '•'.repeat(characters));
+  let shown = $derived(!generated ? '' : revealed ? generated.value : '•'.repeat(characters));
+
+  // Answers can arrive out of order, so only the newest request may set the value.
+  let latest = 0;
 
   async function regenerate() {
-    // Every option is read here, so changing any of them draws a new value.
+    const request = ++latest;
+    // Every option is read before the first await, so the effect below reruns
+    // when any of them changes.
+    const wantsPassword = mode === 'password';
+    const options = { length, ...chars };
+    const passphrase = { words, separator, capitalise, includeNumber };
+
+    if (wantsPassword && !anyType) {
+      generated = null;
+      error = '';
+      return;
+    }
+
     try {
-      generated =
-        mode === 'password'
-          ? await generatePassword({ length, upper, lower, digits, symbols, extended })
-          : await generatePassphrase({ words, separator, capitalise, includeNumber });
+      const next = wantsPassword ? await generatePassword(options) : await generatePassphrase(passphrase);
+      if (request !== latest) return;
+      generated = next;
       error = '';
     } catch (e) {
+      if (request !== latest) return;
       generated = null;
       error = errorMessage(e);
     }
 
-    // A fresh value starts hidden, and any earlier copy notice is stale.
+    // A new value starts hidden, and an earlier copy notice no longer applies.
     revealed = false;
     copied = false;
   }
 
-  // Runs on load and again whenever an option changes.
   $effect(() => {
     void regenerate();
   });
-
-  function toggle(name: TypeKey) {
-    if (name === 'upper') upper = !upper;
-    else if (name === 'lower') lower = !lower;
-    else if (name === 'digits') digits = !digits;
-    else if (name === 'symbols') symbols = !symbols;
-    else if (name === 'extended') extended = !extended;
-  }
 
   async function copyValue() {
     if (!generated) return;
@@ -111,10 +109,9 @@
   <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
   <div class="flex items-stretch gap-2">
-    <!-- Selectable rather than a button, so the value can still be picked up by
-         hand when copying is not wanted. -->
+    <!-- Not a button, so the value can still be selected by hand. -->
     <div class="input flex-1 select-all truncate text-left font-mono" aria-label="Generated value">
-      {masked}
+      {shown}
     </div>
 
     <button
@@ -152,7 +149,7 @@
     </button>
   </div>
 
-  <!-- Full width is 128 bits, which is well past any reasonable password. -->
+  <!-- A full bar is 128 bits. -->
   <div class="h-1.5 w-full overflow-hidden rounded-full bg-card">
     {#if generated}
       <div class="h-full rounded-full {qualityColour[generated.quality]}" style="width: {barWidth}%"></div>
@@ -165,7 +162,7 @@
     <span>Entropy: <span class="text-window-fg">{generated ? generated.entropy.toFixed(2) : '0.00'} bit</span></span>
   </div>
 
-  <!-- Kept at a fixed height so the copy confirmation never shifts the page. -->
+  <!-- A fixed height, so the confirmation does not move the page. -->
   <p class="flex h-4 items-center gap-1.5 text-xs text-green-500" aria-live="polite">
     {#if copied}<Check aria-hidden="true" class="size-3.5" />Copied to clipboard{/if}
   </p>
@@ -214,9 +211,9 @@
       {#each types as type (type.key)}
         <button
           type="button"
-          class="rounded-md border px-4 py-1.5 text-sm {marks[type.key] ? 'border-accent-bg bg-accent-bg text-accent-fg' : 'border-border text-dim'}"
-          aria-pressed={marks[type.key]}
-          onclick={() => toggle(type.key)}
+          class="rounded-md border px-4 py-1.5 text-sm {chars[type.key] ? 'border-accent-bg bg-accent-bg text-accent-fg' : 'border-border text-dim'}"
+          aria-pressed={chars[type.key]}
+          onclick={() => (chars[type.key] = !chars[type.key])}
         >
           {type.label}
         </button>

@@ -8,26 +8,25 @@
 
   let { subFeature }: { subFeature: SubFeature } = $props();
 
+  // Every entry, from the unlock, and the ones the search matched.
   let entries = $state<EntrySummary[]>([]);
   let shown = $state<EntrySummary[]>([]);
   let query = $state('');
   let error = $state('');
   let onlyTotp = $state(false);
-  // Which entry and field were last copied, so the row can say so.
+  // The entry and field copied last, as `id:field`, so its button can say Copied.
   let copied = $state('');
   let busy = $state(false);
 
-  // The toggle narrows what the search already returned, so it stays instant.
   let totpCount = $derived(entries.filter((e) => e.has_totp).length);
   let filtered = $derived(onlyTotp ? shown.filter((e) => e.has_totp) : shown);
 
-  // The backend holds the vault, so filtering is a call rather than a local
-  // slice. Searching a big vault should not walk every field on the main thread.
   const search = vaultSearch();
 
   async function runSearch(text: string) {
     try {
       shown = await search(text);
+      error = '';
     } catch (e) {
       error = errorMessage(e);
     }
@@ -68,7 +67,6 @@
       <p role="alert" class="text-sm text-red-500">{error}</p>
     {/if}
 
-    <!-- Only the list scrolls, so the heading and search stay put. -->
     <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-2">
       {#each filtered as entry (entry.id)}
         <li class="flex items-center gap-3 rounded-md border border-border bg-card px-4 py-2.5">

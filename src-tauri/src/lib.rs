@@ -74,6 +74,8 @@ pub fn run() {
             commands::e2e_reset_routines,
             #[cfg(feature = "wdio")]
             commands::e2e_reset_vault,
+            #[cfg(feature = "wdio")]
+            commands::e2e_read_clipboard,
         ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no
