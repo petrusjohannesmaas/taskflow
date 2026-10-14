@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MINUTES_PER_DAY,
+  blockStyle,
+  calendarHeight,
+  groupByDay,
+  isWeekLabel,
+  minutesOf,
+  mondayOf,
+  pixelsToMinutes,
+  snapDown,
+  snapUp,
+  toPixels,
+  weekDays,
+  weekLabel,
+  weekNumber,
+  PIXELS_PER_MINUTE,
+} from './calendar';
+
+import type { Timeblock } from './api';
+
+// The grid maths has no screen in it, so these tests are plain functions.
+
+describe('mondayOf', () => {
+  it('leaves a Monday where it is', () => {
+    expect(mondayOf('2026-10-12')).toBe('2026-10-12');
+  });
+
+  it('goes back to the Monday of a Wednesday', () => {
+    expect(mondayOf('2026-10-14')).toBe('2026-10-12');
+  });
+
+  it('goes back six days from a Sunday', () => {
+    expect(mondayOf('2026-10-18')).toBe('2026-10-12');
+  });
+
+  it('goes back across a month and a year', () => {
+    expect(mondayOf('2026-01-01')).toBe('2025-12-29');
+    expect(mondayOf('2027-01-01')).toBe('2026-12-28');
+  });
+});
+
+describe('weekDays', () => {
+  it('gives Monday to Friday', () => {
+    expect(weekDays('2026-10-12')).toEqual(['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16']);
+  });
+
+  it('follows the Monday into the next month', () => {
+    expect(weekDays('2026-10-26')).toEqual(['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30']);
+  });
+});
+
+describe('weekNumber', () => {
+  it('counts the ISO week', () => {
+    expect(weekNumber('2026-10-12')).toBe(42);
+    expect(weekNumber('2025-12-29')).toBe(1);
+  });
+
+  it('counts a year with 53 ISO weeks', () => {
+    // 2020 started on a Wednesday, so its last week runs to 3 January 2021.
+    expect(weekNumber('2020-12-28')).toBe(53);
+    expect(weekNumber('2015-12-28')).toBe(53);
+  });
+
+  it('counts the first days of a year into the last week of the one before', () => {
+    // 2026 started on a Thursday, so it has 53 weeks, and 2027 has 52.
+    expect(weekNumber('2026-12-28')).toBe(53);
+    expect(weekNumber('2027-01-01')).toBe(53);
+    expect(weekNumber('2027-12-27')).toBe(52);
+  });
+});
+
+describe('weekLabel', () => {
+  it('calls the current week this week', () => {
+    expect(weekLabel('2026-10-12', '2026-10-14')).toBe('This week · W42');
+  });
+
+  it('gives the date range and the week number for another week', () => {
+    expect(weekLabel('2026-10-19', '2026-10-14')).toBe('19 to 25 October · W43');
+  });
+
+  it('spells out both months when the week runs across two', () => {
+    expect(weekLabel('2026-10-26', '2026-10-14')).toBe('26 October to 1 November · W44');
+  });
+
+  it('gives both ends in full when only the year changes', () => {
+    expect(weekLabel('2025-12-29', '2026-10-14')).toBe('29 December to 4 January · W1');
+  });
+
+  it('calls a week this week only when it holds today', () => {
+    expect(isWeekLabel('This week · W42')).toBe(true);
+    expect(isWeekLabel('19 to 25 October · W43')).toBe(false);
+    expect(weekLabel('2026-10-05', '2026-10-05')).toBe('This week · W41');
+    expect(weekLabel('2026-10-05', '2026-10-14')).toBe('5 to 11 October · W41');
+  });
+});
+
+describe('the grid', () => {
+  it('turns minutes into pixels and back', () => {
+    expect(toPixels(0)).toBe(0);
+    expect(toPixels(60)).toBe(PIXELS_PER_MINUTE * 60);
+    expect(toPixels(MINUTES_PER_DAY)).toBe(calendarHeight());
+    for (const minutes of [0, 5, 137, 543, 1439]) expect(pixelsToMinutes(toPixels(minutes))).toBe(minutes);
+  });
+
+  it('snaps to the five-minute step, down for a start and up for an end', () => {
+    expect(snapDown(542)).toBe(540);
+    expect(snapDown(540)).toBe(540);
+    expect(snapUp(541)).toBe(545);
+    expect(snapUp(545)).toBe(545);
+  });
+
+  it('snaps at the edges of the day', () => {
+    expect(snapDown(0)).toBe(0);
+    expect(snapUp(MINUTES_PER_DAY - 1)).toBe(MINUTES_PER_DAY);
+  });
+
+  it('never snaps past the last minute of the day', () => {
+    expect(snapUp(MINUTES_PER_DAY - 1)).toBe(MINUTES_PER_DAY);
+  });
+
+  it('reads the minutes of an HH:MM time', () => {
+    expect(minutesOf('00:00')).toBe(0);
+    expect(minutesOf('09:00')).toBe(540);
+    expect(minutesOf('23:59')).toBe(1439);
+  });
+});
+
+describe('blockStyle', () => {
+  it('puts a block at its start and gives it its length', () => {
+    expect(blockStyle('09:00', '10:30')).toEqual({ top: toPixels(540), height: toPixels(90) });
+  });
+
+  it('never gives a block no height', () => {
+    expect(blockStyle('09:00', '09:00').height).toBeGreaterThan(0);
+  });
+});
+
+describe('groupByDay', () => {
+  const block = (date: string, start: string): Timeblock => ({
+    id: 1,
+    client_id: 1,
+    client: 'Acme Ltd',
+    activity_id: 1,
+    activity: 'Design',
+    date,
+    start,
+    end: '23:59',
+    description: '',
+  });
+
+  it('gives one group per day, in date order', () => {
+    const groups = groupByDay([block('2026-10-12', '09:00'), block('2026-10-14', '09:00'), block('2026-10-12', '14:00')]);
+
+    expect(groups.map((g) => g.date)).toEqual(['2026-10-12', '2026-10-14']);
+    // Within a day the backend's order is kept.
+    expect(groups[0].blocks.map((b) => b.start)).toEqual(['09:00', '14:00']);
+    expect(groups[1].blocks.map((b) => b.start)).toEqual(['09:00']);
+  });
+
+  it('leaves out the days with nothing on them', () => {
+    expect(groupByDay([])).toEqual([]);
+    expect(groupByDay([block('2026-10-17', '09:00')])).toHaveLength(1);
+  });
+});

@@ -1,0 +1,109 @@
+// The week and grid maths behind the calendar and the list. Everything here is
+// pure, so `calendar.test.ts` covers it without a screen.
+
+import { addDays, longDate } from './format';
+import type { Timeblock } from './api';
+
+// One minute of the grid, tall enough to read a line of text in a block.
+export const PIXELS_PER_MINUTE = 1;
+export const MINUTES_PER_DAY = 24 * 60;
+// Every drag and every block lands on this step.
+export const STEP_MINUTES = 5;
+
+// The Monday of the week a date falls in. It counts in UTC, so a clock change
+// can't move the week.
+export function mondayOf(date: string): string {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((weekday + 6) % 7));
+}
+
+// The five days the calendar shows, Monday to Friday.
+export function weekDays(monday: string): string[] {
+  return Array.from({ length: 5 }, (_, index) => addDays(monday, index));
+}
+
+// The ISO week number, which is the one the label shows.
+export function weekNumber(date: string): number {
+  // The Thursday of this ISO week decides the year, because a week belongs to
+  // the year its Thursday is in.
+  const thursday = addDays(date, 3 - ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const firstThursday = `${thursday.slice(0, 4)}-01-04`;
+  const start = addDays(firstThursday, -((new Date(`${firstThursday}T00:00:00Z`).getUTCDay() + 6) % 7));
+  return Math.round((new Date(`${thursday}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime()) / (7 * 86400000)) + 1;
+}
+
+// "Monday 12 October 2026" split into the parts a label needs.
+const parts = (date: string) => {
+  const [weekday, day, monthName] = longDate(date).split(' ');
+  return { weekday, day, month: monthName };
+};
+
+// "12 October".
+const shortDate = (date: string) => `${parts(date).day} ${parts(date).month}`;
+
+// The label above the calendar: "This week · W42" for the current week, and the
+// date range with the week number for any other.
+export function weekLabel(monday: string, today: string): string {
+  const sunday = addDays(monday, 6);
+  const number = `W${weekNumber(monday)}`;
+  if (mondayOf(today) === monday) return `This week · ${number}`;
+  const from = shortDate(monday);
+  const to = shortDate(sunday);
+  // A week inside one month says the month once.
+  const range = parts(monday).month === parts(sunday).month ? `${parts(monday).day} to ${to}` : `${from} to ${to}`;
+  return `${range} · ${number}`;
+}
+
+// Whether a label is the one for the current week, so the screen knows if the
+// label is also a way back to it.
+export function isWeekLabel(label: string): boolean {
+  return label.startsWith('This week');
+}
+
+export function toPixels(minutes: number): number {
+  return minutes * PIXELS_PER_MINUTE;
+}
+
+export function pixelsToMinutes(pixels: number): number {
+  return pixels / PIXELS_PER_MINUTE;
+}
+
+export function calendarHeight(): number {
+  return toPixels(MINUTES_PER_DAY);
+}
+
+// The grid step a start lands on.
+export function snapDown(minutes: number): number {
+  return Math.max(0, Math.floor(minutes / STEP_MINUTES) * STEP_MINUTES);
+}
+
+// The grid step an end lands on, never past the last minute of the day.
+export function snapUp(minutes: number): number {
+  return Math.min(MINUTES_PER_DAY, Math.ceil(minutes / STEP_MINUTES) * STEP_MINUTES);
+}
+
+export function minutesOf(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+// Where a block sits and how tall it is. A block with no length still has one
+// step of height, so it can be seen and grabbed.
+export function blockStyle(start: string, end: string): { top: number; height: number } {
+  const from = minutesOf(start);
+  const to = Math.max(minutesOf(end), from + STEP_MINUTES);
+  return { top: toPixels(from), height: toPixels(to - from) };
+}
+
+// One day of the week's timeblocks, in the order the backend sends them.
+export type DayGroup = { date: string; blocks: Timeblock[] };
+
+// The week grouped by day, only for the days that have any.
+export function groupByDay(timeblocks: Timeblock[]): DayGroup[] {
+  const groups = new Map<string, Timeblock[]>();
+  for (const block of timeblocks) {
+    const day = groups.get(block.date);
+    if (day) day.push(block);
+    else groups.set(block.date, [block]);
+  }
+  return [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, blocks]) => ({ date, blocks }));
+}

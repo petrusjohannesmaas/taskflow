@@ -25,7 +25,8 @@ async function openTracker() {
   await $(MENU).waitForDisplayed({ timeout: 5_000 });
   await (await menuItem('Time')).click();
   await $('nav[aria-label="Sub-features"] button[aria-label="Tracker"]').click();
-  await $('input[aria-label="New client"]').waitForDisplayed({ timeout: 10_000 });
+  // The week navigator is what says Tracker has loaded its week.
+  await $('//div[@aria-label="Week navigator"]').waitForDisplayed({ timeout: 10_000 });
 }
 
 When('I open Tracker', openTracker);
@@ -154,11 +155,124 @@ Then(/^the confirmation mentions (.+)$/, async (list: string) => {
   for (const [, part] of list.matchAll(/"([^"]+)"/g)) expect(text).toContain(part);
 });
 
-// Timeblocks
+// The week views
 
-const BLOCKS = '//ul[@aria-label="Timeblocks"]';
-const block = (date: string, start: string) =>
-  $(`${BLOCKS}/li[.//span[normalize-space(.)="${date}"] and .//button[@aria-label="Edit timeblock ${date} ${start}"]]`);
+const NAVIGATOR = '//div[@aria-label="Week navigator"]';
+const CALENDAR = '//div[@aria-label="Calendar"]';
+const WEEK_LIST = '//ul[@aria-label="Week"]';
+const LIST_EMPTY = '//p[normalize-space(.)="No timeblocks this week."]';
+const DAY_COLUMN = (date: string) => `//div[@role="group"][starts-with(@aria-label, "Day ${date}")]`;
+
+const navigatorLabel = () => $(`${NAVIGATOR}/button[not(@aria-label)]`);
+const navigatorArrow = (direction: 'Previous' | 'Next') => $(`${NAVIGATOR}/button[@aria-label="${direction} week"]`);
+const viewButton = (view: 'Calendar' | 'List') => $(`//button[@aria-label="${view} view"]`);
+const weekEmpty = () => $(`${WEEK_LIST} | ${LIST_EMPTY}`);
+// A day's group in the list names itself with the long date, and carries the
+// YYYY-MM-DD date the scenarios use. The WebKit driver trips over a child step
+// after an attribute test, so these go through descendants only.
+const listRow = (date: string, start: string) =>
+  $(`//li[@data-date="${date}"]//button[contains(@aria-label, "${start} to ")]`);
+const calendarBlock = (date: string, start: string) =>
+  $(`${DAY_COLUMN(date)}//button[contains(@aria-label, "${start} to ")]`);
+
+When('I move to the next week', async () => {
+  await navigatorArrow('Next').click();
+  await $(CALENDAR).waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I move to the previous week', async () => {
+  await navigatorArrow('Previous').click();
+  await $(CALENDAR).waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I go to this week', async () => {
+  await navigatorLabel().click();
+});
+
+When('I show the list view', async () => {
+  await viewButton('List').click();
+  await weekEmpty().waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I show the calendar view', async () => {
+  await viewButton('Calendar').click();
+  await $(CALENDAR).waitForDisplayed({ timeout: 5_000 });
+});
+
+Then('the week navigator shows {string}', async (label: string) => {
+  await $(NAVIGATOR).waitForDisplayed({ timeout: 10_000 });
+  expect(await navigatorLabel().getText()).toBe(label);
+});
+
+Then('the calendar shows the days from {word} to {word}', async (from: string, to: string) => {
+  await $(CALENDAR).waitForDisplayed({ timeout: 10_000 });
+  const shown = await $$('//div[@role="group"][starts-with(@aria-label, "Day ")]');
+  // Monday to Friday, five columns.
+  expect(shown).toHaveLength(5);
+  const days: string[] = [];
+  for (const day of shown) days.push((await day.getAttribute('aria-label')) ?? '');
+  expect(days[0]).toContain(`Day ${from}`);
+  expect(days[4]).toContain(`Day ${to}`);
+});
+
+Then('the calendar shows a timeblock on {word} from {word} to {word}', async (date: string, start: string, end: string) => {
+  const shown = calendarBlock(date, start);
+  await shown.waitForDisplayed({ timeout: 10_000 });
+  expect(await shown.getAttribute('aria-label')).toContain(`${start} to ${end}`);
+});
+
+Then('the calendar shows no timeblock', async () => {
+  await $(CALENDAR).waitForDisplayed({ timeout: 10_000 });
+  // The week reloads when the screen opens, so one beat is enough for it to land.
+  await browser.pause(500);
+  expect(await $$('//div[@role="group"][starts-with(@aria-label, "Day ")]//button')).toHaveLength(0);
+});
+
+Then('the timeblock for {word} is at {word} and is one hour tall', async (date: string, start: string) => {
+  const style = (await calendarBlock(date, start).getAttribute('style')) ?? '';
+  const top = Number(/top:\s*([\d.]+)px/.exec(style)?.[1]);
+  const height = Number(/height:\s*([\d.]+)px/.exec(style)?.[1]);
+  const [hours, minutes] = start.split(':').map(Number);
+  // A minute of the grid is a pixel, so the style says where the block sits.
+  expect(top).toBe(hours * 60 + minutes);
+  expect(height).toBe(60);
+});
+
+Then('both timeblocks on {word} are in the same column', async (date: string) => {
+  const shown = await $$(`${DAY_COLUMN(date)}//button`);
+  expect(shown).toHaveLength(2);
+});
+
+Then('the list shows a timeblock on {word} from {word} to {word}', async (date: string, start: string, end: string) => {
+  const row = listRow(date, start);
+  await row.waitForDisplayed({ timeout: 10_000 });
+  expect(await row.getAttribute('aria-label')).toContain(`${start} to ${end}`);
+});
+
+Then('the list shows no timeblock', async () => {
+  await weekEmpty().waitForDisplayed({ timeout: 5_000 });
+  expect(await $(WEEK_LIST).isExisting()).toBe(false);
+});
+
+Then('the list shows these days in order', async (table: { raw: () => string[][] }) => {
+  const expected = table.raw().map(([day]) => day);
+  await $(WEEK_LIST).waitForDisplayed({ timeout: 10_000 });
+  const shown = await $$(`${WEEK_LIST}//li[@role="group"]`);
+  expect(shown).toHaveLength(expected.length);
+  for (const [index, day] of expected.entries()) {
+    expect(await shown[index].getAttribute('data-date')).toBe(day);
+  }
+});
+
+Then('the list row on {word} at {word} shows {string}', async (date: string, start: string, text: string) => {
+  const row = listRow(date, start);
+  await row.waitForDisplayed({ timeout: 10_000 });
+  expect(await row.getText()).toContain(text);
+});
+
+Then('the list shows {string}', async (text: string) => {
+  await $(`//p[normalize-space(.)="${text}"]`).waitForDisplayed({ timeout: 10_000 });
+});
 
 async function idOf(command: 'list_clients' | 'list_activities', name: string): Promise<number> {
   const rows = await backend<Row[]>(command);
@@ -218,61 +332,9 @@ When(
   },
 );
 
-When(
-  'I change the timeblock on {word} at {word} to end at {word} described {string}',
-  async (date: string, start: string, end: string, description: string) => {
-    await $(`button[aria-label="Edit timeblock ${date} ${start}"]`).click();
-    const endField = $('input[aria-label="Edit End"]');
-    await endField.waitForDisplayed({ timeout: 5_000 });
-    await endField.setValue(end);
-    const descriptionField = $('input[aria-label="Edit Description"]');
-    await descriptionField.setValue(description);
-    await button('Save').click();
-  },
-);
-
-When('I start editing the timeblock on {word} at {word}', async (date: string, start: string) => {
-  await $(`button[aria-label="Edit timeblock ${date} ${start}"]`).click();
-  await $('input[aria-label="Edit End"]').waitForDisplayed({ timeout: 5_000 });
-});
-
-When('I ask to delete the timeblock on {word} at {word}', async (date: string, start: string) => {
-  await $(`button[aria-label="Delete timeblock ${date} ${start}"]`).click();
-  await $('[role="alertdialog"]').waitForDisplayed({ timeout: 5_000 });
-});
-
 Then('the timeblock date is today', async () => {
   await $('input[aria-label="Date"]').waitForDisplayed({ timeout: 10_000 });
   await expect($('input[aria-label="Date"]')).toHaveValue(today());
-});
-
-Then(
-  'the timeblock list shows {word} from {word} to {word} lasting {string} for {string} and {string} described {string}',
-  async (date: string, start: string, end: string, duration: string, activity: string, client: string, description: string) => {
-    const row = block(date, start);
-    await row.waitForDisplayed({ timeout: 10_000 });
-    const text = await row.getText();
-    for (const part of [`${start} to ${end}`, duration, activity, client, description]) expect(text).toContain(part);
-  },
-);
-
-Then('the timeblock list shows these first lines in order', async (table: { raw: () => string[][] }) => {
-  const expected = table.raw().map(([line]) => line);
-  await $(`${BLOCKS}/li`).waitForDisplayed({ timeout: 10_000 });
-  const rows = await $$(`${BLOCKS}/li`);
-  expect(rows.length).toBe(expected.length);
-  for (const [index, line] of expected.entries()) expect((await rows[index].getText()).split('\n')[0]).toContain(line);
-});
-
-Then('the descriptions in the timeblock list are in the order {string}, {string}, {string}', async (a: string, b: string, c: string) => {
-  const expected = [a, b, c];
-  const rows = await $$(`${BLOCKS}/li`);
-  expect(rows.length).toBe(expected.length);
-  for (const [index, description] of expected.entries()) expect(await rows[index].getText()).toContain(description);
-});
-
-Then('the timeblock list is empty', async () => {
-  await $('//p[.="No timeblocks yet."]').waitForDisplayed({ timeout: 10_000 });
 });
 
 Then('the timeblock form asks to add {string} first', async (what: string) => {

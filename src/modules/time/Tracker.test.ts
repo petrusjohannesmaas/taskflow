@@ -1,24 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import Tracker from './Tracker.svelte';
 import { time } from './index';
 
 const subFeature = time.subFeatures[2];
+const TODAY = '2026-10-14';
 
-// A backend that keeps clients and activities, so adding shows up after the reload.
-function backend() {
+// The windows the screen asked the backend for, oldest first.
+let asked: { from: string; to: string }[] = [];
+
+// A backend that keeps clients, activities and the timeblocks of whatever week
+// it is asked for, so adding shows up after the reload.
+function backend(fail?: string) {
   let clients: { id: number; name: string; timeblocks: number }[] = [{ id: 1, name: 'Acme', timeblocks: 0 }];
   const activities = [{ id: 1, name: 'Design', timeblocks: 0 }];
-  let timeblocks: Record<string, unknown>[] = [];
+  let timeblocks: (Record<string, unknown> & { date: string; start: string })[] = [];
+  asked = [];
   mockIPC((cmd, args) => {
+    if (cmd === fail) throw { kind: 'storage', message: 'The database failed: disk I/O error' };
+    if (cmd === 'timer_state') return { today: TODAY, timer: null };
     if (cmd === 'list_clients') return clients;
     if (cmd === 'list_activities') return activities;
-    if (cmd === 'list_timeblocks') return timeblocks;
+    if (cmd === 'list_timeblocks') {
+      const { from, to } = args as { from: string; to: string };
+      asked.push({ from, to });
+      return timeblocks.filter((block) => block.date >= from && block.date <= to);
+    }
     if (cmd === 'add_timeblock') {
-      const input = (args as { input: { client_id: number; activity_id: number } }).input;
-      timeblocks = [{ id: 1, client: 'Acme', activity: 'Design', ...input }, ...timeblocks];
-      return timeblocks[0];
+      const input = (args as { input: { date: string; start: string; client_id: number; activity_id: number } }).input;
+      const added = { id: timeblocks.length + 1, client: 'Acme', activity: 'Design', ...input };
+      timeblocks = [...timeblocks, added];
+      return added;
     }
     if (cmd === 'add_client') {
       clients = [...clients, { id: 2, name: (args as { name: string }).name, timeblocks: 0 }];
@@ -64,11 +77,10 @@ describe('Tracker', () => {
     expect(panel('Clients').queryByText('Acme')).toBeNull();
   });
 
-  it('records a timeblock through the form and lists it', async () => {
+  it('records a timeblock through the form and shows it on the calendar', async () => {
     backend();
     render(Tracker, { subFeature });
     await panel('Clients').findByText('Acme');
-    expect(await screen.findByText('No timeblocks yet.')).toBeTruthy();
 
     await fireEvent.change(screen.getByLabelText('Activity'), { target: { value: '1' } });
     await fireEvent.change(screen.getByLabelText('Client'), { target: { value: '1' } });
@@ -77,15 +89,56 @@ describe('Tracker', () => {
     await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'Kick-off' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Add timeblock' }));
 
-    expect(await screen.findByText('Kick-off')).toBeTruthy();
-    expect(screen.getByText('1 h 30 min')).toBeTruthy();
-    expect(screen.queryByText('No timeblocks yet.')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:30' })).toBeTruthy();
   });
 
-  it('shows the error when the lists cannot be loaded', async () => {
-    mockIPC(() => {
-      throw { kind: 'storage', message: 'The database failed: disk I/O error' };
-    });
+  it('opens on the week that holds today', async () => {
+    backend();
+    render(Tracker, { subFeature });
+
+    expect(await screen.findByRole('button', { name: 'This week · W42' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: /2026-10-14/ })).toBeTruthy();
+  });
+
+  it('asks for the week after each arrow press, and the current one from the label', async () => {
+    backend();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+    asked = [];
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '19 to 25 October · W43' })).toBeTruthy());
+    expect(asked.map((w) => w.from)).toEqual(['2026-10-19']);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'This week · W42' })).toBeTruthy());
+    expect(asked.map((w) => w.from)).toEqual(['2026-10-19', '2026-10-12']);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '19 to 25 October · W43' })).toBeTruthy());
+    await fireEvent.click(screen.getByRole('button', { name: '19 to 25 October · W43' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'This week · W42' })).toBeTruthy());
+    expect(asked.map((w) => w.from)).toEqual(['2026-10-19', '2026-10-12', '2026-10-19', '2026-10-12']);
+  });
+
+  it('switches between the calendar and the list, keeping the week', async () => {
+    backend();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+
+    expect(screen.getByText('No timeblocks this week.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'This week · W42' })).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Calendar view' }));
+
+    expect(screen.queryByText('No timeblocks this week.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'This week · W42' })).toBeTruthy();
+  });
+
+  it('shows the error when the week cannot be loaded', async () => {
+    backend('list_timeblocks');
     render(Tracker, { subFeature });
 
     expect((await screen.findByRole('alert')).textContent).toContain('The database failed');
