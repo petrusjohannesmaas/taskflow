@@ -19,6 +19,8 @@ DEFERRED
 - 11 October 2026 | #23 | How do the item states look? | Default: two buttons per item, Tick and Cross out. Ticked shows a check mark and crossed out shows the title struck through.
 - 11 October 2026 | #23 | Is there a limit on how far the day switcher goes? | Default: none.
 - 11 October 2026 | #23 | Should the day switcher ignore presses while a day is loading? | Default: no. Two quick presses both move from the day on screen, and a late load can replace a newer one.
+- 13 October 2026 | #30 | Should the passphrase number be zero-padded to two digits? | Default: no, it stays 0 to 99.
+- 13 October 2026 | #30 | Should the Generator's number boxes stop values outside the slider range? | Default: no, Rust keeps the final say.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
@@ -36,6 +38,9 @@ OUT OF SCOPE
 - 11 October 2026 | #23 | Editing routine window names or giving them clock times. | The five windows are fixed.
 - 11 October 2026 | #23 | Linking routines to Tracker or Tasks. | Routines stands alone.
 - 11 October 2026 | #23 | Reminders and notifications for routines. | Not needed for tracking.
+- 13 October 2026 | #30 | Auto-lock for the vault, and clearing the clipboard after a delay. | New behaviour, so a separate issue.
+- 13 October 2026 | #30 | Wiping the master password from memory after unlocking. | Hardening beyond a cleanup, so a separate issue.
+- 13 October 2026 | #30 | The deleted docker-manager folder. | Handled separately from this pull request.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 NOTES

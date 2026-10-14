@@ -17,7 +17,7 @@ export default defineConfig({
     strictPort: true,
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
-    watch: { ignored: ['**/docker-manager/**', '**/logwatch/**', '**/procmap/**', '**/pwdmgmt/**', '**/time-tracker/**', '**/src-tauri/**'] },
+    watch: { ignored: ['**/docker-manager/**', '**/logwatch/**', '**/procmap/**', '**/time-tracker/**', '**/src-tauri/**'] },
   },
   test: {
     environment: 'jsdom',

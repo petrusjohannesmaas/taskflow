@@ -11,10 +11,11 @@ The app opens on a main menu, styled like a video game menu. Each menu item open
 - Tailwind 4 through `@tailwindcss/vite`. Tailwind scans `src/` only, so it ignores the imported project folders.
 - Lucide icons through `@lucide/svelte`.
 - Geist through `@fontsource-variable/geist`, bundled into the build, with `system-ui` as the fallback.
-- `tauri-plugin-store` for settings.
+- `tauri-plugin-store` for settings, `tauri-plugin-clipboard-manager` for the clipboard, and `tauri-plugin-dialog` (with `@tauri-apps/plugin-dialog`) for the file dialog.
+- `keepass` reads KeePass databases, `totp-rs` and `base32` make TOTP codes, and `rand` makes generated passwords. `keepass` is built without its writer, so the app cannot change a database.
 - `rusqlite` with its bundled SQLite for the database, `reqwest` with rustls for Todoist, `keyring` for the Todoist API key, `chrono` for time zones, and `serde` with `serde_json`. `wiremock`, `tempfile` and `tokio` are dev-dependencies for the Rust tests.
 
-The repository root also holds older projects imported with their history: `docker-manager/`, `logwatch/`, `procmap/`, `pwdmgmt/` and `time-tracker/`. The app neither builds nor depends on them, and there is no root Cargo workspace.
+The repository root also holds older projects imported with their history: `docker-manager/`, `logwatch/`, `procmap/` and `time-tracker/`. The app neither builds nor depends on them, and there is no root Cargo workspace.
 
 ## Layout
 
@@ -33,11 +34,13 @@ src/
   themes/                    one CSS file per theme, and index.ts listing them
   modules/registry.ts        menu items in order
   modules/<id>/              one folder per module, with an api.ts of typed backend calls when the module has a backend
+  modules/passwords/         Index.svelte, Generator.svelte and Totp.svelte, VaultGate.svelte (chooses, remembers and unlocks the file), search.ts (the debounced search) and api.ts
   components/                MainMenu, ModuleScreen, SubFeaturePill, Tooltip, EmptyState, ConfirmDialog
   assets/                    hero.webp, brand/wordmark.svg, brand/k.svg
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
   test/fake-store.ts         a fake store for component tests
 features/                    Gherkin files, with step definitions in features/step-definitions/
+  fixtures/passwords.kdbx     the throwaway KeePass database the Passwords tests unlock
   step-definitions/app.ts     launching, closing and restarting the app between scenarios, and the e2e folder
   step-definitions/todoist.ts  the Todoist key from .env.e2e, and cleanup of test tasks
 scripts/                     logo generator and desktop entry installer
@@ -57,7 +60,12 @@ src-tauri/
   src/routines.rs            the routine windows, items, dated edits and day states
   src/clock.rs               today's date, which a wdio build can set
   src/reports.rs             the report query and the CSV save
+  src/passwords.rs           the one open vault, shared by the commands, and the clipboard copy
+  src/vault.rs               reads a KeePass database: unlock, search, username, password and TOTP
+  src/totp.rs                reads an entry's TOTP settings and makes its code
+  src/generator.rs           password and passphrase generation, with words.txt as the word list
   src/commands.rs            thin #[tauri::command] wrappers over the functions above
+  examples/make_passwords_fixture.rs   rebuilds features/fixtures/passwords.kdbx
   tauri.conf.json            window, bundle and security config
   tauri.wdio.json            config merged into e2e builds only, adding the wdio capability
   capabilities/default.json  app permissions, used by every build
@@ -117,6 +125,7 @@ The keydown handler only cancels keys the shell used. Arrow keys don't scroll, a
 - `quit()` uses `exit(0)` from `@tauri-apps/api/app`.
 - `loadSettings()` and `saveSettings()` use `LazyStore` from `@tauri-apps/plugin-store`. End-to-end builds use `settings.e2e.json` instead, so test runs never touch the user's settings.
 
+- `loadVaultPath()` and `saveVaultPath(path)` keep the last KeePass file's path in the same store, under `vaultPath`. `pickDatabase()` asks the system file dialog for one `.kdbx` file, with `open` from `@tauri-apps/plugin-dialog`, and returns `null` when the user cancels. In an end-to-end build it first returns `window.__knipmesDialogAnswer` when a scenario has set one, because WebDriver can't drive the dialog (see Tests).
 - `call(command, args)` wraps `invoke` from `@tauri-apps/api/core`. A module's `api.ts` uses it to give each backend command a typed function, so `platform.ts` stays the only file that imports `@tauri-apps/*`. Frontend tests fake a command with `mockIPC`.
 
 Components never import `@tauri-apps/*` directly.
@@ -131,6 +140,7 @@ The Rust side is the authority for every rule. A screen may repeat the title, ti
 
 - the paths (`paths.rs`), which are the app data folder, `~/.local/share/com.petrusjohannesmaas.knipmes/`, and the Work folder, `~/Documents/Work/`.
 - one SQLite connection behind a mutex (`db.rs`).
+- the open vault (`passwords.rs`), empty until the user chooses a file.
 - a `SecretStore` (`secrets.rs`). The normal build uses the system keyring through `keyring`, under the service `com.petrusjohannesmaas.knipmes` and the entry `todoist-api-key`.
 
 Commands:
@@ -142,7 +152,8 @@ Commands:
 | Tracker | `list_clients`, `add_client`, `delete_client`, `list_activities`, `add_activity`, `delete_activity`, `list_timeblocks`, `add_timeblock`, `update_timeblock`, `delete_timeblock`. |
 | Reports | `report_entries`, `save_report_csv`. |
 | Routines | `routine_day`, `set_routine_state`, `add_routine_item`, `rename_routine_item`, `remove_routine_item`. |
-| End-to-end only | `e2e_set_today` and `e2e_reset_routines`, which exist only in a `wdio` build. |
+| Passwords | `passwords_status`, `passwords_open`, `passwords_unlock`, `passwords_search`, `passwords_copy_field`, `passwords_totp`, `generate_password`, `generate_passphrase`, `copy_text`. |
+| End-to-end only | `e2e_set_today`, `e2e_reset_routines`, `e2e_reset_vault` and `e2e_read_clipboard`, which exist only in a `wdio` build. |
 
 ## Data
 
@@ -208,11 +219,27 @@ Routines is a daily checklist in five fixed windows. `routines.rs` holds every r
 - The pie chart is drawn as SVG arcs by a small function, with the accent colours from `src/lib/accents.ts` cycling through the slices. There is no chart library.
 - The Copy button uses `navigator.clipboard.writeText`.
 
+## Passwords
+
+Passwords reads a KeePass database (`.kdbx`) and generates passwords. Its sub-features are Index, Generator and TOTP. The database is only read, never changed.
+
+- `Vault` in `vault.rs` opens a file without reading it, `unlock(password)` decrypts it into memory, and `search(query)` returns `EntrySummary` rows (`id`, `title`, `username`, `group`, `has_totp`) with no secrets. `field(id, field)` returns a username or a password, and `totp(id)` makes a code. An entry's id is its KeePass UUID as text, so two entries can share a title. Every function returns an `AppError`. A wrong master password is `invalid` with "Wrong master password", and an unreadable file is `storage` with a message that names the file.
+- `SharedVault` in `passwords.rs` holds the one open vault behind a mutex, so unlocking in Index also unlocks TOTP. Opening a file replaces the vault with a locked one. A file that can't be read leaves the open vault alone. The decrypted database, the stored passwords and the TOTP secrets stay in Rust. The webview receives the entry list without secrets and the current TOTP code, and it sends the master password in to unlock. A copy puts a username or a password on the clipboard from Rust, so it never passes through the page.
+- `passwords_unlock` returns every entry, so a screen needs one call. `passwords_search` matches the title, the username or the folder, ignoring case and spaces around the query. `vaultSearch()` in `search.ts` waits 150 ms after the last key and keeps one request out at a time. Searches typed meanwhile all get the answer to the last one, so an older answer never replaces a newer one.
+- Copying happens in Rust, so the webview has no clipboard permission. `passwords_copy_field` copies a username or a password, `passwords_totp` makes the current code and copies it before it returns the code, and `copy_text` copies the Generator's value.
+- `VaultGate.svelte` wraps Index and TOTP. It asks the backend what is open. When nothing is, it reads the saved path and calls `passwords_open`, so a new launch asks only for the master password. A missing file shows the error, which names the file, and Choose file. The saved path stays until another file opens. Choosing a file opens it first and saves its path only when it opens, and the unlock screen offers Choose another file. Only the path is saved. The master password and the entries never are.
+- `totp.rs` reads the `otp` field first, an `otpauth://` URL as KeePassXC 2.7 and newer write it. Then it reads `TOTP Seed` with `TOTP Settings`, which is `period;digits;algorithm`. A missing or invalid part falls back to 30 seconds, 6 digits and SHA1, and digits stay between 6 and 8. A secret under 128 bits is accepted, because real entries use them. A code carries `valid_for`, `period` and `source`, which is `otp_field` or `legacy_fields`.
+- `generator.rs` draws a password from the chosen character types (A-Z, a-z, 0-9, symbols and the Latin-1 accented letters), with a length from 1 to 1024. It draws a passphrase from the 7776 words in `words.txt`, from 1 to 50 of them, joined with the separator. A passphrase can be capitalised and can end with a number from 0 to 99, joined with the same separator. Entropy is the length times log2 of the pool size, or the word count times log2(7776), plus log2(100) for a number. The quality bands are KeePass's: under 30 bits weak, under 50 fair, under 70 good, otherwise excellent. Every draw comes from the thread's random generator. The Generator does not use the vault.
+- The Generator screen asks again whenever an option changes and ignores an answer that arrives after a newer request. With no character type chosen it asks for nothing and shows a hint.
+- The test database is `features/fixtures/passwords.kdbx`, with the fake master password `fixture-password`. `cargo run --manifest-path src-tauri/Cargo.toml --example make_passwords_fixture` rebuilds it, using the `keepass` writer that only the dev-dependencies enable. It holds Mail, No username, GitHub (an `otp` field), Cloud console (the older fields, 8 digits, 60 seconds), two entries called Shared login, and Staging server in `Work/Servers`. The Rust tests read it through `CARGO_MANIFEST_DIR`, and the scenarios choose it through the mocked dialog answer.
+
 ## End-to-end overrides
 
 A build with the `wdio` cargo feature reads `KNIPMES_E2E_DIR`. When it is set, the app keeps its database and its secret file in `<dir>/data/`, and uses `<dir>/Work/` as the Work folder. The secret file replaces the keyring, which a headless run can't count on. A normal build ignores the variable, so the real app always uses the real paths and the real keyring.
 
 A `wdio` build also lets a scenario set today's date and empty the routine tables. Routine edits start today and the app reads the real clock, so a scenario can only build history by moving the date. `e2e_set_today(date)` sets the date the `Clock` returns, and with no date it goes back to the real one. `e2e_reset_routines` deletes every routine row. Neither command is available in a normal build. `wdio.conf.ts` creates a fresh temporary folder in `onPrepare`, removes it in `onComplete`, and passes the variable to every app launch.
+
+A `wdio` build also has two Passwords commands. `e2e_reset_vault` closes the open vault and removes the saved path from `settings.e2e.json`, so a scenario starts with nothing open or remembered. `e2e_read_clipboard` returns the system clipboard's text, so a scenario can check what a copy put there. A scenario sets the file dialog's answer on `window.__knipmesDialogAnswer`, and `pickDatabase()` reads it only when `VITE_E2E` is set. The clipboard works under `xvfb-run` because the app owns it.
 
 The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a file `.gitignore` excludes. They are tagged `@todoist`, and `wdio.conf.ts` skips them when the file or the key is missing. Every task a scenario creates has a title that starts with `[test]`, and an `After` hook deletes those tasks.
 
@@ -220,7 +247,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 
 - Identifier `com.petrusjohannesmaas.knipmes`, product name Knipmes, version 0.1.0.
 - One window, labelled `main`, with no title bar. It starts at 1280 × 720, with a minimum of 640 × 480.
-- `capabilities/default.json` grants `core:default`, `core:app:allow-exit` and `store:default`.
+- `capabilities/default.json` grants `core:default`, `core:app:allow-exit`, `store:default` and `dialog:allow-open`. It grants no clipboard permission, because Rust writes the clipboard.
 - The app icon is a black Chomsky K on a white square. `npm run tauri icon src-tauri/app-icon.svg` generates `src-tauri/icons/`.
 - `npm run desktop:install` (`scripts/install-desktop-entry.sh`) builds a release binary without packaging it (`tauri build --no-bundle`). It then writes `~/.local/share/applications/knipmes.desktop` and copies the icons into `~/.local/share/icons/hicolor/`. On Wayland, the launcher and taskbar take a window's icon from the desktop entry that matches its app id, because the compositor ignores icons the window sets itself.
 - The Wayland app id is `knipmes`, the binary's name, not the identifier. The desktop entry sets `StartupWMClass=knipmes` to match it.
@@ -233,7 +260,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 
 | Layer | Command | Runs |
 |---|---|---|
-| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Migrations, paths and the Tracker rules run against temporary folders and in-memory databases, and the Todoist client against a `wiremock` server. Two tests save and read a key in the real system keyring, one of them from a blocking task inside a Tokio runtime. `-- --ignored` runs them, because they need a running keyring. |
+| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Migrations, paths and the Tracker rules run against temporary folders and in-memory databases, and the Todoist client against a `wiremock` server. The Passwords tests unlock `features/fixtures/passwords.kdbx`. Two tests save and read a key in the real system keyring, one of them from a blocking task inside a Tokio runtime. `-- --ignored` runs them, because they need a running keyring. |
 | Frontend unit and component | `npm test` | Vitest in jsdom with `@testing-library/svelte`. `mockIPC` from `@tauri-apps/api/mocks` fakes the backend. |
 | End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. The `@todoist` scenarios also need `.env.e2e`, described under End-to-end overrides. |
 
@@ -249,7 +276,8 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - WebKit's native date input fails validation after a script sets its value to `''`, so the form won't submit. The scenario step that clears a date sets `value = ''` and `valueAsDate = null` together, which leaves the input valid. The driver's key presses don't reach the date segments, so the keyboard can't clear it in a test.
 - The driver's key presses have no default action. Tab doesn't move focus, and Enter and Space don't press a focused button. A scenario therefore checks that a control is a native `<button>` in the tab order, with tab index 0 and not disabled, and leaves Enter and Space to the browser.
 - The driver's click on a `<select>` option doesn't always send the `change` event Svelte listens for, so the `choose()` helper in `helpers.ts` sets the value and sends the event itself.
-- `browser.tauri.mock()` can't intercept the app's own Tauri calls: the plugin patches `window.__TAURI__.core.invoke`, but the bundled `@tauri-apps/api` calls `window.__TAURI_INTERNALS__.invoke`. Tests therefore drive the real backend, Quit included.
+- `browser.tauri.mock()` can't intercept the app's own Tauri calls: the plugin patches `window.__TAURI__.core.invoke`, but the bundled `@tauri-apps/api` calls `window.__TAURI_INTERNALS__.invoke`. Tests therefore drive the real backend, Quit included. The file dialog is the exception, since WebDriver can't drive it, so a scenario sets `window.__knipmesDialogAnswer` and `pickDatabase()` reads it in e2e builds. Vitest mocks `plugin:dialog|open` with `mockIPC` as usual. The real dialog is checked by hand.
+- Passwords scenarios set the clipboard to "untouched" first and read it back with `e2e_read_clipboard`, because an on-screen "Copied" can appear without a copy. The Index scenarios read the list in one `browser.execute` call, because many WebDriver calls in a row let a loaded machine catch the list half way.
 - `src/test/setup.ts` clears the IPC mocks after each test and stubs `matchMedia` and `Element.prototype.animate`, which jsdom lacks.
 
 ## Decisions
@@ -276,3 +304,9 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 11 October 2026. Routine checklist edits are disabled on past days, because a change there starts today and would look like a failed save. Ticking and crossing out stay open on every day.
 - 11 October 2026. The module is called Time, and its first sub-feature keeps the name Tasks.
 - 11 October 2026. A `wdio` build can set today's date, because routine history can only be built by moving the date.
+- 13 October 2026. The vault code lives in `src-tauri` as modules, not in a separate crate, because the crate only wrapped Tauri-dependent code and left a second lockfile.
+- 13 October 2026. The decrypted vault stays in Rust and only the path is saved, so the webview and the settings file never hold a secret.
+- 13 October 2026. Rust writes the clipboard and the webview has no clipboard permission, so a script in the page can't read or set the clipboard through the plugin.
+- 13 October 2026. The Passwords tests use one committed throwaway database with a fake master password, so no real database is needed and the file stays reproducible from the example.
+- 13 October 2026. A `wdio` build reads the file dialog's answer from the window, because `browser.tauri.mock()` can't intercept the app's own calls and `window.__TAURI_INTERNALS__` can't be replaced.
+- 13 October 2026. Copying a TOTP code happens in the Rust command that makes it, so a code on screen was always copied.

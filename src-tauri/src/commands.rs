@@ -4,13 +4,21 @@
 use crate::clock::Clock;
 use crate::db::Database;
 use crate::error::AppError;
+use crate::generator::{self, Generated, PassphraseOptions, PasswordOptions};
+use crate::passwords::{self, SharedVault, VaultStatus};
 use crate::paths::Paths;
 use crate::reports::{self, ReportEntry};
 use crate::routines::{self, RoutineDay, RoutineState};
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
+use crate::totp::TotpCode;
 use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
-use tauri::State;
+use crate::vault::{EntrySummary, Field};
+use tauri::{AppHandle, State};
+#[cfg(feature = "wdio")]
+use tauri_plugin_clipboard_manager::ClipboardExt;
+#[cfg(feature = "wdio")]
+use tauri_plugin_store::StoreExt;
 
 /// Runs blocking work, such as a keyring call, off the async threads.
 async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, AppError> + Send + 'static) -> Result<T, AppError> {
@@ -210,4 +218,78 @@ pub async fn e2e_set_today(date: Option<String>, clock: State<'_, Clock>) -> Res
 #[tauri::command]
 pub async fn e2e_reset_routines(database: State<'_, Database>) -> Result<(), AppError> {
     database.with(|connection| routines::clear(connection))
+}
+
+/// Runs off the main thread, because an unlock in progress holds the vault.
+#[tauri::command]
+pub async fn passwords_status(vault: State<'_, SharedVault>) -> Result<VaultStatus, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || Ok(vault.status())).await
+}
+
+#[tauri::command]
+pub async fn passwords_open(path: String, vault: State<'_, SharedVault>) -> Result<(), AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.open(&path)).await
+}
+
+/// Unlocks the vault and returns every entry, so the screen needs one call.
+#[tauri::command]
+pub async fn passwords_unlock(password: String, vault: State<'_, SharedVault>) -> Result<Vec<EntrySummary>, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.unlock(&password)).await
+}
+
+#[tauri::command]
+pub async fn passwords_search(query: String, vault: State<'_, SharedVault>) -> Result<Vec<EntrySummary>, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.search(&query)).await
+}
+
+#[tauri::command]
+pub async fn passwords_copy_field(app: AppHandle, id: String, field: Field, vault: State<'_, SharedVault>) -> Result<(), AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.copy(&app, &id, field)).await
+}
+
+/// Copies the current code of an entry and returns it.
+#[tauri::command]
+pub async fn passwords_totp(app: AppHandle, id: String, vault: State<'_, SharedVault>) -> Result<TotpCode, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || vault.copy_totp(&app, &id)).await
+}
+
+#[tauri::command]
+pub async fn generate_password(options: PasswordOptions) -> Result<Generated, AppError> {
+    off_thread(move || generator::password(&options)).await
+}
+
+#[tauri::command]
+pub async fn generate_passphrase(options: PassphraseOptions) -> Result<Generated, AppError> {
+    off_thread(move || generator::passphrase(&options)).await
+}
+
+/// Puts any text on the clipboard. The Generator's values are not in the vault.
+#[tauri::command]
+pub async fn copy_text(app: AppHandle, text: String) -> Result<(), AppError> {
+    off_thread(move || passwords::copy(&app, &text)).await
+}
+
+/// Closes the open vault and forgets the saved file, so a scenario starts with
+/// nothing open or remembered.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_reset_vault(app: AppHandle, vault: State<'_, SharedVault>) -> Result<(), AppError> {
+    vault.close();
+
+    let store = app.store("settings.e2e.json").map_err(|e| AppError::storage(e.to_string()))?;
+    store.delete("vaultPath");
+    store.save().map_err(|e| AppError::storage(e.to_string()))
+}
+
+/// Reads the system clipboard, so a scenario can check what a copy button put there.
+#[cfg(feature = "wdio")]
+#[tauri::command]
+pub async fn e2e_read_clipboard(app: AppHandle) -> Result<String, AppError> {
+    app.clipboard().read_text().map_err(|e| AppError::storage(e.to_string()))
 }
