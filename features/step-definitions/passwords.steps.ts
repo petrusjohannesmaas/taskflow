@@ -4,6 +4,9 @@ import { Given, Then, When } from '@wdio/cucumber-framework';
 import { backend, menuItem, MENU } from './helpers';
 
 const COMMITTED_FIXTURE = resolve('features/fixtures/passwords.kdbx');
+// The fake master password of the committed test database. See
+// src-tauri/examples/make_passwords_fixture.rs.
+const FIXTURE_PASSWORD = 'fixture-password';
 const PASSWORD_FIELD = '#vault-password';
 const ALERT = '[role="alert"]';
 const SEARCH = 'input[aria-label="Search entries"]';
@@ -58,12 +61,17 @@ When('the file {string} is deleted', (name: string) => {
   rmSync(databasePath(name));
 });
 
-When('I open Passwords', async () => {
+// Opens Passwords from the main menu, then a sub-feature other than the first,
+// when one is named.
+async function openPasswords(subFeature?: 'Generator' | 'TOTP') {
   if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
   await $(MENU).waitForDisplayed({ timeout: 5_000 });
   await (await menuItem('Passwords')).click();
+  if (subFeature) await $(`nav[aria-label="Sub-features"] button[aria-label="${subFeature}"]`).click();
   await $('section h2').waitForDisplayed({ timeout: 10_000 });
-});
+}
+
+When('I open Passwords', () => openPasswords());
 
 When('I press {string}', async (name: string) => {
   const target = button(name);
@@ -138,7 +146,7 @@ When('I unlock the test database', async () => {
   await button('Choose file').click();
   const field = $(PASSWORD_FIELD);
   await field.waitForDisplayed({ timeout: 10_000 });
-  await field.setValue('fixture-password');
+  await field.setValue(FIXTURE_PASSWORD);
   await button('Unlock').click();
   await $(SEARCH).waitForDisplayed({ timeout: 30_000 });
 });
@@ -205,10 +213,7 @@ Then('the button {string} on the entry {string} is disabled', async (label: stri
 });
 
 When('I open Passwords, Generator', async () => {
-  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Passwords')).click();
-  await $('nav[aria-label="Sub-features"] button[aria-label="Generator"]').click();
+  await openPasswords('Generator');
   await $(GENERATED).waitForDisplayed({ timeout: 10_000 });
 });
 
@@ -225,13 +230,7 @@ When('I reveal the generated value', async () => {
   await $('button[aria-label="Hide"]').waitForDisplayed({ timeout: 5_000 });
 });
 
-When('I open Passwords, TOTP', async () => {
-  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Passwords')).click();
-  await $('nav[aria-label="Sub-features"] button[aria-label="TOTP"]').click();
-  await $('section h2').waitForDisplayed({ timeout: 10_000 });
-});
+When('I open Passwords, TOTP', () => openPasswords('TOTP'));
 
 Then('the TOTP list shows the entries {string}', async (expected: string) => {
   await $(TITLES).waitForDisplayed({ timeout: 10_000 });

@@ -164,16 +164,23 @@ fn walk(group: GroupRef<'_>, path: &str, needle: &str, found: &mut Vec<EntrySumm
     }
 }
 
+/// The throwaway database the Rust tests unlock. `examples/make_passwords_fixture.rs`
+/// writes it with the same master password.
+#[cfg(test)]
+pub(crate) mod fixture {
+    pub const PASSWORD: &str = "fixture-password";
+    pub const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../features/fixtures/passwords.kdbx");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::error::ErrorKind;
     use crate::totp::TotpSource;
-
-    const FIXTURE_PASSWORD: &str = "fixture-password";
+    use fixture::{PASSWORD as FIXTURE_PASSWORD, PATH as FIXTURE_PATH};
 
     fn fixture_path() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/fixtures/passwords.kdbx")
+        PathBuf::from(FIXTURE_PATH)
     }
 
     fn unlocked() -> Vault {

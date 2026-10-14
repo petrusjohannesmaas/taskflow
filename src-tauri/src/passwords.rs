@@ -108,8 +108,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-
-    const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../features/fixtures/passwords.kdbx");
+    use crate::vault::fixture::{PASSWORD, PATH as FIXTURE};
 
     fn opened() -> SharedVault {
         let vault = SharedVault::default();
@@ -146,7 +145,7 @@ mod tests {
     fn unlocking_returns_every_entry_and_unlocks() {
         let vault = opened();
 
-        assert_eq!(vault.unlock("fixture-password").unwrap().len(), 7);
+        assert_eq!(vault.unlock(PASSWORD).unwrap().len(), 7);
         assert!(vault.status().unlocked);
     }
 
@@ -161,7 +160,7 @@ mod tests {
     #[test]
     fn choosing_another_file_replaces_an_unlocked_vault_with_a_locked_one() {
         let vault = opened();
-        vault.unlock("fixture-password").unwrap();
+        vault.unlock(PASSWORD).unwrap();
 
         vault.open(FIXTURE).unwrap();
 

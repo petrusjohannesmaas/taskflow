@@ -14,6 +14,8 @@ const WORD_LIST: &str = include_str!("words.txt");
 /// Limits on a single request.
 const MAX_LENGTH: usize = 1024;
 const MAX_WORDS: usize = 50;
+/// A passphrase number is drawn from 0 up to, not including, this.
+const NUMBER_RANGE: u32 = 100;
 
 const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
@@ -97,12 +99,12 @@ pub fn passphrase(options: &PassphraseOptions) -> Result<Generated, AppError> {
 
     let mut value = chosen.join(&options.separator);
 
-    // The number is drawn from 100 values, so it adds log2(100) bits.
+    // The number adds log2 of its range in bits.
     let mut entropy = count as f64 * (words.len() as f64).log2();
     if options.include_number {
         value.push_str(&options.separator);
-        value.push_str(&rng.random_range(0..100).to_string());
-        entropy += 100f64.log2();
+        value.push_str(&rng.random_range(0..NUMBER_RANGE).to_string());
+        entropy += f64::from(NUMBER_RANGE).log2();
     }
 
     Ok(measure(value, entropy))
@@ -250,7 +252,7 @@ mod tests {
 
         assert_eq!(generated.value.split_whitespace().count(), 6);
         assert!(generated.value.split_whitespace().take(5).all(|w| w.starts_with(|c: char| c.is_uppercase())));
-        assert!((generated.entropy - 5.0 * 7776f64.log2() - 100f64.log2()).abs() < 0.01);
+        assert!((generated.entropy - 5.0 * 7776f64.log2() - f64::from(NUMBER_RANGE).log2()).abs() < 0.01);
     }
 
     #[test]
@@ -266,7 +268,7 @@ mod tests {
         let parts: Vec<&str> = generated.value.split('-').collect();
 
         assert_eq!(parts.len(), 4);
-        assert!(parts[3].parse::<u32>().is_ok_and(|number| number < 100));
+        assert!(parts[3].parse::<u32>().is_ok_and(|number| number < NUMBER_RANGE));
     }
 
     #[test]
@@ -290,5 +292,33 @@ mod tests {
 
         assert_eq!(words.len(), 7776);
         assert!(words.iter().all(|word| word.chars().all(|c| c.is_ascii_lowercase())));
+    }
+
+    #[test]
+    fn a_length_below_one_gives_one_character_and_one_above_the_limit_gives_the_limit() {
+        assert_eq!(password(&all_types(0)).unwrap().value.chars().count(), 1);
+        assert_eq!(password(&all_types(5000)).unwrap().value.chars().count(), MAX_LENGTH);
+    }
+
+    #[test]
+    fn a_word_count_below_one_gives_one_word_and_one_above_the_limit_gives_the_limit() {
+        let options = |words| PassphraseOptions { words, separator: "-".to_string(), capitalise: false, include_number: false };
+
+        let one = passphrase(&options(0)).unwrap().value;
+
+        assert!(!one.is_empty() && !one.contains('-'));
+        assert_eq!(passphrase(&options(500)).unwrap().value.split('-').count(), MAX_WORDS);
+    }
+
+    #[test]
+    fn the_quality_changes_at_30_50_and_70_bits() {
+        let quality = |entropy| measure(String::new(), entropy).quality;
+
+        assert_eq!(quality(29.99), Quality::Weak);
+        assert_eq!(quality(30.0), Quality::Fair);
+        assert_eq!(quality(49.99), Quality::Fair);
+        assert_eq!(quality(50.0), Quality::Good);
+        assert_eq!(quality(69.99), Quality::Good);
+        assert_eq!(quality(70.0), Quality::Excellent);
     }
 }

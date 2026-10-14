@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import Generator from './Generator.svelte';
@@ -20,6 +20,10 @@ function backend(answer: (cmd: string, args: unknown, count: number) => unknown 
   });
   return calls;
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const value = () => screen.getByLabelText('Generated value').textContent?.trim();
 const lastCall = (calls: Call[], cmd: string) => calls.filter((c) => c.cmd === cmd).at(-1)?.args as { options: Record<string, unknown> };
@@ -199,5 +203,24 @@ describe('Generator', () => {
         includeNumber: true,
       }),
     );
+  });
+
+  it('keeps Copied on screen for 1.5 seconds after the latest copy, not the first', async () => {
+    backend();
+    render(Generator, { subFeature });
+    await waitFor(() => expect(value()).toBe('•'.repeat(16)));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+    await screen.findByText('Copied to clipboard');
+    await vi.advanceTimersByTimeAsync(1000);
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    // The first copy's 1.5 seconds are over, but the second copy's are not.
+    expect(screen.queryByText('Copied to clipboard')).not.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(600);
+    expect(screen.queryByText('Copied to clipboard')).toBeNull();
   });
 });

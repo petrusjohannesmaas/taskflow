@@ -5,6 +5,7 @@
   import Check from '@lucide/svelte/icons/check';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import { onDestroy } from 'svelte';
   import { errorMessage } from '../../lib/errors';
   import { copyText, generatePassphrase, generatePassword } from './api';
   import type { Generated, Quality } from './api';
@@ -93,12 +94,18 @@
     void regenerate();
   });
 
+  // Each copy restarts the notice, so an older timer cannot end a newer one.
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  onDestroy(() => clearTimeout(copiedTimer));
+
   async function copyValue() {
     if (!generated) return;
     try {
       await copyText(generated.value);
       copied = true;
-      setTimeout(() => (copied = false), 1500);
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (copied = false), 1500);
     } catch (e) {
       error = errorMessage(e);
     }

@@ -11,7 +11,6 @@
   // Every entry, from the unlock, and the ones the search matched.
   let entries = $state<EntrySummary[]>([]);
   let shown = $state<EntrySummary[]>([]);
-  let query = $state('');
   let error = $state('');
   let onlyTotp = $state(false);
   // The entry and field copied last, as `id:field`, so its button can say Copied.
@@ -59,7 +58,6 @@
       class="input w-full"
       aria-label="Search entries"
       placeholder="Search {entries.length} entries"
-      bind:value={query}
       oninput={(e) => runSearch(e.currentTarget.value)}
     />
 

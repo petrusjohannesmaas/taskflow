@@ -220,9 +220,11 @@ pub async fn e2e_reset_routines(database: State<'_, Database>) -> Result<(), App
     database.with(|connection| routines::clear(connection))
 }
 
+/// Runs off the main thread, because an unlock in progress holds the vault.
 #[tauri::command]
-pub fn passwords_status(vault: State<'_, SharedVault>) -> VaultStatus {
-    vault.status()
+pub async fn passwords_status(vault: State<'_, SharedVault>) -> Result<VaultStatus, AppError> {
+    let vault = vault.inner().clone();
+    off_thread(move || Ok(vault.status())).await
 }
 
 #[tauri::command]

@@ -6,7 +6,8 @@
 //! cargo run --example make_passwords_fixture
 //! ```
 //!
-//! The master password is `fixture-password`. The key derivation is set low so
+//! The master password is `fixture-password`. The Rust tests keep their own copy
+//! of it in `src/vault.rs`, in the `fixture` module. The key derivation is set low so
 //! unlocking takes milliseconds, which is fine because nothing here is secret.
 
 use std::{fs::File, path::Path};
