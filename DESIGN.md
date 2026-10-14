@@ -34,6 +34,7 @@ src/
   themes/                    one CSS file per theme, and index.ts listing them
   modules/registry.ts        menu items in order
   modules/<id>/              one folder per module, with an api.ts of typed backend calls when the module has a backend
+  modules/time/              Tracker.svelte with TopBar, Picker, WeekCalendar, WeekList and TimeblockModal, calendar.ts (week, grid and snapping maths) and api.ts
   modules/passwords/         Index.svelte, Generator.svelte and Totp.svelte, VaultGate.svelte (chooses, remembers and unlocks the file), search.ts (the debounced search) and api.ts
   components/                MainMenu, ModuleScreen, SubFeaturePill, Tooltip, EmptyState, ConfirmDialog
   assets/                    hero.webp, brand/wordmark.svg, brand/k.svg
@@ -57,8 +58,9 @@ src-tauri/
   src/secrets.rs             the SecretStore trait, with the keyring store and the e2e file store
   src/todoist.rs             the Todoist client
   src/tracker.rs             clients, activities, timeblocks and the Time folders
+  src/timer.rs               the one live timer: start, pause, stop, and the blocks a run saves
   src/routines.rs            the routine windows, items, dated edits and day states
-  src/clock.rs               today's date, which a wdio build can set
+  src/clock.rs               today's date and the current time, whose date a wdio build can set
   src/reports.rs             the report query and the CSV save
   src/passwords.rs           the one open vault, shared by the commands, and the clipboard copy
   src/vault.rs               reads a KeePass database: unlock, search, username, password and TOTP
@@ -149,7 +151,7 @@ Commands:
 |---|---|
 | Todoist key | `todoist_key_status` returns whether a key is saved and never the key. `save_todoist_key`. `remove_todoist_key`. If reading the status fails, Settings, API Keys shows the error with a Retry button. |
 | Tasks | `list_tasks`, `add_task`, `update_task`, `complete_task`, `delete_task`. |
-| Tracker | `list_clients`, `add_client`, `delete_client`, `list_activities`, `add_activity`, `delete_activity`, `list_timeblocks`, `add_timeblock`, `update_timeblock`, `delete_timeblock`. |
+| Tracker | `list_clients`, `add_client`, `delete_client`, `list_activities`, `add_activity`, `delete_activity`, `list_timeblocks`, `add_timeblock`, `update_timeblock`, `delete_timeblock`, `timer_state`, `start_timer`, `pause_timer`, `stop_timer`, `update_timer`. |
 | Reports | `report_entries`, `save_report_csv`. |
 | Routines | `routine_day`, `set_routine_state`, `add_routine_item`, `rename_routine_item`, `remove_routine_item`. |
 | Passwords | `passwords_status`, `passwords_open`, `passwords_unlock`, `passwords_search`, `passwords_copy_field`, `passwords_totp`, `generate_password`, `generate_passphrase`, `copy_text`. |
@@ -163,6 +165,7 @@ Tracker tables:
 
 - `clients(id, name, name_key UNIQUE)` and `activities(id, name, name_key UNIQUE)`. `name_key` is the trimmed name in lower case, so "Acme" and "acme" count as the same name, including for letters beyond ASCII.
 - `timeblocks(id, client_id, activity_id, date, start_time, end_time, description)`. `date` is `YYYY-MM-DD`, and the times are `HH:MM` in 24-hour form, stored as typed with no time zone. Both ids are foreign keys with `ON DELETE CASCADE`. A check requires `end_time > start_time`, which compares correctly because the times are zero-padded. `description` may be empty.
+- `timer(id, client_id, activity_id, description, started_at, paused_at, paused_seconds)`, with at most one row (`CHECK (id = 1)`). The times are local `YYYY-MM-DDTHH:MM:SS` with no time zone, like the timeblocks. `paused_at` is set while the timer is paused. `paused_seconds` adds up the finished pauses. Both ids are foreign keys with no cascade, and the delete commands refuse a client or an activity the timer uses before SQLite would.
 
 Routine tables:
 
@@ -192,8 +195,24 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - The folder delete looks at `<name>/Time` with `symlink_metadata`. A symlink is removed as a link, a directory with `remove_dir_all`, and nothing else is touched. The rest of `~/Documents/Work/<name>/` is never deleted.
 - Only a missing row says "no longer exists". Any other database failure is returned as the real `storage` error. `tracker.rs` and `reports.rs` share one client lookup.
 - Deleting an activity cascades to its timeblocks. `list_clients` and `list_activities` return each row's timeblock count, so the confirmation can show it.
-- Tracker shows the timeblock form and list on the left and the clients and activities panel on the right. `Tracker.svelte` owns the three lists and reloads them after every change, because deleting a client or an activity also deletes timeblocks. The form and the list take them as props.
-- A timeblock needs an existing client and activity, a real calendar date, and two `HH:MM` times with the end after the start. Timeblocks may overlap, and one never crosses midnight. `list_timeblocks` returns them newest first, by date and then start time.
+- A timeblock needs an existing client and activity, a real calendar date, and two `HH:MM` times with the end after the start. Timeblocks may overlap, and one never crosses midnight. `list_timeblocks(from, to)` returns the timeblocks of those days, both included, oldest first by date and then start time, and refuses an end before the start.
+- Tracker is a top bar, a week navigator, and a calendar or list view of one week. `Tracker.svelte` owns the clients, the activities, the week's timeblocks and the timer state, and reloads them after every change, because deleting a client or an activity also deletes timeblocks. The other components take them as props.
+- The top bar holds the description, the Activity and Client pickers, the live counter, Start/Pause and Stop. A picker lists the existing names, adds the typed name when it is new, and deletes one after the confirmation with its timeblock count. There is no separate clients and activities panel.
+- The calendar shows Monday to Friday, 00:00 to 24:00 in one scrolling column per day, on a 5-minute grid. `calendar.ts` holds the pure functions: the Monday of a week, the ISO week number, the label ("This week · W42", or the date range and week number), minutes to pixels and back, and snapping. Overlapping blocks draw in the same column, one over the other.
+- Dragging over an empty slot or clicking one makes an unsaved draft block, a click making 30 minutes, and opens `TimeblockModal`. Nothing is stored until Update. Dragging a stored block's top or bottom edge saves the new time with `update_timeblock` when the pointer is let go, and a refusal shows the message and puts the block back. An edge stops at 23:59.
+- The list view shows the week's timeblocks grouped by day, Monday to Sunday, only for days that have any.
+- Week navigation, the view and the open modal are kept in memory only.
+
+## Timer
+
+`timer.rs` holds the one live timer in the `timer` table, so it survives a restart and keeps counting while the app is closed. Every function takes the current time as an argument, so `cargo test` sets it. The commands get it from `Clock::now()`.
+
+- `start_timer` needs a description, a client and an activity, and names what is missing. On a paused timer it resumes, adding the pause to `paused_seconds`.
+- `pause_timer` sets `paused_at`. `update_timer` changes the description, client, activity and start while the timer exists. The start can't move later than the current minute.
+- `timer_state` returns today's date and, when a timer exists, its fields, whether it is paused, and the seconds it has run. The screen counts on from that number and asks again when it is shown.
+- The time that ran is the wall clock from `started_at` to now, or to `paused_at`, minus `paused_seconds`. A run's block starts `paused_seconds` after `started_at`, rounded down to the 5-minute grid, and ends at the stop, rounded up. A run that would round to nothing gets 5 minutes.
+- `stop_timer` saves one timeblock per calendar day the run touches, the first ending at 23:59 and the next starting at 00:00, and deletes the timer row in the same transaction. It returns the saved blocks.
+- The calendar draws the live run as a block from the current minute minus the time that ran, to the current minute. Its top edge moves the start through `update_timer`. Its bottom edge follows the clock and can't be dragged.
 
 ## Routines
 
@@ -237,7 +256,7 @@ Passwords reads a KeePass database (`.kdbx`) and generates passwords. Its sub-fe
 
 A build with the `wdio` cargo feature reads `KNIPMES_E2E_DIR`. When it is set, the app keeps its database and its secret file in `<dir>/data/`, and uses `<dir>/Work/` as the Work folder. The secret file replaces the keyring, which a headless run can't count on. A normal build ignores the variable, so the real app always uses the real paths and the real keyring.
 
-A `wdio` build also lets a scenario set today's date and empty the routine tables. Routine edits start today and the app reads the real clock, so a scenario can only build history by moving the date. `e2e_set_today(date)` sets the date the `Clock` returns, and with no date it goes back to the real one. `e2e_reset_routines` deletes every routine row. Neither command is available in a normal build. `wdio.conf.ts` creates a fresh temporary folder in `onPrepare`, removes it in `onComplete`, and passes the variable to every app launch.
+A `wdio` build also lets a scenario set today's date and empty the routine tables. Routine edits start today and the app reads the real clock, so a scenario can only build history by moving the date. `e2e_set_today(date)` sets the date the `Clock` returns, and with no date it goes back to the real one. `Clock::now()` combines that date with the real time of day, so Tracker's "this week" and a timer started in a scenario follow the set date. `e2e_reset_routines` deletes every routine row. Neither command is available in a normal build. `wdio.conf.ts` creates a fresh temporary folder in `onPrepare`, removes it in `onComplete`, and passes the variable to every app launch.
 
 A `wdio` build also has two Passwords commands. `e2e_reset_vault` closes the open vault and removes the saved path from `settings.e2e.json`, so a scenario starts with nothing open or remembered. `e2e_read_clipboard` returns the system clipboard's text, so a scenario can check what a copy put there. A scenario sets the file dialog's answer on `window.__knipmesDialogAnswer`, and `pickDatabase()` reads it only when `VITE_E2E` is set. The clipboard works under `xvfb-run` because the app owns it.
 
@@ -310,3 +329,6 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 13 October 2026. The Passwords tests use one committed throwaway database with a fake master password, so no real database is needed and the file stays reproducible from the example.
 - 13 October 2026. A `wdio` build reads the file dialog's answer from the window, because `browser.tauri.mock()` can't intercept the app's own calls and `window.__TAURI_INTERNALS__` can't be replaced.
 - 13 October 2026. Copying a TOTP code happens in the Rust command that makes it, so a code on screen was always copied.
+- 14 October 2026. The running timer lives in a one-row SQLite table that Rust owns, so the run length, the rounding and the midnight split are covered by `cargo test`, and a restart keeps the timer.
+- 14 October 2026. A timer run saves one timeblock per day, or two across midnight, and its pauses are absorbed into the block, which shortens it from the start. Both ends round outward to the 5-minute grid.
+- 14 October 2026. Tracker reads "this week" from Rust's `Clock`, so an end-to-end scenario can fix the week with `e2e_set_today`.
