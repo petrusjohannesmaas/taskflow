@@ -26,11 +26,12 @@ const block = (over: Partial<Timeblock> = {}): Timeblock => ({
 type Top = { description?: string; clientId?: number | ''; activityId?: number | ''; clients?: Client[]; activities?: Activity[] };
 
 // A modal over one block or one draft, with the calls it makes recorded.
-function harness(blocked: Timeblock | null = block(), top: Top = {}) {
+function harness(blocked: Timeblock | null = block(), top: Top = {}, draft: { date: string; start: string; end: string } | null = null) {
   const calls: { added: unknown[]; updated: unknown[]; deleted: number[] } = { added: [], updated: [], deleted: [] };
   render(TimeblockModal, {
     props: {
       timeblock: blocked,
+      draft,
       clients: top.clients ?? clients,
       activities: top.activities ?? activities,
       description: top.description ?? '',
@@ -76,6 +77,14 @@ describe('TimeblockModal', () => {
     expect(field('End').value).toBe('09:30');
   });
 
+  it('opens on the times a click or a drag made on the calendar', () => {
+    harness(null, {}, { date: '2026-10-15', start: '23:50', end: '23:59' });
+
+    expect(field('Date').value).toBe('2026-10-15');
+    expect(field('Start').value).toBe('23:50');
+    expect(field('End').value).toBe('23:59');
+  });
+
   it('updates the block with the values in the modal', async () => {
     const calls = harness();
 
@@ -90,15 +99,14 @@ describe('TimeblockModal', () => {
     });
   });
 
-  it('adds a draft rather than updating one', async () => {
-    const calls = harness(null, { description: 'From the top bar', clientId: 1, activityId: 7 });
+  it('adds a draft with the times the calendar made, rather than updating one', async () => {
+    const calls = harness(null, { description: 'From the top bar', clientId: 1, activityId: 7 }, { date: '2026-10-14', start: '11:00', end: '11:30' });
 
-    await fireEvent.input(field('Description'), { target: { value: 'New block' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Update' }));
 
     await waitFor(() => expect(calls.added).toHaveLength(1));
     expect(calls.updated).toHaveLength(0);
-    expect(calls.added[0]).toMatchObject({ date: '2026-10-14', start: '09:00', end: '09:30', description: 'New block' });
+    expect(calls.added[0]).toMatchObject({ date: '2026-10-14', start: '11:00', end: '11:30', description: 'From the top bar' });
   });
 
   it('will not save while a field is missing, and says which', async () => {

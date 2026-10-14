@@ -27,7 +27,8 @@ Feature: Timeblocks
     And I change the modal's date to 2026-10-15
     And I update the timeblock
     Then the calendar shows no timeblock on 2026-10-14
-    And the list shows a timeblock on 2026-10-15 from 09:00 to 10:00
+    When I show the list view
+    Then the list shows a timeblock on 2026-10-15 from 09:00 to 10:00
 
   Scenario: Cancelling an edit keeps the timeblock
     Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Kept" exists
@@ -88,7 +89,7 @@ Feature: Timeblocks
     Then the calendar shows a timeblock on 2026-10-14 from 09:00 to 10:00
 
   Scenario: Clicking an empty slot makes a 30-minute timeblock
-    When I click the empty slot at 09:07 on 2026-10-14
+    When I click the empty slot at 09:02 on 2026-10-14
     Then the modal shows a new timeblock on 2026-10-14 from 09:00 to 09:30
     When I choose the client "Acme Ltd" in the modal
     And I choose the activity "Design" in the modal
@@ -109,7 +110,7 @@ Feature: Timeblocks
   Scenario: Timeblocks survive a restart
     Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Kept" exists
     When I open Tracker again
-    And I click the empty slot at 11:00 on 2026-10-14
+    And I click the empty slot at 11:02 on 2026-10-14
     And I choose the client "Acme Ltd" in the modal
     And I choose the activity "Design" in the modal
     And I type "Restarted" into the "Description" field

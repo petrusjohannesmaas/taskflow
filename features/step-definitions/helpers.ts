@@ -81,10 +81,14 @@ export async function pointAt(selector: string, offsetY: number): Promise<{ x: n
 // Presses and lets go at a point in the page, the way a hand would. The
 // driver's offset click only reaches an element it can scroll into view, which
 // the calendar's height defeats, so the pointer goes to real coordinates.
+//
+// Every input source carries an `id`, because the embedded driver's server
+// rejects a pointer source without one.
 export async function clickAt(point: { x: number; y: number }) {
   await browser.performActions([
     {
       type: 'pointer',
+      id: 'mouse',
       parameters: { pointerType: 'mouse' },
       actions: [
         { type: 'pointerMove', duration: 0, x: point.x, y: point.y },
@@ -103,6 +107,7 @@ export async function dragBetween(from: { x: number; y: number }, to: { x: numbe
   await browser.performActions([
     {
       type: 'pointer',
+      id: 'mouse',
       parameters: { pointerType: 'mouse' },
       actions: [
         { type: 'pointerMove', duration: 0, x: from.x, y: from.y },

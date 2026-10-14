@@ -152,6 +152,19 @@ describe('Tracker', () => {
     expect(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 11:15' })).toBeTruthy();
   });
 
+  it('opens the modal on the times a click made on the calendar', async () => {
+    backend();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+
+    fireEvent.click(screen.getByRole('group', { name: /2026-10-14/ }), { clientY: 1439 });
+
+    await screen.findByRole('dialog', { name: 'New timeblock' });
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-10-14');
+    expect((screen.getByLabelText('Start') as HTMLInputElement).value).toBe('23:55');
+    expect((screen.getByLabelText('End') as HTMLInputElement).value).toBe('23:59');
+  });
+
   it('leaves nothing behind when a draft is cancelled', async () => {
     backend();
     render(Tracker, { subFeature });

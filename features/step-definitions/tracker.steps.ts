@@ -230,6 +230,8 @@ const CALENDAR = '//div[@aria-label="Calendar"]';
 const WEEK_LIST = '//ul[@aria-label="Week"]';
 const LIST_EMPTY = '//p[normalize-space(.)="No timeblocks this week."]';
 const DAY_COLUMN = (date: string) => `//div[@role="group"][starts-with(@aria-label, "Day ${date}")]`;
+// The same column as a CSS selector, which is what `pointAt` asks for.
+const dayColumn = (date: string) => `div[aria-label="Calendar"] [data-date="${date}"]`;
 
 const navigatorLabel = () => $(`${NAVIGATOR}/button[not(@aria-label)]`);
 const navigatorArrow = (direction: 'Previous' | 'Next') => $(`${NAVIGATOR}/button[@aria-label="${direction} week"]`);
@@ -413,8 +415,9 @@ When('I click the timeblock from {word} to {word} on {word}', async (start: stri
 
 When('I click the empty slot at {word} on {word}', async (time: string, date: string) => {
   // The click has to land where a hand would put it, so the pointer goes to
-  // real coordinates rather than an element offset.
-  await clickAt(await pointAt(DAY_COLUMN(date), slotOffset(time)));
+  // real coordinates rather than an element offset. `pointAt` takes a CSS
+  // selector, so the day column is found by the date it carries.
+  await clickAt(await pointAt(dayColumn(date), slotOffset(time)));
   await modal().waitForDisplayed({ timeout: 5_000 });
 });
 
@@ -446,7 +449,9 @@ When('I press Escape in the modal', async () => {
 });
 
 When('I ask to delete the timeblock in the modal', async () => {
-  await modal().$('button=Delete').click();
+  // The driver's `button=` selector does not work under an XPath-rooted
+  // element, and the icon button is named by its label.
+  await $(`${MODAL}//button[@aria-label="Delete"]`).click();
   await $('[role="alertdialog"]').waitForDisplayed({ timeout: 5_000 });
 });
 
@@ -459,7 +464,7 @@ When('I choose the activity {string} in the modal', async (item: string) => {
 });
 
 async function chooseInModal(picker: 'Client' | 'Activity', item: string) {
-  await modal().$(`button=//button[@aria-label="${picker}"]`).click();
+  await $(`${MODAL}//button[@aria-label="${picker}"]`).click();
   const row = modalPickerItem(item);
   await row.waitForDisplayed({ timeout: 5_000 });
   await row.click();

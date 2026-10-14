@@ -176,6 +176,7 @@
 {#if editing || draft}
   <TimeblockModal
     timeblock={editing}
+    {draft}
     {clients}
     {activities}
     {description}

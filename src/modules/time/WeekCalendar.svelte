@@ -45,7 +45,7 @@
     {/each}
   </div>
 
-  <div class="min-h-0 flex-1 overflow-y-auto pr-1">
+  <div class="min-h-0 flex-1 overflow-y-auto pr-1" data-scroll>
     <div class="relative flex" style="height: {calendarHeight()}px">
       <div class="w-10 shrink-0">
         {#each hours as hour (hour)}
@@ -61,6 +61,7 @@
         {@const blocks = blocksOf(date)}
         <div
           role="group"
+          data-date={date}
           aria-label="Day {date}, {longDate(date)}"
           class="relative min-w-0 flex-1 cursor-crosshair border-l border-border"
           onclick={(event) => {

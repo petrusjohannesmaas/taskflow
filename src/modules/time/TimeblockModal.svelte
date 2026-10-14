@@ -8,10 +8,11 @@
   import type { Activity, Client, Timeblock, TimeblockInput } from './api';
 
   // The modal a timeblock is edited or created in. A `timeblock` opens it on a
-  // stored block, and no `timeblock` opens it on a draft that nothing has been
-  // saved for yet.
+  // stored block, and no `timeblock` opens it on the unsaved `draft` the
+  // calendar made from a click or a drag.
   let {
     timeblock,
+    draft = null,
     clients,
     activities,
     description,
@@ -28,6 +29,7 @@
     oncancel,
   }: {
     timeblock: Timeblock | null;
+    draft?: { date: string; start: string; end: string } | null;
     clients: Client[];
     activities: Activity[];
     description: string;
@@ -53,11 +55,11 @@
   let busy = $state(false);
 
   // svelte-ignore state_referenced_locally
-  let date = $state(timeblock?.date ?? todayIso());
+  let date = $state(timeblock?.date ?? draft?.date ?? todayIso());
   // svelte-ignore state_referenced_locally
-  let start = $state(timeblock?.start ?? '09:00');
+  let start = $state(timeblock?.start ?? draft?.start ?? '09:00');
   // svelte-ignore state_referenced_locally
-  let end = $state(timeblock?.end ?? '09:30');
+  let end = $state(timeblock?.end ?? draft?.end ?? '09:30');
   // svelte-ignore state_referenced_locally
   let text = $state(timeblock?.description ?? description);
   // svelte-ignore state_referenced_locally
