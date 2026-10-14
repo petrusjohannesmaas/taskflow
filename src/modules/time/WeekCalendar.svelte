@@ -4,7 +4,8 @@
   import type { Timeblock } from './api';
 
   // One column per day, Monday to Friday, with the week's timeblocks in the day
-  // they belong to. Later sub-issues add the draft block and the edge handles.
+  // they belong to. `onslot` arrives with the modal, which is what turns an
+  // empty slot into a draft.
   let {
     monday,
     timeblocks,
@@ -53,10 +54,6 @@
           role="group"
           aria-label="Day {date}, {longDate(date)}"
           class="relative min-w-0 flex-1 border-l border-border"
-          onclick={() => onslot(date, 0)}
-          onkeydown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') onslot(date, 0);
-          }}
         >
           {#each hours as hour (hour)}
             <div class="border-t border-border/60" style="height: {hourHeight}"></div>

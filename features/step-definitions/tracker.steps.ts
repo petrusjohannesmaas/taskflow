@@ -7,10 +7,26 @@ import { backend, choose, menuItem, MENU, setValue, typeInto } from './helpers';
 // and the app puts its Work folder under it.
 const work = (...parts: string[]) => join(process.env.KNIPMES_E2E_DIR ?? '', 'Work', ...parts);
 
-const CLIENTS = '//section[@aria-labelledby="clients-heading"]';
-const ACTIVITIES = '//section[@aria-labelledby="activities-heading"]';
-const listItem = (section: string, name: string) => $(`${section}//li[.//span[normalize-space(.)="${name}"]]`);
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
+
+// The two pickers in the top bar. Each is a button showing the choice, and a
+// popover with a field and a list. The helpers answer selectors, so one can be
+// used to find a single element or several.
+const PLURAL: Record<string, string> = { Client: 'Clients', Activity: 'Activities' };
+const LOWER: Record<string, string> = { Client: 'clients', Activity: 'activities' };
+const pickerButton = (name: string) => `//button[@aria-label="${name}"]`;
+const pickerDialog = (name: string) => `//div[@role="dialog"][@aria-label="${name}"]`;
+const pickerRows = (name: string) => `//ul[@aria-label="${PLURAL[name] ?? name}"]//li`;
+const pickerRow = (name: string, item: string) => `${pickerRows(name)}//button[normalize-space(.)="${item}"]`;
+const pickerEmpty = (name: string) => `//p[normalize-space(.)="No ${LOWER[name] ?? name} yet."]`;
+
+// Opens the picker, and leaves an open one open: the button is a toggle.
+async function openPicker(name: string) {
+  const button = $(pickerButton(name));
+  await button.waitForDisplayed({ timeout: 10_000 });
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  await $(pickerDialog(name)).waitForDisplayed({ timeout: 5_000 });
+}
 
 type Row = { id: number; name: string };
 
@@ -49,7 +65,23 @@ Given('the activity {string} exists', async (name: string) => {
   await backend('add_activity', { name });
 });
 
+Given('the client {string} exists', async (name: string) => {
+  await backend('add_client', { name });
+});
+
+When('I open the {string} picker', openPicker);
+
+// Picks an existing name out of whichever picker is open.
+When('I choose {string}', async (item: string) => {
+  const row = $(`//div[@role="dialog"]//button[normalize-space(.)="${item}"]`);
+  await row.waitForDisplayed({ timeout: 5_000 });
+  await row.click();
+  // Choosing closes the popover, which is how the scenario knows it took.
+  await $('//div[@role="dialog"]').waitForExist({ reverse: true, timeout: 5_000 });
+});
+
 When('I add the client {string}', async (name: string) => {
+  await openPicker('Client');
   const field = $('input[aria-label="New client"]');
   await field.click();
   await field.setValue(name);
@@ -62,6 +94,7 @@ When('I add the client {string}', async (name: string) => {
 });
 
 When('I add the activity {string}', async (name: string) => {
+  await openPicker('Activity');
   const field = $('input[aria-label="New activity"]');
   await field.click();
   await field.setValue(name);
@@ -85,12 +118,14 @@ When('I type {string} into the {string} field', async (text: string, label: stri
 });
 
 When('I ask to delete the client {string}', async (name: string) => {
-  await $(`button[aria-label="Delete client ${name}"]`).click();
+  await openPicker('Client');
+  await $(`//button[@aria-label="Delete client ${name}"]`).click();
   await $('[role="alertdialog"]').waitForDisplayed({ timeout: 5_000 });
 });
 
 When('I ask to delete the activity {string}', async (name: string) => {
-  await $(`button[aria-label="Delete activity ${name}"]`).click();
+  await openPicker('Activity');
+  await $(`//button[@aria-label="Delete activity ${name}"]`).click();
   await $('[role="alertdialog"]').waitForDisplayed({ timeout: 5_000 });
 });
 
@@ -105,24 +140,57 @@ When('I cancel the deletion', async () => {
 });
 
 Then('the client list shows {string}', async (name: string) => {
-  await listItem(CLIENTS, name).waitForDisplayed({ timeout: 10_000 });
+  await $(pickerRow('Client', name)).waitForDisplayed({ timeout: 10_000 });
 });
 
 Then('the client list shows only {string}', async (name: string) => {
-  await listItem(CLIENTS, name).waitForDisplayed({ timeout: 10_000 });
-  expect((await $$(`${CLIENTS}//li`)).length).toBe(1);
+  await $(pickerRow('Client', name)).waitForDisplayed({ timeout: 10_000 });
+  expect(await $$(pickerRows('Client'))).toHaveLength(1);
 });
 
 Then('the client list is empty', async () => {
-  await $(`${CLIENTS}//p[.="No clients yet."]`).waitForDisplayed({ timeout: 10_000 });
+  await $(pickerEmpty('Client')).waitForDisplayed({ timeout: 10_000 });
 });
 
 Then('the activity list shows {string}', async (name: string) => {
-  await listItem(ACTIVITIES, name).waitForDisplayed({ timeout: 10_000 });
+  await $(pickerRow('Activity', name)).waitForDisplayed({ timeout: 10_000 });
 });
 
 Then('the activity list is empty', async () => {
-  await $(`${ACTIVITIES}//p[.="No activities yet."]`).waitForDisplayed({ timeout: 10_000 });
+  await $(pickerEmpty('Activity')).waitForDisplayed({ timeout: 10_000 });
+});
+
+Then('the {string} picker shows {string}', async (name: string, item: string) => {
+  const shown = $(pickerButton(name));
+  await shown.waitForDisplayed({ timeout: 10_000 });
+  expect((await shown.getText()).trim()).toBe(item);
+});
+
+Then('no button {string} is offered', async (name: string) => {
+  expect(await $(`//button[normalize-space(.)="${name}"]`).isExisting()).toBe(false);
+});
+
+// Escape closes the picker's popover, so the focus moves to its button. What
+// must not happen is the module changing underneath.
+Then("Backspace and Escape in the picker's field keep the module on the same screen", async () => {
+  const screen = () =>
+    browser.execute(() => ({
+      title: document.querySelector('section h1')?.textContent,
+      subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
+      menu: document.querySelector('nav[aria-label="Main menu"]') !== null,
+    }));
+  const before = await screen();
+
+  await browser.keys('Backspace');
+  expect(await $('//div[@role="dialog"]').isExisting()).toBe(true);
+
+  await browser.keys('Escape');
+  await $('//div[@role="dialog"]').waitForExist({ reverse: true, timeout: 5_000 });
+
+  const after = await screen();
+  expect(after.menu).toBe(false);
+  expect(after.title).toBe(before.title);
+  expect(after.subFeature).toBe(before.subFeature);
 });
 
 Then('the message {string} is shown', async (text: string) => {

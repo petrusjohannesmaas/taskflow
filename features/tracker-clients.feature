@@ -1,6 +1,7 @@
 Feature: Tracker clients and activities
   Tracker keeps the clients and activities that timeblocks are recorded for.
-  Each client has a Time folder under the Work folder. These scenarios use the
+  They are added, chosen and deleted from the pickers in the top bar, and each
+  client has a Time folder under the Work folder. These scenarios use the
   temporary Work folder and database of the end-to-end build.
 
   Background:
@@ -11,6 +12,7 @@ Feature: Tracker clients and activities
   Scenario: Adding a client creates its Time folder
     When I add the client "Acme Ltd"
     Then the client list shows "Acme Ltd"
+    And the "Client" picker shows "Acme Ltd"
     And the Time folder of "Acme Ltd" exists
 
   Scenario: A client name with a slash is refused
@@ -19,11 +21,27 @@ Feature: Tracker clients and activities
     And the client list is empty
     And no folder named "Acme" exists in the Work folder
 
-  Scenario: A duplicate client name is refused whatever the capitals
+  Scenario: A name that is already a client is not offered as a new one
     When I add the client "Acme Ltd"
-    And I add the client "ACME ltd"
-    Then the message "already exists" is shown
+    And I open the "Client" picker
+    And I type "ACME ltd" into the "New client" field
+    Then no button "Add client" is offered
     And the client list shows only "Acme Ltd"
+
+  Scenario: Choosing an existing client from the picker
+    Given the client "Acme Ltd" and the activity "Design" exist
+    When I open Tracker again
+    And I open the "Client" picker
+    And I choose "Acme Ltd"
+    Then the "Client" picker shows "Acme Ltd"
+
+  Scenario: The picker filters as the name is typed
+    Given the client "Acme Ltd" and the activity "Design" exist
+    And the client "Beta Ltd" exists
+    When I open Tracker again
+    And I open the "Client" picker
+    And I type "Beta" into the "New client" field
+    Then the client list shows only "Beta Ltd"
 
   Scenario: An existing Time folder is kept when the client is added
     Given the Work folder has "Old Co/Time/2026-09-01_2026-09-30.csv"
@@ -52,6 +70,7 @@ Feature: Tracker clients and activities
   Scenario: Adding an activity
     When I add the activity "Design review"
     Then the activity list shows "Design review"
+    And the "Activity" picker shows "Design review"
 
   Scenario: Deleting an activity
     Given the activity "Design review" exists
@@ -66,14 +85,21 @@ Feature: Tracker clients and activities
     And I add the activity "Persistent work"
     And the app restarts
     And I open Tracker
+    And I open the "Client" picker
     Then the client list shows "Persistent Co"
-    And the activity list shows "Persistent work"
+    When I open the "Activity" picker
+    Then the activity list shows "Persistent work"
 
   Scenario Outline: Backspace in the <field> field stays in the module
-    When I type "typing here" into the "<field>" field
-    Then Backspace and Escape in the focused field keep the module on the same screen
+    When I open the "<picker>" picker
+    And I type "typing here" into the "<field>" field
+    Then Backspace and Escape in the picker's field keep the module on the same screen
 
     Examples:
-      | field        |
-      | New client   |
-      | New activity |
+      | picker   | field        |
+      | Client   | New client   |
+      | Activity | New activity |
+
+  Scenario: Backspace in the description field stays in the module
+    When I type "typing here" into the "What are you working on?" field
+    Then Backspace and Escape in the focused field keep the module on the same screen

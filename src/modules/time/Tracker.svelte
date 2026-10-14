@@ -1,14 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { errorMessage } from '../../lib/errors';
-  import ClientsActivitiesPanel from './ClientsActivitiesPanel.svelte';
   import TimeblockForm from './TimeblockForm.svelte';
+  import TopBar from './TopBar.svelte';
   import WeekCalendar from './WeekCalendar.svelte';
   import WeekList from './WeekList.svelte';
   import WeekNavigator from './WeekNavigator.svelte';
   import { addDays } from './format';
   import { mondayOf } from './calendar';
   import {
+    addActivity,
+    addClient,
+    deleteActivity,
+    deleteClient,
     listActivities,
     listClients,
     listTimeblocks,
@@ -26,6 +30,10 @@
   let activities = $state<Activity[]>([]);
   let timeblocks = $state<Timeblock[]>([]);
   let error = $state('');
+  // What the top bar is working on. The modal and the timer read it too.
+  let description = $state('');
+  let clientId = $state<number | ''>('');
+  let activityId = $state<number | ''>('');
   // The week on screen is its Monday, and today comes from the backend, so a
   // run that moves the date moves the calendar with it.
   let monday = $state('');
@@ -48,6 +56,15 @@
     }
   }
 
+  // Adding or deleting a client or an activity reloads the lists, because a
+  // delete takes the timeblocks with it. An add answers with what it created,
+  // so the picker can select it.
+  async function change<T>(action: () => Promise<T>): Promise<T> {
+    const created = await action();
+    await reload();
+    return created;
+  }
+
   onMount(reload);
 </script>
 
@@ -58,7 +75,22 @@
     <p role="alert" class="text-sm text-red-500">{error}</p>
   {/if}
 
-  <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_16rem] gap-6">
+  <TopBar
+    {description}
+    {clients}
+    {activities}
+    {clientId}
+    {activityId}
+    ondescription={(value) => (description = value)}
+    onchooseclient={(id) => (clientId = id)}
+    onchooseactivity={(id) => (activityId = id)}
+    onaddclient={(name) => change(() => addClient(name))}
+    onaddactivity={(name) => change(() => addActivity(name))}
+    ondeleteclient={(id) => change(() => deleteClient(id))}
+    ondeleteactivity={(id) => change(() => deleteActivity(id))}
+  />
+
+  <div class="grid min-h-0 flex-1 grid-cols-1 gap-6">
     <div class="flex min-h-0 flex-col gap-5">
       <TimeblockForm {clients} {activities} onsaved={reload} />
       {#if monday}
@@ -102,9 +134,6 @@
           </div>
         </div>
       {/if}
-    </div>
-    <div class="min-h-0 overflow-y-auto pb-2">
-      <ClientsActivitiesPanel {clients} {activities} onchange={reload} />
     </div>
   </div>
 </div>
