@@ -213,6 +213,10 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - The time that ran is the wall clock from `started_at` to now, or to `paused_at`, minus `paused_seconds`. A run's block starts `paused_seconds` after `started_at`, rounded down to the 5-minute grid, and ends at the stop, rounded up. A run that would round to nothing gets 5 minutes.
 - `stop_timer` saves one timeblock per calendar day the run touches, the first ending at 23:59 and the next starting at 00:00, and deletes the timer row in the same transaction. It returns the saved blocks.
 - The calendar draws the live run as a block from the current minute minus the time that ran, to the current minute. Its top edge moves the start through `update_timer`. Its bottom edge follows the clock and can't be dragged.
+- The screen keeps the run the backend last reported, the seconds it had then, and the minute of the day it was at. A one-second interval adds a second and reads the clock while a run is going, and the `$effect` that made it clears the interval when the screen closes or the run pauses, which is what freezes the counter and the live block together.
+- The screen checks for the description, a client and an activity itself, so Start is refused without a round trip, and names them in the backend's own words. Every other answer comes from the backend and is shown as it arrives.
+- While a run exists, a change to the top bar's description, client or activity is a change to the run, so it goes to `update_timer`: on the field losing focus for the description, and as soon as a picker choice is made. A run that was already going when Tracker opened fills the top bar once, and a later reload leaves the fields alone so it cannot undo what is being typed.
+- A reload never clears a message on screen. Each change clears it when it succeeds and leaves it when it is refused, so a reload still on its way cannot wipe a message the user has just been given.
 
 ## Routines
 

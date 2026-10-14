@@ -19,6 +19,7 @@
     clientId,
     activityId,
     ondescription,
+    oncommit,
     onchooseclient,
     onchooseactivity,
     onadd,
@@ -36,6 +37,8 @@
     clientId: number | '';
     activityId: number | '';
     ondescription: (value: string) => void;
+    // The description field is settled, which is when a live run is told.
+    oncommit: () => void;
     onchooseclient: (id: number | '') => void;
     onchooseactivity: (id: number | '') => void;
     onadd: (input: TimeblockInput) => Promise<Timeblock>;
@@ -174,6 +177,7 @@
             text = event.currentTarget.value;
             ondescription(text);
           }}
+          onchange={oncommit}
         />
       </div>
 

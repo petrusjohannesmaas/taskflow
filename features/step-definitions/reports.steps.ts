@@ -76,6 +76,15 @@ Then('the report table has {int} rows', async (rows: number) => {
   await waitForRows(rows);
 });
 
+Then('the report table shows {string}', async (text: string) => {
+  const table = $('table[aria-label="Entries"]');
+  await table.waitForDisplayed({ timeout: 10_000 });
+  await browser.waitUntil(async () => (await table.getText()).includes(text), {
+    timeout: 10_000,
+    timeoutMsg: `The report table never showed "${text}"`,
+  });
+});
+
 Then('the overall total is {string}', async (text: string) => {
   const total = $('[data-testid="overall-total"]');
   await browser.waitUntil(async () => (await total.isExisting()) && (await total.getText()).includes(`Total ${text}`), {

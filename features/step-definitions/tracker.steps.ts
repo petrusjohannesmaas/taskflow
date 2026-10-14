@@ -31,6 +31,14 @@ async function openPicker(name: string) {
 type Row = { id: number; name: string };
 
 Given('no clients or activities exist', async () => {
+  // A run left by an earlier scenario holds a client and an activity, and the
+  // deletes below are refused while it does. Stopping it saves a timeblock,
+  // which the deletes take with the client.
+  try {
+    await backend('stop_timer');
+  } catch {
+    // There was no timer to stop.
+  }
   for (const client of await backend<Row[]>('list_clients')) await backend('delete_client', { id: client.id });
   for (const activity of await backend<Row[]>('list_activities')) await backend('delete_activity', { id: activity.id });
   rmSync(work(), { recursive: true, force: true });
@@ -72,13 +80,15 @@ Given('the client {string} exists', async (name: string) => {
 When('I open the {string} picker', openPicker);
 
 // Picks an existing name out of whichever picker is open.
-When('I choose {string}', async (item: string) => {
+async function choosePicker(item: string) {
   const row = $(`//div[@role="dialog"]//button[normalize-space(.)="${item}"]`);
   await row.waitForDisplayed({ timeout: 5_000 });
   await row.click();
   // Choosing closes the popover, which is how the scenario knows it took.
   await $('//div[@role="dialog"]').waitForExist({ reverse: true, timeout: 5_000 });
-});
+}
+
+When('I choose {string}', choosePicker);
 
 When('I add the client {string}', async (name: string) => {
   await openPicker('Client');
@@ -546,4 +556,77 @@ Then("Backspace and Escape in the modal's fields keep the module on the same scr
   expect(after.menu).toBe(false);
   expect(after.title).toBe(before.title);
   expect(after.subFeature).toBe(before.subFeature);
+});
+
+// The timer in the top bar
+
+const TIMER = 'div[role="timer"]';
+const readTimer = async () => (await $(TIMER).getText()).trim();
+
+// The three fields a run needs, filled the way a person fills them.
+Given('the top bar is working on {string} for {string} at {string}', async (description: string, activity: string, client: string) => {
+  await typeInto($('input[aria-label="What are you working on?"]'), description);
+  await openPicker('Activity');
+  await choosePicker(activity);
+  await openPicker('Client');
+  await choosePicker(client);
+});
+
+Then('the top bar is still working on {string} for {string} at {string}', async (description: string, activity: string, client: string) => {
+  expect(await $('input[aria-label="What are you working on?"]').getValue()).toBe(description);
+  await $(pickerButton('Activity')).waitForDisplayed({ timeout: 10_000 });
+  expect(await $(pickerButton('Activity')).getText()).toContain(activity);
+  expect(await $(pickerButton('Client')).getText()).toContain(client);
+});
+
+Then('the timer reads {string}', async (text: string) => {
+  await $(TIMER).waitForDisplayed({ timeout: 10_000 });
+  await browser.waitUntil(async () => (await readTimer()) === text, {
+    timeout: 10_000,
+    timeoutMsg: `The timer never read ${text}`,
+  });
+});
+
+Then('the timer is counting', async () => {
+  const first = await readTimer();
+  await browser.pause(1500);
+  expect(await readTimer()).not.toBe(first);
+});
+
+Then('the timer is frozen', async () => {
+  const first = await readTimer();
+  await browser.pause(1500);
+  expect(await readTimer()).toBe(first);
+});
+
+Then('the timer button says {string}', async (label: string) => {
+  await button(label).waitForClickable({ timeout: 10_000 });
+});
+
+Then('the calendar shows the running timer on {word}', async (date: string) => {
+  const shown = $(`${DAY_COLUMN(date)}//*[@data-testid="live"]`);
+  await shown.waitForDisplayed({ timeout: 10_000 });
+  expect(await shown.getAttribute('aria-label')).toContain('Running timer');
+});
+
+// A run's timeblock is drawn around the moment it ran, so the check is that
+// the real clock's time of day falls inside it.
+Then('the calendar shows one timeblock on {word} covering the time of day', async (date: string) => {
+  const blocks = `${DAY_COLUMN(date)}//button[contains(@aria-label, " to ")]`;
+  let label = '';
+  await browser.waitUntil(
+    async () => {
+      const shown = $$(blocks);
+      if (await shown.length !== 1) return false;
+      label = (await shown[0].getAttribute('aria-label')) ?? '';
+      return true;
+    },
+    { timeout: 10_000, timeoutMsg: `The calendar never showed one timeblock on ${date}` },
+  );
+  const times = /\d\d:\d\d to \d\d:\d\d/.exec(label)?.[0] ?? '';
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const [from, to] = times.split(' to ').map(minutes);
+  const now = new Date();
+  expect(from).toBeLessThanOrEqual(now.getHours() * 60 + now.getMinutes());
+  expect(to).toBeGreaterThanOrEqual(now.getHours() * 60 + now.getMinutes());
 });

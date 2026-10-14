@@ -7,7 +7,8 @@
   import WeekList from './WeekList.svelte';
   import WeekNavigator from './WeekNavigator.svelte';
   import { addDays } from './format';
-  import { draftFor, mondayOf } from './calendar';
+  import { draftFor, liveRange, mondayOf } from './calendar';
+  import { formatClock, minutesOfDay } from './format';
   import {
     addActivity,
     addClient,
@@ -15,7 +16,11 @@
     deleteActivity,
     deleteClient,
     deleteTimeblock,
+    pauseTimer,
+    startTimer,
+    stopTimer,
     updateTimeblock,
+    updateTimer,
     listActivities,
     listClients,
     listTimeblocks,
@@ -23,6 +28,7 @@
     type Activity,
     type Client,
     type Timeblock,
+    type TimerRun,
   } from './api';
   import type { SubFeature } from '../types';
   import type { TimeblockInput } from './api';
@@ -38,6 +44,11 @@
   let description = $state('');
   let clientId = $state<number | ''>('');
   let activityId = $state<number | ''>('');
+  // The live run, the seconds it has run, and the minute of the day it is at.
+  // The seconds and the minute move on from here, and stop with a paused run.
+  let timer = $state<TimerRun | null>(null);
+  let ran = $state(0);
+  let minute = $state(0);
   // The week on screen is its Monday, and today comes from the backend, so a
   // run that moves the date moves the calendar with it.
   let monday = $state('');
@@ -47,19 +58,48 @@
   let editing = $state<Timeblock | null>(null);
   let draft = $state<{ date: string; start: string; end: string } | null>(null);
 
-  // The week reloads after every change. `keepError` leaves a refusal's message
-  // on screen, because the reload after a refusal is what puts a block back.
-  async function reload(keepError = false) {
+  const clock = $derived(formatClock(ran));
+  const running = $derived(timer !== null && !timer.paused);
+  // The run on the calendar, which is not stored until it is stopped.
+  const live = $derived(timer ? { date: timer.date, ...liveRange(ran, minute), description } : null);
+
+  // One interval carries the counter and the live block while a run goes, and
+  // the effect that made it clears it when the screen closes.
+  $effect(() => {
+    if (!timer || timer.paused) return;
+    const id = setInterval(() => {
+      ran += 1;
+      minute = minutesOfDay();
+    }, 1000);
+    return () => clearInterval(id);
+  });
+
+  // The week and the lists reload after every change. A reload never clears a
+  // message: each change clears it when it succeeds and leaves it alone when it
+  // is refused, so a message cannot be wiped by a reload still on its way.
+  async function reload() {
     try {
       const state = await timerState();
       today = state.today;
+      // A run that was already going when the screen opened brings its fields
+      // with it. A later reload leaves them alone, so it cannot undo what is
+      // being typed.
+      if (state.timer && !timer) {
+        description = state.timer.description;
+        clientId = state.timer.client_id;
+        activityId = state.timer.activity_id;
+      }
+      timer = state.timer;
+      if (timer) {
+        ran = timer.seconds;
+        minute = minutesOfDay();
+      }
       if (!monday) monday = mondayOf(today);
       [clients, activities, timeblocks] = await Promise.all([
         listClients(),
         listActivities(),
         listTimeblocks(monday, addDays(monday, 6)),
       ]);
-      if (!keepError) error = '';
     } catch (e) {
       error = errorMessage(e);
     }
@@ -70,11 +110,83 @@
   // so the picker can select it.
   async function change<T>(action: () => Promise<T>): Promise<T> {
     const created = await action();
+    error = '';
     await reload();
     return created;
   }
 
-  // A click on an empty slot makes a draft and opens the modal on it. Nothing
+  // Everything a run needs before it starts, named when something is missing, the
+// way the backend names it.
+const missing = $derived.by(() => {
+  const out: string[] = [];
+  if (description.trim() === '') out.push('a description');
+  if (clientId === '') out.push('a client');
+  if (activityId === '') out.push('an activity');
+  return out;
+});
+
+function missingMessage(names: string[]): string {
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `The timer needs ${list}.`;
+}
+
+// A run keeps its fields, so a change to the top bar's fields is a change to
+// the run. The start is only sent when the calendar moves it.
+async function commit(start?: string | null) {
+  if (!timer) return;
+  const change = {
+    description: description.trim(),
+    client_id: clientId as number,
+    activity_id: activityId as number,
+    ...(start === undefined ? {} : { start }),
+  };
+  await apply(() => updateTimer(change));
+}
+
+// A run reports back what it is doing, and the screen counts on from that.
+async function apply(action: () => Promise<TimerRun>) {
+  try {
+    const run = await action();
+    timer = run;
+    ran = run.seconds;
+    minute = minutesOfDay();
+    error = '';
+  } catch (e) {
+    error = errorMessage(e);
+  }
+}
+
+async function start() {
+  if (missing.length > 0) {
+    error = missingMessage(missing);
+    return;
+  }
+  await apply(() =>
+    startTimer({ description: description.trim(), client_id: clientId as number, activity_id: activityId as number }),
+  );
+}
+
+async function pause() {
+  await apply(() => pauseTimer());
+}
+
+// Stopping saves the run's timeblocks, which the week shows straight away. The
+// top bar keeps its fields, ready for the next run.
+async function stop() {
+  try {
+    await stopTimer();
+    timer = null;
+    ran = 0;
+    minute = 0;
+    error = '';
+  } catch (e) {
+    error = errorMessage(e);
+    return;
+  }
+  await reload();
+}
+
+// A click on an empty slot makes a draft and opens the modal on it. Nothing
   // is stored until Update saves it, and cancelling leaves nothing behind.
   function onslot(date: string, minutes: number) {
     draft = { date, ...draftFor(minutes) };
@@ -101,10 +213,12 @@
     };
     try {
       await updateTimeblock(block.id, input);
+      error = '';
       await reload();
     } catch (e) {
       error = errorMessage(e);
-      await reload(true);
+      // The reload is what puts a refused block back on its stored times.
+      await reload();
     }
   }
 
@@ -146,9 +260,20 @@
     {activities}
     {clientId}
     {activityId}
+    {running}
+    {clock}
     ondescription={(value) => (description = value)}
-    onchooseclient={(id) => (clientId = id)}
-    onchooseactivity={(id) => (activityId = id)}
+    oncommit={() => commit()}
+    onchooseclient={(id) => {
+      clientId = id;
+      commit();
+    }}
+    onchooseactivity={(id) => {
+      activityId = id;
+      commit();
+    }}
+    onstart={() => (running ? pause() : start())}
+    onstop={stop}
     onaddclient={(name) => change(() => addClient(name))}
     onaddactivity={(name) => change(() => addActivity(name))}
     ondeleteclient={(id) => change(() => deleteClient(id))}
@@ -169,7 +294,17 @@
         <div class="flex min-h-0 flex-1 gap-4">
           <div class="flex min-h-0 flex-1 flex-col">
             {#if view === 'calendar'}
-              <WeekCalendar {monday} {timeblocks} {draft} {onblock} {onslot} {ondraw} onresize={resizeBlock} />
+              <WeekCalendar
+                {monday}
+                {timeblocks}
+                {draft}
+                {live}
+                {onblock}
+                {onslot}
+                {ondraw}
+                onresize={resizeBlock}
+                onlivestart={(start) => commit(start)}
+              />
             {:else}
               <WeekList {timeblocks} {onblock} />
             {/if}
@@ -212,8 +347,15 @@
     {clientId}
     {activityId}
     ondescription={(value) => (description = value)}
-    onchooseclient={(id) => (clientId = id)}
-    onchooseactivity={(id) => (activityId = id)}
+    oncommit={() => commit()}
+    onchooseclient={(id) => {
+      clientId = id;
+      commit();
+    }}
+    onchooseactivity={(id) => {
+      activityId = id;
+      commit();
+    }}
     onadd={addBlock}
     onupdate={saveBlock}
     ondelete={async (id) => {

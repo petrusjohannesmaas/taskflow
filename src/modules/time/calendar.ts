@@ -94,6 +94,14 @@ export function blockStyle(start: string, end: string): { top: number; height: n
   return { top: toPixels(from), height: toPixels(to - from) };
 }
 
+// The live run as the calendar draws it: it ends at the minute the screen is
+// on, and its start moves back as the run grows. A paused run stops growing, so
+// the block stops with it. Nothing is stored until the run is stopped.
+export function liveRange(seconds: number, now: number): { start: string; end: string } {
+  const end = Math.min(Math.max(now, 0), MINUTES_PER_DAY - 1);
+  return { start: atMinutes(Math.max(end - Math.floor(seconds / 60), 0)), end: atMinutes(end) };
+}
+
 // One day of the week's timeblocks, in the order the backend sends them.
 export type DayGroup = { date: string; blocks: Timeblock[] };
 

@@ -7,11 +7,14 @@ const clients: Client[] = [{ id: 1, name: 'Acme Ltd', timeblocks: 2 }];
 const activities: Activity[] = [{ id: 7, name: 'Design', timeblocks: 0 }];
 
 // A top bar that records what it passes up.
-function harness(over: { description?: string; clientId?: number | ''; activityId?: number | '' } = {}) {
-  const calls: { description: string[]; client: (number | '')[]; activity: (number | '')[] } = {
+function harness(over: { description?: string; clientId?: number | ''; activityId?: number | ''; running?: boolean; clock?: string } = {}) {
+  const calls: { description: string[]; client: (number | '')[]; activity: (number | '')[]; commit: number; start: number; stop: number } = {
     description: [],
     client: [],
     activity: [],
+    commit: 0,
+    start: 0,
+    stop: 0,
   };
   render(TopBar, {
     props: {
@@ -20,9 +23,14 @@ function harness(over: { description?: string; clientId?: number | ''; activityI
       activities,
       clientId: over.clientId ?? '',
       activityId: over.activityId ?? '',
+      running: over.running ?? false,
+      clock: over.clock ?? '00:00:00',
       ondescription: (value: string) => calls.description.push(value),
+      oncommit: () => (calls.commit += 1),
       onchooseclient: (id: number | '') => calls.client.push(id),
       onchooseactivity: (id: number | '') => calls.activity.push(id),
+      onstart: () => (calls.start += 1),
+      onstop: () => (calls.stop += 1),
       onaddclient: vi.fn(),
       onaddactivity: vi.fn(),
       ondeleteclient: vi.fn(),
@@ -91,9 +99,14 @@ describe('TopBar', () => {
         activities: [],
         clientId: '',
         activityId: '',
+        running: false,
+        clock: '00:00:00',
         ondescription: vi.fn(),
+        oncommit: vi.fn(),
         onchooseclient: vi.fn(),
         onchooseactivity: vi.fn(),
+        onstart: vi.fn(),
+        onstop: vi.fn(),
         onaddclient: vi.fn(),
         onaddactivity: vi.fn(),
         ondeleteclient: vi.fn(),
@@ -107,7 +120,7 @@ describe('TopBar', () => {
     expect((await screen.findByRole('alertdialog')).textContent).toContain('1 timeblock');
   });
 
-  it('says the activity count alone when an activity is about to be deleted', async () => {
+  it('shows the activity count alone when an activity is about to be deleted', async () => {
     harness();
     await fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
 
@@ -115,5 +128,46 @@ describe('TopBar', () => {
 
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain('This also deletes its 0 timeblocks.');
+  });
+
+  it('shows the counter as it is given', () => {
+    harness({ clock: '01:02:03' });
+
+    expect(screen.getByRole('timer').textContent?.trim()).toBe('01:02:03');
+  });
+
+  it('offers Start and Stop, with Stop disabled while nothing is running', () => {
+    harness();
+
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('offers Pause and a live Stop while a run is going', () => {
+    harness({ running: true });
+
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Stop' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('passes Start and Stop up', async () => {
+    const calls = harness({ running: true });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(calls.start).toBe(1);
+    expect(calls.stop).toBe(1);
+  });
+
+  it('passes a settled description up, which is when a run is told', async () => {
+    const calls = harness();
+
+    await fireEvent.input(screen.getByLabelText('What are you working on?'), { target: { value: 'Kick-off' } });
+    expect(calls.commit).toBe(0);
+
+    await fireEvent.change(screen.getByLabelText('What are you working on?'));
+
+    expect(calls.commit).toBe(1);
   });
 });

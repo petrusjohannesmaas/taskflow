@@ -30,12 +30,15 @@ const handle = (edge: string) => screen.getByRole('button', { name: /Design for 
 
 // The calendar with every callback a spy, so a test can read what it asked for.
 function calendar(over: Partial<Timeblock>[] = [], props: Record<string, unknown> = {}) {
-  const callbacks = { onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() };
+  const callbacks = { onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn(), onlivestart: vi.fn() };
   render(WeekCalendar, {
     props: { monday: '2026-10-12', timeblocks: over.map(block), ...callbacks, ...props },
   });
   return callbacks;
 }
+
+// A run that is going, drawn the way the tracker draws it.
+const live = { date: '2026-10-14', start: '09:00', end: '10:00', description: 'Wrote the brief' };
 
 describe('WeekCalendar', () => {
   it('shows Monday to Friday of the week', () => {
@@ -195,5 +198,44 @@ describe('WeekCalendar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Design for Acme/ }), { clientY: 660 });
 
     expect(onblock).not.toHaveBeenCalled();
+  });
+
+  it('draws a running timer on the day it is in, and nowhere else', () => {
+    const { onlivestart } = calendar([], { live });
+
+    const shown = screen.getByTestId('live');
+    expect(shown.getAttribute('aria-label')).toBe('Running timer, Wrote the brief, 09:00 to 10:00');
+    expect(columnOf('2026-10-14').contains(shown)).toBe(true);
+    expect(shown.style.top).toBe(`${toPixels(540)}px`);
+    expect(shown.style.height).toBe(`${toPixels(60)}px`);
+    expect(onlivestart).not.toHaveBeenCalled();
+  });
+
+  it('leaves a running timer out of a week it is not in', () => {
+    calendar([], { live: { ...live, date: '2026-10-19' } });
+
+    expect(screen.queryByTestId('live')).toBeNull();
+  });
+
+  it('moves a run\'s start with its top edge, and gives it no bottom edge', () => {
+    const { onlivestart } = calendar([], { live });
+    const shown = screen.getByTestId('live');
+    const top = shown.querySelector('[data-edge="top"]')!;
+
+    expect(shown.querySelectorAll('[data-edge]')).toHaveLength(1);
+
+    fireEvent.pointerDown(top, { clientY: 540, pointerId: 1 });
+    fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 480, pointerId: 1 });
+
+    expect(onlivestart).toHaveBeenCalledWith('08:00');
+  });
+
+  it('leaves a run\'s start alone when its edge hardly moves', () => {
+    const { onlivestart } = calendar([], { live });
+
+    fireEvent.pointerDown(screen.getByTestId('live').querySelector('[data-edge="top"]')!, { clientY: 540, pointerId: 1 });
+    fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 540, pointerId: 1 });
+
+    expect(onlivestart).not.toHaveBeenCalled();
   });
 });

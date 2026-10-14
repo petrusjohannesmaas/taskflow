@@ -2,18 +2,23 @@
   import Picker, { type PickerItem } from './Picker.svelte';
   import type { Activity, Client } from './api';
 
-  // The description and the two pickers the timer works from. Tracker owns the
-  // values, because the modal and the timer read them too. The timer itself
-  // arrives in a later sub-issue.
+  // The description and the two pickers the timer works from, with its counter
+  // and its buttons. Tracker owns the values and the run, because the modal and
+  // the calendar read them too.
   let {
     description,
     clients,
     activities,
     clientId,
     activityId,
+    running,
+    clock,
     ondescription,
+    oncommit,
     onchooseclient,
     onchooseactivity,
+    onstart,
+    onstop,
     onaddclient,
     onaddactivity,
     ondeleteclient,
@@ -24,9 +29,16 @@
     activities: Activity[];
     clientId: number | '';
     activityId: number | '';
+    // Whether a run is going, and what its counter reads as HH:MM:SS.
+    running: boolean;
+    clock: string;
     ondescription: (value: string) => void;
+    // The fields are settled, which is when a run that is holding them is told.
+    oncommit: () => void;
     onchooseclient: (id: number | '') => void;
     onchooseactivity: (id: number | '') => void;
+    onstart: () => void;
+    onstop: () => void;
     onaddclient: (name: string) => Promise<Client>;
     onaddactivity: (name: string) => Promise<Activity>;
     ondeleteclient: (id: number) => Promise<void>;
@@ -49,6 +61,7 @@
       placeholder="What are you working on?"
       value={description}
       oninput={(event) => ondescription(event.currentTarget.value)}
+      onchange={oncommit}
     />
   </div>
 
@@ -96,5 +109,29 @@
         <p>The rest of ~/Documents/Work/{item.name}/ stays in place.</p>
       {/snippet}
     </Picker>
+  </div>
+
+  <div class="flex shrink-0 items-end gap-2">
+    <div class="flex flex-col gap-1">
+      <span class="text-xs text-dim">Timer</span>
+      <div
+        role="timer"
+        aria-label="Timer"
+        class="input flex w-28 items-center justify-center font-mono text-sm tabular-nums"
+      >
+        {clock}
+      </div>
+    </div>
+    <button type="button" class="btn-primary rounded-md px-4 py-2 text-sm" onclick={onstart}>
+      {running ? 'Pause' : 'Start'}
+    </button>
+    <button
+      type="button"
+      class="rounded-md bg-card px-4 py-2 text-sm disabled:opacity-50"
+      disabled={!running}
+      onclick={onstop}
+    >
+      Stop
+    </button>
   </div>
 </div>

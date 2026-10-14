@@ -9,6 +9,7 @@ import {
   edgeMinutes,
   groupByDay,
   isWeekLabel,
+  liveRange,
   minutesOf,
   mondayOf,
   pixelsToMinutes,
@@ -215,6 +216,20 @@ describe('blockStyle', () => {
 
   it('never gives a block no height', () => {
     expect(blockStyle('09:00', '09:00').height).toBeGreaterThan(0);
+  });
+});
+
+describe('liveRange', () => {
+  it('ends at the current minute and starts a run ago', () => {
+    expect(liveRange(0, 547)).toEqual({ start: '09:07', end: '09:07' });
+    expect(liveRange(3600, 547)).toEqual({ start: '08:07', end: '09:07' });
+    expect(liveRange(1800, 600)).toEqual({ start: '09:30', end: '10:00' });
+    expect(liveRange(90, 600)).toEqual({ start: '09:59', end: '10:00' });
+  });
+
+  it('keeps a run that started before midnight on the day it is in', () => {
+    expect(liveRange(3600, 10)).toEqual({ start: '00:00', end: '00:10' });
+    expect(liveRange(120, MINUTES_PER_DAY - 1)).toEqual({ start: '23:57', end: '23:59' });
   });
 });
 

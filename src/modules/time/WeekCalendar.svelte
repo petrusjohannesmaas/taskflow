@@ -7,23 +7,28 @@
   // they belong to. A click on an empty slot is a draft the modal takes over,
   // and `draft` is that unsaved block while the modal is open. A drag over the
   // empty slots draws a block of the length dragged, and a drag on an edge
-  // handle of a block changes its times.
+  // handle of a block changes its times. `live` is the run the timer is on,
+  // which is drawn but never stored.
   let {
     monday,
     timeblocks,
     draft = null,
+    live = null,
     onblock,
     onslot,
     ondraw,
     onresize,
+    onlivestart,
   }: {
     monday: string;
     timeblocks: Timeblock[];
     draft?: { date: string; start: string; end: string } | null;
+    live?: { date: string; start: string; end: string; description: string } | null;
     onblock: (block: Timeblock) => void;
     onslot: (date: string, minutes: number) => void;
     ondraw: (date: string, start: string, end: string) => void;
     onresize: (block: Timeblock, start: string, end: string) => void;
+    onlivestart: (start: string) => void;
   } = $props();
 
   const days = $derived(weekDays(monday));
@@ -39,7 +44,8 @@
   // empty slots of a day, or moving one edge of a block that is stored.
   type Drag =
     | { kind: 'draw'; date: string; from: number; to: number }
-    | { kind: 'edge'; date: string; block: Timeblock; edge: 'top' | 'bottom'; minutes: number };
+    | { kind: 'edge'; date: string; block: Timeblock; edge: 'top' | 'bottom'; minutes: number }
+    | { kind: 'live'; date: string; start: string; end: string; minutes: number };
   let drag = $state<Drag | null>(null);
   // A click that ends a drag belongs to that drag, so it must not open a
   // second draft or the modal as well.
@@ -83,6 +89,10 @@
     capture(event.currentTarget as HTMLElement, event.pointerId);
     const minutes = minutesAt(event);
     if (handle) {
+      if (live && target.closest('[data-live]')) {
+        drag = { kind: 'live', date, start: live.start, end: live.end, minutes };
+        return;
+      }
       const block = timeblocks.find((one) => one.id === Number(handle.dataset.block));
       if (!block) return;
       drag = { kind: 'edge', date, block, edge: handle.dataset.edge === 'top' ? 'top' : 'bottom', minutes };
@@ -102,6 +112,14 @@
     drag = null;
     if (done?.date !== date) return;
     const minutes = minutesAt(event);
+    if (done.kind === 'live') {
+      // The click that follows a dragged start belongs to the drag, and a run's
+      // end follows the clock rather than a pointer.
+      dragged = true;
+      const range = resizeRange(done.start, done.end, 'top', minutes);
+      if (range.start !== done.start) onlivestart(range.start);
+      return;
+    }
     if (done.kind === 'edge') {
       // The click that follows a dragged edge belongs to the drag, so it must
       // not open the modal as well.
@@ -193,6 +211,20 @@
               {/each}
             </button>
           {/each}
+
+          {#if live && live.date === date}
+            {@const box = blockStyle(live.start, live.end)}
+            <div
+              data-live
+              data-testid="live"
+              aria-label="Running timer, {live.description}, {live.start} to {live.end}"
+              class="absolute right-1 left-1 overflow-hidden rounded-md border border-accent-color bg-accent-bg/40 px-1.5 py-0.5 text-xs"
+              style="top: {box.top}px; height: {box.height}px"
+            >
+              <span class="block truncate">{live.description}</span>
+              <span data-live data-edge="top" class="absolute inset-x-0 top-0 h-1.5 cursor-ns-resize"></span>
+            </div>
+          {/if}
 
           {#if shownDraft && shownDraft.date === date}
             {@const box = blockStyle(shownDraft.start, shownDraft.end)}
