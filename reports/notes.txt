@@ -21,7 +21,6 @@ DEFERRED
 - 11 October 2026 | #23 | Should the day switcher ignore presses while a day is loading? | Default: no. Two quick presses both move from the day on screen, and a late load can replace a newer one.
 - 13 October 2026 | #30 | Should the passphrase number be zero-padded to two digits? | Default: no, it stays 0 to 99.
 - 13 October 2026 | #30 | Should the Generator's number boxes stop values outside the slider range? | Default: no, Rust keeps the final say.
-- 13 October 2026 | #30 | Should the file dialog show only .kdbx files? | Default: yes.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
