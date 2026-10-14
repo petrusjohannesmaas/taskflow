@@ -9,6 +9,7 @@ pub mod reports;
 pub mod routines;
 pub mod secrets;
 pub mod todoist;
+pub mod timer;
 pub mod totp;
 pub mod tracker;
 pub mod vault;
@@ -52,6 +53,11 @@ pub fn run() {
             commands::add_timeblock,
             commands::update_timeblock,
             commands::delete_timeblock,
+            commands::timer_state,
+            commands::start_timer,
+            commands::pause_timer,
+            commands::stop_timer,
+            commands::update_timer,
             commands::report_entries,
             commands::save_report_csv,
             commands::routine_day,

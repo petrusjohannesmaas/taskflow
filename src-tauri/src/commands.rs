@@ -11,6 +11,7 @@ use crate::reports::{self, ReportEntry};
 use crate::routines::{self, RoutineDay, RoutineState};
 use crate::secrets::{self, KeyStatus, SharedSecrets};
 use crate::todoist::{self, Task, TaskInput, TodoistClient};
+use crate::timer::{self, TimerInput, TimerRun, TimerState, TimerUpdate};
 use crate::totp::TotpCode;
 use crate::tracker::{self, Activity, Client, Timeblock, TimeblockInput};
 use crate::vault::{EntrySummary, Field};
@@ -111,8 +112,12 @@ pub async fn delete_activity(id: i64, database: State<'_, Database>) -> Result<(
 }
 
 #[tauri::command]
-pub async fn list_timeblocks(database: State<'_, Database>) -> Result<Vec<Timeblock>, AppError> {
-    database.with(|connection| tracker::list_timeblocks(connection))
+pub async fn list_timeblocks(
+    from: String,
+    to: String,
+    database: State<'_, Database>,
+) -> Result<Vec<Timeblock>, AppError> {
+    database.with(|connection| tracker::list_timeblocks(connection, &from, &to))
 }
 
 #[tauri::command]
@@ -132,6 +137,42 @@ pub async fn update_timeblock(
 #[tauri::command]
 pub async fn delete_timeblock(id: i64, database: State<'_, Database>) -> Result<(), AppError> {
     database.with(|connection| tracker::delete_timeblock(connection, id))
+}
+
+/// Today and the timer, so one call answers for both the week and the run.
+#[tauri::command]
+pub async fn timer_state(database: State<'_, Database>, clock: State<'_, Clock>) -> Result<TimerState, AppError> {
+    let now = clock.now();
+    let today = clock.today();
+    database.with(|connection| timer::state(connection, now, today))
+}
+
+#[tauri::command]
+pub async fn start_timer(input: TimerInput, database: State<'_, Database>, clock: State<'_, Clock>) -> Result<TimerRun, AppError> {
+    let now = clock.now();
+    database.with(|connection| timer::start(connection, now, &input))
+}
+
+#[tauri::command]
+pub async fn pause_timer(database: State<'_, Database>, clock: State<'_, Clock>) -> Result<TimerRun, AppError> {
+    let now = clock.now();
+    database.with(|connection| timer::pause(connection, now))
+}
+
+#[tauri::command]
+pub async fn stop_timer(database: State<'_, Database>, clock: State<'_, Clock>) -> Result<Vec<Timeblock>, AppError> {
+    let now = clock.now();
+    database.with(|connection| timer::stop(connection, now))
+}
+
+#[tauri::command]
+pub async fn update_timer(
+    update: TimerUpdate,
+    database: State<'_, Database>,
+    clock: State<'_, Clock>,
+) -> Result<TimerRun, AppError> {
+    let now = clock.now();
+    database.with(|connection| timer::update(connection, now, &update))
 }
 
 #[tauri::command]

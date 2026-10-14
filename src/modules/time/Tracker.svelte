@@ -15,9 +15,17 @@
   let timeblocks = $state<Timeblock[]>([]);
   let error = $state('');
 
+  // The backend now reads a window of days. The week views that replace this
+  // screen ask for one week, so this wide window only bridges the gap.
+  const EVERY_DAY = { from: '1970-01-01', to: '2999-12-31' };
+
   async function reload() {
     try {
-      [clients, activities, timeblocks] = await Promise.all([listClients(), listActivities(), listTimeblocks()]);
+      [clients, activities, timeblocks] = await Promise.all([
+        listClients(),
+        listActivities(),
+        listTimeblocks(EVERY_DAY.from, EVERY_DAY.to),
+      ]);
       error = '';
     } catch (e) {
       error = errorMessage(e);

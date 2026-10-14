@@ -55,6 +55,21 @@ pub const MIGRATIONS: &[&str] = &[
          state TEXT NOT NULL CHECK (state IN ('ticked', 'crossed')),
          PRIMARY KEY (item_id, day)
      );",
+    // 3. The live timer. At most one row, so the timer is the row and no id is
+    // needed. The times are local `YYYY-MM-DDTHH:MM:SS` with no time zone, like
+    // the timeblocks. `paused_at` is set while the timer is paused, and
+    // `paused_seconds` adds up the finished pauses. The two ids are foreign keys
+    // with no cascade, so the delete commands refuse a row the timer is using
+    // before SQLite would.
+    "CREATE TABLE timer (
+         id INTEGER PRIMARY KEY CHECK (id = 1),
+         client_id INTEGER NOT NULL REFERENCES clients (id),
+         activity_id INTEGER NOT NULL REFERENCES activities (id),
+         description TEXT NOT NULL,
+         started_at TEXT NOT NULL,
+         paused_at TEXT,
+         paused_seconds INTEGER NOT NULL DEFAULT 0
+     );",
 ];
 
 /// The shared database, or the reason it could not be opened.
@@ -301,5 +316,53 @@ mod tests {
         let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
         assert_eq!(version(&backup), 1);
         assert!(!has_table(&backup, "routine_items"));
+    }
+
+    #[test]
+    fn the_timer_migration_keeps_the_timeblocks_and_adds_the_timer_table() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("knipmes.db");
+        let before_timer = &MIGRATIONS[..2];
+        let connection = open_with(&path, before_timer).unwrap();
+        connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
+        connection.execute("INSERT INTO activities (name, name_key) VALUES ('Design', 'design')", []).unwrap();
+        connection
+            .execute(
+                "INSERT INTO timeblocks (client_id, activity_id, date, start_time, end_time, description)
+                 VALUES (1, 1, '2026-10-10', '09:00', '10:00', 'Notes')",
+                [],
+            )
+            .unwrap();
+        drop(connection);
+
+        let connection = open_with(&path, MIGRATIONS).unwrap();
+
+        assert!(has_table(&connection, "timer"));
+        let description: String =
+            connection.query_row("SELECT description FROM timeblocks WHERE id = 1", [], |row| row.get(0)).unwrap();
+        assert_eq!(description, "Notes");
+        let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
+        assert_eq!(version(&backup), 2);
+        assert!(!has_table(&backup, "timer"));
+    }
+
+    #[test]
+    fn the_timer_table_holds_at_most_one_row() {
+        let connection = open_memory();
+        connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
+        connection.execute("INSERT INTO activities (name, name_key) VALUES ('Design', 'design')", []).unwrap();
+        connection
+            .execute(
+                "INSERT INTO timer (client_id, activity_id, description, started_at) VALUES (1, 1, 'First', '2026-10-14T09:00:00')",
+                [],
+            )
+            .unwrap();
+
+        let second = connection.execute(
+            "INSERT INTO timer (client_id, activity_id, description, started_at) VALUES (1, 1, 'Second', '2026-10-14T10:00:00')",
+            [],
+        );
+
+        assert!(second.is_err());
     }
 }
