@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { blockStyle, calendarHeight, dragRange, pixelsToMinutes, resizeRange, toPixels, weekDays, STEP_MINUTES, minutesOf } from './calendar';
+  import {
+    blockStyle,
+    calendarHeight,
+    dragRange,
+    minutesOf,
+    pixelsToMinutes,
+    resizeRange,
+    STEP_MINUTES,
+    toPixels,
+    weekDays,
+  } from './calendar';
   import { longDate } from './format';
   import type { Timeblock } from './api';
 
