@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { backend, choose, menuItem, MENU, setValue, typeInto } from './helpers';
+import { backend, clickAt, menuItem, MENU, pointAt, setValue, typeInto } from './helpers';
 
 // The Work folder of the end-to-end build. wdio.conf.ts sets KNIPMES_E2E_DIR,
 // and the app puts its Work folder under it.
@@ -342,6 +342,9 @@ Then('the list shows {string}', async (text: string) => {
   await $(`//p[normalize-space(.)="${text}"]`).waitForDisplayed({ timeout: 10_000 });
 });
 
+// Seeding timeblocks through the backend, the way a past run would have left
+// them.
+
 async function idOf(command: 'list_clients' | 'list_activities', name: string): Promise<number> {
   const rows = await backend<Row[]>(command);
   const row = rows.find((r) => r.name === name);
@@ -386,30 +389,138 @@ Given(
   },
 );
 
-When(
-  'I record a timeblock on {word} from {word} to {word} for activity {string} and client {string} described {string}',
-  async (date: string, start: string, end: string, activity: string, client: string, description: string) => {
-    await $('input[aria-label="Date"]').waitForDisplayed({ timeout: 10_000 });
-    await setValue($('input[aria-label="Date"]'), date);
-    await typeInto($('input[aria-label="Start"]'), start);
-    await typeInto($('input[aria-label="End"]'), end);
-    await choose($('select[aria-label="Activity"]'), activity);
-    await choose($('select[aria-label="Client"]'), client);
-    if (description) await typeInto($('input[aria-label="Description"]'), description);
-    await button('Add timeblock').click();
-  },
-);
+// The timeblock modal
 
-Then('the timeblock date is today', async () => {
-  await $('input[aria-label="Date"]').waitForDisplayed({ timeout: 10_000 });
-  await expect($('input[aria-label="Date"]')).toHaveValue(today());
+// The WebKit driver trips over a compound predicate, so the modal is found by
+// being the one dialog that is modal. A picker's popover is not a modal one.
+const MODAL = '//div[@role="dialog"][@aria-modal="true"]';
+const modal = () => $(MODAL);
+const modalField = (label: string) => $(`${MODAL}//input[@aria-label="${label}"]`);
+const modalPickerItem = (item: string) => $(`${MODAL}//ul//button[normalize-space(.)="${item}"]`);
+
+// A minute of the grid is a pixel, so a time's offset in a day column is its
+// minutes. This is the one the scenarios use to aim at a slot.
+const MINUTES_PER_HOUR = 60;
+const slotOffset = (time: string) => {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * MINUTES_PER_HOUR + minutes;
+};
+
+When('I click the timeblock from {word} to {word} on {word}', async (start: string, end: string, date: string) => {
+  await $(`${DAY_COLUMN(date)}//button[contains(@aria-label, "${start} to ${end}")]`).click();
+  await modal().waitForDisplayed({ timeout: 5_000 });
 });
 
-Then('the timeblock form asks to add {string} first', async (what: string) => {
-  await $(`//p[contains(., "Add ${what} first")]`).waitForDisplayed({ timeout: 10_000 });
-  await expect($('input[aria-label="Start"]')).not.toExist();
+When('I click the empty slot at {word} on {word}', async (time: string, date: string) => {
+  // The click has to land where a hand would put it, so the pointer goes to
+  // real coordinates rather than an element offset.
+  await clickAt(await pointAt(DAY_COLUMN(date), slotOffset(time)));
+  await modal().waitForDisplayed({ timeout: 5_000 });
 });
 
-Then('the timeblock form is shown', async () => {
-  await $('input[aria-label="Start"]').waitForDisplayed({ timeout: 10_000 });
+When('I change the modal\'s {word} to {word}', async (field: string, value: string) => {
+  const input = modalField(field[0].toUpperCase() + field.slice(1));
+  await input.waitForDisplayed({ timeout: 5_000 });
+  // The native date input cannot be typed into by the driver.
+  if (field === 'date') await setValue(input, value);
+  else await typeInto(input, value);
+});
+
+When('I change the modal\'s end to {word} and the description to {string}', async (end: string, description: string) => {
+  await typeInto(modalField('End'), end);
+  await typeInto(modalField('Description'), description);
+});
+
+When('I update the timeblock', async () => {
+  await button('Update').click();
+});
+
+When('I cancel the modal', async () => {
+  await button('Cancel').click();
+  await modal().waitForExist({ reverse: true, timeout: 5_000 });
+});
+
+When('I press Escape in the modal', async () => {
+  await browser.keys('Escape');
+  await modal().waitForExist({ reverse: true, timeout: 5_000 });
+});
+
+When('I ask to delete the timeblock in the modal', async () => {
+  await modal().$('button=Delete').click();
+  await $('[role="alertdialog"]').waitForDisplayed({ timeout: 5_000 });
+});
+
+When('I choose the client {string} in the modal', async (item: string) => {
+  await chooseInModal('Client', item);
+});
+
+When('I choose the activity {string} in the modal', async (item: string) => {
+  await chooseInModal('Activity', item);
+});
+
+async function chooseInModal(picker: 'Client' | 'Activity', item: string) {
+  await modal().$(`button=//button[@aria-label="${picker}"]`).click();
+  const row = modalPickerItem(item);
+  await row.waitForDisplayed({ timeout: 5_000 });
+  await row.click();
+}
+
+Then('the modal shows the timeblock {word} from {word} to {word} described {string}', async (
+  date: string,
+  start: string,
+  end: string,
+  description: string,
+) => {
+  await modal().waitForDisplayed({ timeout: 10_000 });
+  expect(await modalField('Date').getValue()).toBe(date);
+  expect(await modalField('Start').getValue()).toBe(start);
+  expect(await modalField('End').getValue()).toBe(end);
+  expect(await modalField('Description').getValue()).toBe(description);
+});
+
+Then('the modal shows a new timeblock on {word} from {word} to {word}', async (date: string, start: string, end: string) => {
+  await modal().waitForDisplayed({ timeout: 10_000 });
+  expect(await modalField('Date').getValue()).toBe(date);
+  expect(await modalField('Start').getValue()).toBe(start);
+  expect(await modalField('End').getValue()).toBe(end);
+});
+
+Then('the modal is still open', async () => {
+  await modal().waitForDisplayed({ timeout: 5_000 });
+});
+
+Then('the message {string} is shown in the modal', async (text: string) => {
+  const alert = $(`${MODAL}//p[@role="alert"]`);
+  await alert.waitForDisplayed({ timeout: 10_000 });
+  await expect(alert).toHaveText(expect.stringContaining(text));
+});
+
+Then('the calendar shows no timeblock on {word}', async (date: string) => {
+  expect(await $(`${DAY_COLUMN(date)}//button`).isExisting()).toBe(false);
+});
+
+Then('no draft is on the calendar', async () => {
+  expect(await $('//div[@data-testid="draft"]').isExisting()).toBe(false);
+});
+
+// Escape in the modal closes it, which is what the modal is for, so what must
+// not happen is the module changing underneath.
+Then("Backspace and Escape in the modal's fields keep the module on the same screen", async () => {
+  const screen = () =>
+    browser.execute(() => ({
+      title: document.querySelector('section h1')?.textContent,
+      subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
+      menu: document.querySelector('nav[aria-label="Main menu"]') !== null,
+    }));
+  const before = await screen();
+
+  await browser.keys('Backspace');
+  await modal().waitForDisplayed({ timeout: 5_000 });
+  await browser.keys('Escape');
+  await modal().waitForExist({ reverse: true, timeout: 5_000 });
+
+  const after = await screen();
+  expect(after.menu).toBe(false);
+  expect(after.title).toBe(before.title);
+  expect(after.subFeature).toBe(before.subFeature);
 });

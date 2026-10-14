@@ -1,19 +1,22 @@
 <script lang="ts">
-  import { blockStyle, calendarHeight, toPixels, weekDays } from './calendar';
+  import { blockStyle, calendarHeight, pixelsToMinutes, toPixels, weekDays } from './calendar';
   import { longDate } from './format';
   import type { Timeblock } from './api';
 
   // One column per day, Monday to Friday, with the week's timeblocks in the day
-  // they belong to. `onslot` arrives with the modal, which is what turns an
-  // empty slot into a draft.
+  // they belong to. A click on an empty slot is a draft the modal takes over,
+  // and `draft` is that unsaved block while the modal is open. The later
+  // sub-issue adds the edge handles.
   let {
     monday,
     timeblocks,
+    draft = null,
     onblock,
     onslot,
   }: {
     monday: string;
     timeblocks: Timeblock[];
+    draft?: { date: string; start: string; end: string } | null;
     onblock: (block: Timeblock) => void;
     onslot: (date: string, minutes: number) => void;
   } = $props();
@@ -26,6 +29,12 @@
 
   // The hour line's height, which is also one hour of the grid.
   const hourHeight = $derived(`${toPixels(60)}px`);
+
+  // The minutes of the day a pointer landed on, measured from the top of its column.
+  function minutesAt(event: MouseEvent): number {
+    const column = event.currentTarget as HTMLElement;
+    return pixelsToMinutes(event.clientY - column.getBoundingClientRect().top);
+  }
 </script>
 
 <div aria-label="Calendar" class="flex min-h-0 flex-1 flex-col gap-1">
@@ -53,7 +62,11 @@
         <div
           role="group"
           aria-label="Day {date}, {longDate(date)}"
-          class="relative min-w-0 flex-1 border-l border-border"
+          class="relative min-w-0 flex-1 cursor-crosshair border-l border-border"
+          onclick={(event) => {
+            // The blocks stop the click, so this only ever sees an empty slot.
+            onslot(date, minutesAt(event));
+          }}
         >
           {#each hours as hour (hour)}
             <div class="border-t border-border/60" style="height: {hourHeight}"></div>
@@ -75,6 +88,18 @@
               <span class="block truncate text-dim">{block.client}</span>
             </button>
           {/each}
+
+          {#if draft && draft.date === date}
+            {@const box = blockStyle(draft.start, draft.end)}
+            <div
+              data-testid="draft"
+              aria-label="New timeblock, {draft.start} to {draft.end}"
+              class="pointer-events-none absolute right-1 left-1 overflow-hidden rounded-md border border-dashed border-accent-color bg-accent-bg/20 px-1.5 py-0.5 text-xs"
+              style="top: {box.top}px; height: {box.height}px"
+            >
+              <span class="block truncate">{draft.start} to {draft.end}</span>
+            </div>
+          {/if}
         </div>
       {/each}
     </div>

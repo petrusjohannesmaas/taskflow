@@ -43,9 +43,39 @@ function backend(fail?: string) {
     }
     if (cmd === 'delete_client') clients = clients.filter((c) => c.id !== (args as { id: number }).id);
     if (cmd === 'delete_activity') activities = activities.filter((a) => a.id !== (args as { id: number }).id);
+    if (cmd === 'delete_timeblock') timeblocks = timeblocks.filter((b) => b.id !== (args as { id: number }).id);
+    if (cmd === 'update_timeblock') {
+      const { id, input } = args as { id: number; input: Record<string, unknown> };
+      const before = timeblocks.find((b) => b.id === id);
+      if (!before) throw { kind: 'invalid', message: 'That timeblock no longer exists.' };
+      const after = { ...before, ...input };
+      timeblocks = timeblocks.map((b) => (b.id === id ? after : b));
+      return after;
+    }
     return undefined;
   });
+  return {
+    // Puts a timeblock in the week on screen, the way the backend would.
+    seed: (over: Record<string, unknown> = {}) => {
+      timeblocks = [
+        ...timeblocks,
+        {
+          id: timeblocks.length + 1,
+          client_id: 1,
+          client: 'Acme',
+          activity_id: 1,
+          activity: 'Design',
+          date: TODAY,
+          start: '09:00',
+          end: '10:00',
+          description: 'Kept',
+          ...over,
+        },
+      ];
+    },
+  };
 }
+
 
 const openPicker = async (label: 'Client' | 'Activity') => {
   await fireEvent.click(screen.getByRole('button', { name: label }));
@@ -89,22 +119,50 @@ describe('Tracker', () => {
     expect(screen.queryByRole('button', { name: 'Acme' })).toBeNull();
   });
 
-  it('records a timeblock through the form and shows it on the calendar', async () => {
+  it('records a timeblock by clicking an empty slot and saving the modal', async () => {
+    backend();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+    await openPicker('Client');
+    await fireEvent.click(screen.getByRole('button', { name: 'Acme' }));
+    await openPicker('Activity');
+    await fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+
+    fireEvent.click(screen.getByRole('group', { name: /2026-10-14/ }), { clientY: 540 });
+
+    await screen.findByRole('dialog', { name: 'New timeblock' });
+    await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'Kick-off' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+    expect(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 09:30' })).toBeTruthy();
+  });
+
+  it('opens a stored timeblock for editing and saves the change', async () => {
+    const fake = backend();
+    fake.seed();
+    render(Tracker, { subFeature });
+    await screen.findByRole('button', { name: 'This week · W42' });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:00' }));
+
+    await screen.findByRole('dialog', { name: 'Timeblock' });
+    await fireEvent.input(screen.getByLabelText('End'), { target: { value: '11:15' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+    expect(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 11:15' })).toBeTruthy();
+  });
+
+  it('leaves nothing behind when a draft is cancelled', async () => {
     backend();
     render(Tracker, { subFeature });
     await screen.findByRole('button', { name: 'This week · W42' });
 
-    // The picker's buttons share their names with the form's selects, so the
-    // selects are asked for by their role. The form appears once the lists land.
-    await screen.findByRole('combobox', { name: 'Activity' });
-    await fireEvent.change(screen.getByRole('combobox', { name: 'Activity' }), { target: { value: '1' } });
-    await fireEvent.change(screen.getByRole('combobox', { name: 'Client' }), { target: { value: '1' } });
-    await fireEvent.input(screen.getByLabelText('Start'), { target: { value: '09:00' } });
-    await fireEvent.input(screen.getByLabelText('End'), { target: { value: '10:30' } });
-    await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'Kick-off' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Add timeblock' }));
+    fireEvent.click(screen.getByRole('group', { name: /2026-10-14/ }), { clientY: 540 });
+    await screen.findByRole('dialog', { name: 'New timeblock' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(await screen.findByRole('button', { name: 'Design for Acme, 09:00 to 10:30' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('draft')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Design for Acme, 09:00 to 09:30' })).toBeNull();
   });
 
   it('opens on the week that holds today', async () => {

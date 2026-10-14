@@ -1,18 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { errorMessage } from '../../lib/errors';
-  import TimeblockForm from './TimeblockForm.svelte';
+  import TimeblockModal from './TimeblockModal.svelte';
   import TopBar from './TopBar.svelte';
   import WeekCalendar from './WeekCalendar.svelte';
   import WeekList from './WeekList.svelte';
   import WeekNavigator from './WeekNavigator.svelte';
   import { addDays } from './format';
-  import { mondayOf } from './calendar';
+  import { draftFor, mondayOf } from './calendar';
   import {
     addActivity,
     addClient,
+    addTimeblock,
     deleteActivity,
     deleteClient,
+    deleteTimeblock,
+    updateTimeblock,
     listActivities,
     listClients,
     listTimeblocks,
@@ -22,6 +25,7 @@
     type Timeblock,
   } from './api';
   import type { SubFeature } from '../types';
+  import type { TimeblockInput } from './api';
 
   let { subFeature }: { subFeature: SubFeature } = $props();
 
@@ -39,6 +43,9 @@
   let monday = $state('');
   let today = $state('');
   let view = $state<'calendar' | 'list'>('calendar');
+  // The block the modal is open on, or an unsaved draft, or nothing.
+  let editing = $state<Timeblock | null>(null);
+  let draft = $state<{ date: string; start: string; end: string } | null>(null);
 
   async function reload() {
     try {
@@ -63,6 +70,35 @@
     const created = await action();
     await reload();
     return created;
+  }
+
+  // A click on an empty slot makes a draft and opens the modal on it. Nothing
+  // is stored until Update saves it, and cancelling leaves nothing behind.
+  function onslot(date: string, minutes: number) {
+    draft = { date, ...draftFor(minutes) };
+    editing = null;
+  }
+
+  function onblock(block: Timeblock) {
+    editing = block;
+    draft = null;
+  }
+
+  function closeModal() {
+    editing = null;
+    draft = null;
+  }
+
+  async function addBlock(input: TimeblockInput) {
+    const saved = await addTimeblock(input);
+    await reload();
+    return saved;
+  }
+
+  async function saveBlock(id: number, input: TimeblockInput) {
+    const saved = await updateTimeblock(id, input);
+    await reload();
+    return saved;
   }
 
   onMount(reload);
@@ -92,7 +128,6 @@
 
   <div class="grid min-h-0 flex-1 grid-cols-1 gap-6">
     <div class="flex min-h-0 flex-col gap-5">
-      <TimeblockForm {clients} {activities} onsaved={reload} />
       {#if monday}
         <WeekNavigator
           {monday}
@@ -105,9 +140,9 @@
         <div class="flex min-h-0 flex-1 gap-4">
           <div class="flex min-h-0 flex-1 flex-col">
             {#if view === 'calendar'}
-              <WeekCalendar {monday} {timeblocks} onblock={() => {}} onslot={() => {}} />
+              <WeekCalendar {monday} {timeblocks} {draft} {onblock} {onslot} />
             {:else}
-              <WeekList {timeblocks} onblock={() => {}} />
+              <WeekList {timeblocks} {onblock} />
             {/if}
           </div>
           <div role="group" aria-label="View" class="flex shrink-0 flex-col gap-1">
@@ -137,3 +172,26 @@
     </div>
   </div>
 </div>
+
+{#if editing || draft}
+  <TimeblockModal
+    timeblock={editing}
+    {clients}
+    {activities}
+    {description}
+    {clientId}
+    {activityId}
+    ondescription={(value) => (description = value)}
+    onchooseclient={(id) => (clientId = id)}
+    onchooseactivity={(id) => (activityId = id)}
+    onadd={addBlock}
+    onupdate={saveBlock}
+    ondelete={async (id) => {
+      await deleteTimeblock(id);
+      await reload();
+    }}
+    onnewclient={(name) => change(() => addClient(name))}
+    onnewactivity={(name) => change(() => addActivity(name))}
+    oncancel={closeModal}
+  />
+{/if}

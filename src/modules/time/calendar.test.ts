@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   MINUTES_PER_DAY,
+  STEP_MINUTES,
   blockStyle,
   calendarHeight,
+  draftFor,
   groupByDay,
   isWeekLabel,
   minutesOf,
@@ -123,6 +125,26 @@ describe('the grid', () => {
     expect(minutesOf('00:00')).toBe(0);
     expect(minutesOf('09:00')).toBe(540);
     expect(minutesOf('23:59')).toBe(1439);
+  });
+});
+
+describe('draftFor', () => {
+  it('makes half an hour from the grid step the click landed on', () => {
+    expect(draftFor(542)).toEqual({ start: '09:00', end: '09:30' });
+    expect(draftFor(540)).toEqual({ start: '09:00', end: '09:30' });
+    expect(draftFor(0)).toEqual({ start: '00:00', end: '00:30' });
+  });
+
+  it('never runs past the last minute of the day', () => {
+    expect(draftFor(1439)).toEqual({ start: '23:55', end: '23:59' });
+    expect(draftFor(1400)).toEqual({ start: '23:20', end: '23:50' });
+  });
+
+  it('always leaves a block with time in it', () => {
+    for (let minutes = 0; minutes < MINUTES_PER_DAY; minutes += STEP_MINUTES) {
+      const { start, end } = draftFor(minutes);
+      expect(minutesOf(end)).toBeGreaterThan(minutesOf(start));
+    }
   });
 });
 

@@ -97,6 +97,25 @@ export function blockStyle(start: string, end: string): { top: number; height: n
 // One day of the week's timeblocks, in the order the backend sends them.
 export type DayGroup = { date: string; blocks: Timeblock[] };
 
+// The length a click on an empty slot makes.
+export const CLICK_MINUTES = 30;
+
+// "09:00" for the minutes since midnight.
+export function atMinutes(minutes: number): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
+// The block a click makes: from the grid step it landed on, for half an hour,
+// never past the last minute of the day.
+export function draftFor(clicked: number): { start: string; end: string } {
+  const from = snapDown(clicked);
+  const to = snapUp(from + CLICK_MINUTES);
+  // A block always has at least one step in it, and never reaches past the last
+  // minute of the day.
+  return { start: atMinutes(from), end: atMinutes(Math.min(Math.max(to, from + STEP_MINUTES), MINUTES_PER_DAY - 1)) };
+}
+
 // The week grouped by day, only for the days that have any.
 export function groupByDay(timeblocks: Timeblock[]): DayGroup[] {
   const groups = new Map<string, Timeblock[]>();

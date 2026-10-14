@@ -55,6 +55,69 @@ export async function backend<T = unknown>(command: string, args: Record<string,
   )) as T;
 }
 
+// Scrolls the element's scrolling parent so the point is on screen, then
+// answers where that point is in the page. The calendar is taller than the
+// window, so an offset inside it has to be scrolled to before a click lands.
+export async function pointAt(selector: string, offsetY: number): Promise<{ x: number; y: number }> {
+  return browser.execute(
+    (sel, y) => {
+      const node = document.querySelector(sel);
+      if (!node) throw new Error(`no element for ${sel}`);
+      const scroller = node.closest<HTMLElement>('[data-scroll]');
+      if (scroller) {
+        const top = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        // A third of the window stays above the point, so the day below it is
+        // still on screen for a drag.
+        scroller.scrollTop = top + y - scroller.clientHeight / 3;
+      }
+      const box = node.getBoundingClientRect();
+      return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + y) };
+    },
+    selector,
+    offsetY,
+  );
+}
+
+// Presses and lets go at a point in the page, the way a hand would. The
+// driver's offset click only reaches an element it can scroll into view, which
+// the calendar's height defeats, so the pointer goes to real coordinates.
+export async function clickAt(point: { x: number; y: number }) {
+  await browser.performActions([
+    {
+      type: 'pointer',
+      parameters: { pointerType: 'mouse' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x: point.x, y: point.y },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pointerUp', button: 0 },
+        { type: 'pause', duration: 60 },
+      ],
+    },
+  ]);
+  await browser.releaseActions();
+}
+
+// Drags from one point to another, pressing at the first and letting go at the
+// second, with the pointer moving in between.
+export async function dragBetween(from: { x: number; y: number }, to: { x: number; y: number }) {
+  await browser.performActions([
+    {
+      type: 'pointer',
+      parameters: { pointerType: 'mouse' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x: from.x, y: from.y },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pause', duration: 40 },
+        { type: 'pointerMove', duration: 150, x: to.x, y: to.y },
+        { type: 'pause', duration: 40 },
+        { type: 'pointerUp', button: 0 },
+        { type: 'pause', duration: 60 },
+      ],
+    },
+  ]);
+  await browser.releaseActions();
+}
+
 // Sets a field's value the way typing would, for inputs WebDriver can't type
 // into, such as a native date input.
 export async function setValue(selector: ReturnType<typeof $>, value: string) {
