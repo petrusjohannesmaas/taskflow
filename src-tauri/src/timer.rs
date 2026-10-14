@@ -193,10 +193,12 @@ fn blocks_for_run(start: NaiveDateTime, end: NaiveDateTime) -> Vec<RunBlock> {
     }
 }
 
-/// The blocks a saved run turns into timeblocks. `started_at` and the paused
-/// seconds are worked out by the caller.
+/// The blocks a saved run turns into timeblocks. The block starts as long after
+/// `started_at` as the run spent paused, which includes a pause still open when
+/// the run is stopped.
 fn blocks_for(row: &Row, now: NaiveDateTime) -> Vec<RunBlock> {
-    blocks_for_run(row.started_at + Duration::seconds(row.paused_seconds), now)
+    let open_pause = row.paused_at.map_or(0, |paused_at| (now - paused_at).num_seconds().max(0));
+    blocks_for_run(row.started_at + Duration::seconds(row.paused_seconds + open_pause), now)
 }
 
 /// The message for every field that is missing, so one refusal names them all.
@@ -764,6 +766,45 @@ mod tests {
         );
         assert_eq!(saved[0].description, "Wrote the brief");
         assert_eq!((saved[0].client.as_str(), saved[0].activity.as_str()), ("Acme", "Design"));
+    }
+
+    #[test]
+    fn stopping_a_paused_run_counts_the_open_pause_as_paused_time() {
+        let mut setup = Setup::new();
+        let input = setup.input();
+        start(&mut setup.connection, at("2026-10-14T09:00:00"), &input).unwrap();
+        pause(&mut setup.connection, at("2026-10-14T09:30:00")).unwrap();
+
+        let saved = stop(&mut setup.connection, at("2026-10-14T10:00:00")).unwrap();
+
+        // The half hour spent paused is not worked time, so the block is the
+        // half hour that ran, ending at the stop.
+        assert_eq!(saved.len(), 1);
+        assert_eq!(
+            (saved[0].date.as_str(), saved[0].start.as_str(), saved[0].end.as_str()),
+            ("2026-10-14", "09:30", "10:00")
+        );
+        assert!(read_row(&setup.connection).unwrap().is_none());
+    }
+
+    #[test]
+    fn stopping_a_run_paused_a_second_time_counts_both_pauses() {
+        let mut setup = Setup::new();
+        let input = setup.input();
+        start(&mut setup.connection, at("2026-10-14T09:00:00"), &input).unwrap();
+        pause(&mut setup.connection, at("2026-10-14T09:30:00")).unwrap();
+        let input = setup.input();
+        start(&mut setup.connection, at("2026-10-14T09:40:00"), &input).unwrap();
+        pause(&mut setup.connection, at("2026-10-14T09:50:00")).unwrap();
+
+        let saved = stop(&mut setup.connection, at("2026-10-14T10:00:00")).unwrap();
+
+        // Ten minutes paused before and ten after the pause now open leave 20
+        // minutes of pause, so the block starts at 09:20 and ends at the stop.
+        assert_eq!(
+            (saved[0].start.as_str(), saved[0].end.as_str()),
+            ("09:20", "10:00")
+        );
     }
 
     #[test]
