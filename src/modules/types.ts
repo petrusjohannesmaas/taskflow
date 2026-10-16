@@ -17,3 +17,11 @@ export type ModuleInfo = {
   icon: IconComponent;
   subFeatures: SubFeature[];
 };
+
+// The last button on a pill, drawn after a divider. It is a real button, so
+// Enter and a click work on it without the shell handling them.
+export type PillAction = {
+  name: string;
+  icon: IconComponent;
+  onclick: () => void;
+};

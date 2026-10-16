@@ -1,29 +1,7 @@
-import Power from '@lucide/svelte/icons/power';
-import type { IconComponent, ModuleInfo } from './types';
-import { time } from './time';
-import { passwords } from './passwords';
-import { design } from './design';
-import { processes } from './processes';
-import { databases } from './databases';
 import { settings } from './settings';
+import { time } from './time';
 
-export type MenuItem = {
-  id: string;
-  title: string;
-  icon: IconComponent;
-  // Quit is an action, so it has no module.
-  module?: ModuleInfo;
-};
-
-const fromModule = (module: ModuleInfo): MenuItem => ({ ...module, module });
-
-// The main menu, in order. To add a module, create its folder and add it here.
-export const menuItems: MenuItem[] = [
-  fromModule(time),
-  fromModule(passwords),
-  fromModule(design),
-  fromModule(processes),
-  fromModule(databases),
-  fromModule(settings),
-  { id: 'quit', title: 'Quit', icon: Power },
-];
+// The two modules the app shows: the Time screens, and the Settings behind the
+// gear. A module's folder holds its metadata in index.ts and one .svelte file
+// per sub-feature, which loads the first time it is shown.
+export { settings, time };

@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { backend, menuItem, MENU } from './helpers';
+import { backend, openScreen } from './helpers';
 
 const DATE = '[data-testid="routine-date"]';
 const WEEKEND = "It's weekend, enjoy your family time.";
@@ -32,10 +32,7 @@ Given('the {string} window has the items {string} and {string}', async (window: 
 });
 
 async function openRoutines() {
-  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Time')).click();
-  await $('nav[aria-label="Sub-features"] button[aria-label="Routines"]').click();
+  await openScreen('Routines');
   await $(DATE).waitForDisplayed({ timeout: 10_000 });
 }
 

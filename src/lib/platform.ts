@@ -1,4 +1,3 @@
-import { exit, getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { LazyStore } from '@tauri-apps/plugin-store';
@@ -10,10 +9,6 @@ const store = new LazyStore(import.meta.env.VITE_E2E ? 'settings.e2e.json' : 'se
 });
 
 export type SavedSettings = { theme?: unknown; accent?: unknown };
-
-export async function getAppVersion(): Promise<string> {
-  return getVersion();
-}
 
 export async function loadSettings(): Promise<SavedSettings> {
   const [theme, accent] = await Promise.all([store.get('theme'), store.get('accent')]);
@@ -56,10 +51,6 @@ export async function pickDatabase(): Promise<string | null> {
     directory: false,
     filters: [{ name: 'KeePass database', extensions: ['kdbx'] }],
   });
-}
-
-export async function quit(): Promise<void> {
-  await exit(0);
 }
 
 // Calls a backend command. A module's api.ts uses this to give each command a

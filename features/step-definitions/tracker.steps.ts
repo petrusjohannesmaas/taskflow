@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { backend, clickAt, dragPointer, menuItem, MENU, pointAt, setValue, typeInto } from './helpers';
+import { backend, clickAt, dragPointer, openScreen, pointAt, setValue, typeInto } from './helpers';
 
 // The Work folder of the end-to-end build. wdio.conf.ts sets KNIPMES_E2E_DIR,
 // and the app puts its Work folder under it.
@@ -45,16 +45,21 @@ Given('no clients or activities exist', async () => {
 });
 
 async function openTracker() {
-  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Time')).click();
-  await $('nav[aria-label="Sub-features"] button[aria-label="Tracker"]').click();
+  await openScreen('Tracker');
   // The week navigator is what says Tracker has loaded its week.
   await $('//div[@aria-label="Week navigator"]').waitForDisplayed({ timeout: 10_000 });
 }
 
 When('I open Tracker', openTracker);
 When('I open Tracker again', openTracker);
+
+// The driver's key presses have no default action, so a named button is
+// pressed by clicking it.
+When('I press {string}', async (name: string) => {
+  const target = button(name);
+  await target.waitForClickable({ timeout: 5_000 });
+  await target.click();
+});
 
 Given('the Work folder has {string}', async (file: string) => {
   mkdirSync(dirname(work(file)), { recursive: true });
@@ -187,7 +192,6 @@ Then("Backspace and Escape in the picker's field keep the module on the same scr
     browser.execute(() => ({
       title: document.querySelector('section h1')?.textContent,
       subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
-      menu: document.querySelector('nav[aria-label="Main menu"]') !== null,
     }));
   const before = await screen();
 
@@ -198,7 +202,6 @@ Then("Backspace and Escape in the picker's field keep the module on the same scr
   await $('//div[@role="dialog"]').waitForExist({ reverse: true, timeout: 5_000 });
 
   const after = await screen();
-  expect(after.menu).toBe(false);
   expect(after.title).toBe(before.title);
   expect(after.subFeature).toBe(before.subFeature);
 });
@@ -543,7 +546,6 @@ Then("Backspace and Escape in the modal's fields keep the module on the same scr
     browser.execute(() => ({
       title: document.querySelector('section h1')?.textContent,
       subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
-      menu: document.querySelector('nav[aria-label="Main menu"]') !== null,
     }));
   const before = await screen();
 
@@ -553,7 +555,6 @@ Then("Backspace and Escape in the modal's fields keep the module on the same scr
   await modal().waitForExist({ reverse: true, timeout: 5_000 });
 
   const after = await screen();
-  expect(after.menu).toBe(false);
   expect(after.title).toBe(before.title);
   expect(after.subFeature).toBe(before.subFeature);
 });

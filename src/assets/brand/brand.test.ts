@@ -36,25 +36,3 @@ describe('app icon source', () => {
     expect(svg).not.toMatch(/<text|rx=/);
   });
 });
-
-describe('hero image', () => {
-  it('is a WebP at the full 1672 x 941 size', () => {
-    const bytes = readFileSync(resolve(here, '../hero.webp'));
-    expect(bytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
-    expect(bytes.subarray(8, 12).toString('ascii')).toBe('WEBP');
-    expect(webpSize(bytes)).toEqual({ width: 1672, height: 941 });
-  });
-});
-
-// Reads the canvas size from a lossy (VP8), lossless (VP8L) or extended (VP8X) WebP.
-function webpSize(b: Buffer): { width: number; height: number } {
-  const chunk = b.subarray(12, 16).toString('ascii');
-  if (chunk === 'VP8X') {
-    return { width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) };
-  }
-  if (chunk === 'VP8L') {
-    const bits = b.readUInt32LE(21);
-    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
-  }
-  return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
-}

@@ -8,85 +8,132 @@ beforeEach(async () => {
   ({ navigation } = await import('./navigation.svelte'));
 });
 
-describe('main menu selection', () => {
-  it('selects Time at start', () => {
-    expect(navigation.selected.title).toBe('Time');
-  });
-
-  it('moves to the next and previous item', () => {
-    navigation.next();
-    navigation.next();
-    expect(navigation.selected.title).toBe('Design');
-
-    navigation.previous();
-    expect(navigation.selected.title).toBe('Passwords');
-  });
-
-  it('wraps around at the ends of the list', () => {
-    navigation.previous();
-    expect(navigation.selected.title).toBe('Quit');
-
-    navigation.next();
-    expect(navigation.selected.title).toBe('Time');
-  });
-
-  it('selects an item directly, as hovering does', () => {
-    navigation.select(4);
-    expect(navigation.selected.title).toBe('Databases');
-    expect(navigation.selectedIndex).toBe(4);
-  });
-});
-
-describe('opening modules', () => {
-  it('opens the module behind a menu item', () => {
-    navigation.activate(2);
-    expect(navigation.openModule?.title).toBe('Design');
-  });
-
-  it('goes back to the menu with the module still selected', () => {
-    navigation.activate(4);
-    navigation.back();
-    expect(navigation.openModule).toBeNull();
-    expect(navigation.selected.title).toBe('Databases');
-  });
-
-  it('starts on the main menu', () => {
-    expect(navigation.openModule).toBeNull();
-  });
-});
-
-describe('sub-features', () => {
-  it('opens a module on its first sub-feature', () => {
-    navigation.activate(1);
-    expect(navigation.activeSubFeature?.name).toBe('Index');
+describe('the Time area', () => {
+  it('opens on Tasks', () => {
+    expect(navigation.area).toBe('time');
+    expect(navigation.openModule.title).toBe('Time');
+    expect(navigation.activeSubFeature?.name).toBe('Tasks');
+    expect(navigation.gearActive).toBe(false);
   });
 
   it('moves to the next and previous sub-feature, wrapping at the ends', () => {
-    navigation.activate(3);
-    navigation.nextSubFeature();
-    expect(navigation.activeSubFeature?.name).toBe('Ports');
-    navigation.nextSubFeature();
-    navigation.nextSubFeature();
-    expect(navigation.activeSubFeature?.name).toBe('Processes');
-    navigation.previousSubFeature();
-    expect(navigation.activeSubFeature?.name).toBe('Services');
+    navigation.next();
+    expect(navigation.activeSubFeature?.name).toBe('Routines');
+    navigation.next();
+    navigation.next();
+    expect(navigation.activeSubFeature?.name).toBe('Reports');
+
+    navigation.previous();
+    expect(navigation.activeSubFeature?.name).toBe('Tracker');
   });
 
   it('selects a sub-feature directly, as a click does', () => {
-    navigation.activate(0);
+    navigation.selectSubFeature(2);
+    expect(navigation.activeSubFeature?.name).toBe('Tracker');
+    expect(navigation.gearActive).toBe(false);
+  });
+});
+
+describe('the gear on the Time pill', () => {
+  it('is the stop after Reports, and the Time screen does not change there', () => {
     navigation.selectSubFeature(3);
+    navigation.next();
+
+    expect(navigation.gearActive).toBe(true);
     expect(navigation.activeSubFeature?.name).toBe('Reports');
   });
 
-  it('starts on the first sub-feature again when the module reopens', () => {
-    navigation.activate(0);
-    navigation.selectSubFeature(2);
-    navigation.back();
-    navigation.activate(0);
+  it('is the stop above Tasks, and the Time screen does not change there', () => {
+    navigation.previous();
+
+    expect(navigation.gearActive).toBe(true);
     expect(navigation.activeSubFeature?.name).toBe('Tasks');
   });
 
-  it('has no active sub-feature on the main menu', () => {
-    expect(navigation.activeSubFeature).toBeNull();
+  it('comes back to Tasks on the next Down', () => {
+    navigation.next();
+    navigation.next();
+    navigation.next();
+    navigation.next();
+    expect(navigation.gearActive).toBe(true);
+
+    navigation.next();
+    expect(navigation.gearActive).toBe(false);
+    expect(navigation.activeSubFeature?.name).toBe('Tasks');
+  });
+
+  it('comes back to Reports on the next Up', () => {
+    navigation.previous();
+    expect(navigation.gearActive).toBe(true);
+
+    navigation.previous();
+    expect(navigation.gearActive).toBe(false);
+    expect(navigation.activeSubFeature?.name).toBe('Reports');
+  });
+
+  it('is left when a sub-feature is chosen', () => {
+    navigation.previous();
+    navigation.selectSubFeature(1);
+
+    expect(navigation.gearActive).toBe(false);
+    expect(navigation.activeSubFeature?.name).toBe('Routines');
+  });
+});
+
+describe('Settings', () => {
+  it('opens on Appearance', () => {
+    navigation.openSettings();
+
+    expect(navigation.area).toBe('settings');
+    expect(navigation.openModule.title).toBe('Settings');
+    expect(navigation.activeSubFeature?.name).toBe('Appearance');
+  });
+
+  it('moves through its three sub-features and wraps at the ends', () => {
+    navigation.openSettings();
+    navigation.next();
+    expect(navigation.activeSubFeature?.name).toBe('API Keys');
+    navigation.next();
+    expect(navigation.activeSubFeature?.name).toBe('Update');
+    navigation.next();
+    expect(navigation.activeSubFeature?.name).toBe('Appearance');
+    navigation.previous();
+    expect(navigation.activeSubFeature?.name).toBe('Update');
+  });
+
+  it('has no gear', () => {
+    navigation.openSettings();
+    navigation.next();
+    navigation.next();
+    navigation.next();
+
+    expect(navigation.gearActive).toBe(false);
+    expect(navigation.activeSubFeature?.name).toBe('Appearance');
+  });
+
+  it('opens on Appearance again after a restart of the walk', () => {
+    navigation.openSettings();
+    navigation.next();
+    navigation.back();
+    navigation.openSettings();
+
+    expect(navigation.activeSubFeature?.name).toBe('Appearance');
+  });
+});
+
+describe('going back', () => {
+  it('leaves Settings for the Time screen the user left', () => {
+    navigation.selectSubFeature(2);
+    navigation.openSettings();
+
+    expect(navigation.back()).toBe(true);
+    expect(navigation.area).toBe('time');
+    expect(navigation.activeSubFeature?.name).toBe('Tracker');
+  });
+
+  it('does nothing on a Time screen, and reports it', () => {
+    expect(navigation.back()).toBe(false);
+    expect(navigation.area).toBe('time');
+    expect(navigation.activeSubFeature?.name).toBe('Tasks');
   });
 });

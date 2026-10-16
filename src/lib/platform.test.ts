@@ -1,15 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { fakeStore } from '../test/fake-store';
-import { call, getAppVersion, pickDatabase } from './platform';
-
-describe('getAppVersion', () => {
-  it('returns the version the backend sends back', async () => {
-    mockIPC((cmd) => (cmd === 'plugin:app|version' ? '0.1.0' : undefined));
-
-    await expect(getAppVersion()).resolves.toBe('0.1.0');
-  });
-});
+import { call, pickDatabase } from './platform';
 
 describe('call', () => {
   it('invokes the command with its arguments and returns the answer', async () => {

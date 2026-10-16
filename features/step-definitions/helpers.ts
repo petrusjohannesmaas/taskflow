@@ -1,14 +1,50 @@
-export const MENU = 'nav[aria-label="Main menu"]';
+export const PILL = 'nav[aria-label="Sub-features"]';
 
-export async function menuItems() {
-  return $$(`${MENU} button`);
+// The pill of the screen on show. While a screen fades out over the incoming
+// one both are in the page, so this waits until only one is left.
+export async function thePill() {
+  await browser.waitUntil(() => browser.execute((pill) => document.querySelectorAll(pill).length === 1, PILL), {
+    timeout: 5_000,
+    interval: 50,
+    timeoutMsg: `Only one ${PILL} was left after 5 s`,
+  });
+  return $(PILL);
 }
 
-export async function menuItem(name: string) {
-  for (const item of await menuItems()) {
-    if ((await item.getText()).trim() === name) return item;
+export async function pillButton(name: string) {
+  return $(`${PILL} button[aria-label="${name}"]`);
+}
+
+// Opens a screen from wherever the app is: a Time screen through its pill
+// button, Settings through the gear after them.
+//
+// A screen that is already showing is left and reopened through another one, so
+// its component loads again and picks up what the backend holds. The main menu
+// used to do this by going back to it first.
+export async function openScreen(name: string) {
+  // Leaving Settings comes first, because a Time screen is only reachable from
+  // there.
+  if (await $('button[aria-label="Back"]').isExisting()) {
+    await $('button[aria-label="Back"]').click();
+    await thePill();
   }
-  throw new Error(`No menu item named "${name}"`);
+  await thePill();
+
+  // The name of the sub-feature on screen, or null while the gear has the focus.
+  const active = await browser.execute(
+    (pill) => document.querySelector(`${pill} button[aria-current="true"]`)?.getAttribute('aria-label') ?? null,
+    PILL,
+  );
+  if (active === name) {
+    for (const button of await $$(`${PILL} button`)) {
+      if ((await button.getAttribute('aria-label')) !== name) {
+        await button.click();
+        break;
+      }
+    }
+    await thePill();
+  }
+  await (await pillButton(name)).click();
 }
 
 // Resolves a CSS colour expression, such as var(--accent-color), to the
