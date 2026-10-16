@@ -36,6 +36,20 @@ DEFERRED
 - 15 October 2026 | #39 | Does the live block draw correctly for a run that crosses midnight, and does it show a pause? | Found in verification cycle 1 as a judgement call. `liveRange` clamps to the start date and takes the start as now minus the seconds run. Decide before launch.
 - 15 October 2026 | #39 | Can a keyboard user draw or resize a timeblock? | Found in verification cycle 1 as a judgement call. Blocks open from the keyboard, but drawing and resizing need a pointer.
 - 15 October 2026 | #39 | Which wording wins for the live block's edges, #39 ("its other edges can be moved") or #45 (top edge only)? | The code follows #45. Confirm with the owner.
+- 16 October 2026 | #48 | Does Down onto the gear open Settings at once, or only highlight it? | Default: highlight it, and Enter opens Settings.
+- 16 October 2026 | #48 | What does the Time screen's header show? | Default: the title "Time" at top right and no Back button. Settings shows "Settings" and a Back button.
+- 16 October 2026 | #48 | Which Time screen shows after leaving Settings? | Default: the one the user left, kept in memory.
+- 16 October 2026 | #48 | What happens to the files in `references/` (`hero.png`, the two reference webp files and `chomsky.zip`)? | Default: left alone.
+- 16 October 2026 | #48 | What happens to the wordmark and `k.svg`, which no screen shows once the menu goes? | Default: they stay until the rename and design issues.
+- 16 October 2026 | #48 | Should Tracker get a billable flag? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
+- 16 October 2026 | #48 | Should clients and activities be renamable? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#12, #39).
+- 16 October 2026 | #48 | Should overlapping timeblocks draw side by side? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
+- 16 October 2026 | #48 | Can a keyboard user draw and resize timeblocks? | Owner chose to defer it to the Taskflow build. Same question as the #39 line above.
+- 16 October 2026 | #48 | Should Tracker, Tasks and Routines link to each other? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#12, #23, #39).
+- 16 October 2026 | #48 | Should Routines have reports and a file export? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
+- 16 October 2026 | #48 | Should routine items apply only on chosen weekdays? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
+- 16 October 2026 | #48 | Should the calendar show Saturday and Sunday columns? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
+- 16 October 2026 | #48 | Should Routines send reminders? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
 OUT OF SCOPE
 - 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
 - 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
@@ -62,6 +76,13 @@ OUT OF SCOPE
 - 14 October 2026 | #39 | Linking Tracker to Tasks. | Tasks stands alone.
 - 14 October 2026 | #39 | Copying Toggl's visual theme. | The app's Light and Dark themes stay.
 - 14 October 2026 | #39 | Laying out overlapping timeblocks side by side. | They draw in one column for now.
+- 16 October 2026 | #48 | Renaming the app: its name, identifier, data folder, database, desktop entry and window title. | A later issue handles it.
+- 16 October 2026 | #48 | A new logo or visual design. | The current Light and Dark themes stay until the design issue.
+- 16 October 2026 | #48 | A data export and import feature. | Its own issue builds it, before the rename.
+- 16 October 2026 | #48 | Packaging, releases and updating. | The Update sub-feature stays an empty placeholder.
+- 16 October 2026 | #48 | Any change to how Tasks, Routines, Tracker or Reports behave, including the open findings on #39. | Those belong to their own issues.
+- 16 October 2026 | #48 | Renaming the `~/Code/knipmes` folder or the GitHub repository. | A manual step for the owner, done last.
+- 16 October 2026 | #48 | Other operating systems, screen sizes or users. | The app is for one person on one Debian machine.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 NOTES
