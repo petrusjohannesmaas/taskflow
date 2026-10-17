@@ -1,8 +1,5 @@
 DEFERRED
 - 9 October 2026 | #1 | Should Up and Down wrap around at the ends of a list, or stop? | Default: wrap around.
-- 9 October 2026 | #1 | What should Escape and Backspace do on the main menu? | Default: nothing.
-- 9 October 2026 | #1 | What is the narrowest window the layout must support? | Default: 640 × 480, with the hero shrinking first.
-- 9 October 2026 | #1 | Should the menu panel be solid, or translucent over the hero? | Default: solid, in libadwaita's sidebar colour.
 - 9 October 2026 | #1 | Which control should the theme selector use? | Default: segmented buttons, one per theme.
 - 10 October 2026 | #12 | Should saving the Todoist key check it with Todoist first? | Default: no. A bad key shows when Tasks loads.
 - 10 October 2026 | #12 | Should every delete ask for confirmation? | Default: yes, once, for tasks, timeblocks, clients and activities.
@@ -19,8 +16,6 @@ DEFERRED
 - 11 October 2026 | #23 | How do the item states look? | Default: two buttons per item, Tick and Cross out. Ticked shows a check mark and crossed out shows the title struck through.
 - 11 October 2026 | #23 | Is there a limit on how far the day switcher goes? | Default: none.
 - 11 October 2026 | #23 | Should the day switcher ignore presses while a day is loading? | Default: no. Two quick presses both move from the day on screen, and a late load can replace a newer one.
-- 13 October 2026 | #30 | Should the passphrase number be zero-padded to two digits? | Default: no, it stays 0 to 99.
-- 13 October 2026 | #30 | Should the Generator's number boxes stop values outside the slider range? | Default: no, Rust keeps the final say.
 - 14 October 2026 | #39 | Which hours does the week calendar show? | Default: the whole day, 00:00 to 24:00, in a scrollable column.
 - 14 October 2026 | #39 | How does the week label read on another week, and does it take you back to this week? | Default: the date range and the week number, and clicking it returns to this week.
 - 14 October 2026 | #39 | How far does the week navigator go? | Default: any week, with no limit either way.
@@ -51,8 +46,6 @@ DEFERRED
 - 16 October 2026 | #48 | Should the calendar show Saturday and Sunday columns? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
 - 16 October 2026 | #48 | Should Routines send reminders? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
 OUT OF SCOPE
-- 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
-- 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
 - 9 October 2026 | #1 | Themes other than Light and Dark. | More hard-coded themes are planned for later.
@@ -67,9 +60,6 @@ OUT OF SCOPE
 - 11 October 2026 | #23 | Editing routine window names or giving them clock times. | The five windows are fixed.
 - 11 October 2026 | #23 | Linking routines to Tracker or Tasks. | Routines stands alone.
 - 11 October 2026 | #23 | Reminders and notifications for routines. | Not needed for tracking.
-- 13 October 2026 | #30 | Auto-lock for the vault, and clearing the clipboard after a delay. | New behaviour, so a separate issue.
-- 13 October 2026 | #30 | Wiping the master password from memory after unlocking. | Hardening beyond a cleanup, so a separate issue.
-- 13 October 2026 | #30 | The deleted docker-manager folder. | Handled separately from this pull request.
 - 14 October 2026 | #39 | Toggl's billable flag, the 3 Days selector, the settings icons and the other view buttons crossed out in the screenshot. | Not needed for a time tracker.
 - 14 October 2026 | #39 | Showing Saturday and Sunday as calendar columns. | The list view still covers the weekend.
 - 14 October 2026 | #39 | Renaming clients and activities. | Renaming a client would also mean renaming its folder.
