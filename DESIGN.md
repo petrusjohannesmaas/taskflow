@@ -330,7 +330,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 14 October 2026. A timer run saves one timeblock per day, or two across midnight, and its pauses are absorbed into the block, which shortens it from the start. Both ends round outward to the 5-minute grid.
 - 14 October 2026. Tracker reads "this week" from Rust's `Clock`, so an end-to-end scenario can fix the week with `e2e_set_today`.
 - 15 October 2026. The timeblock modal owns its description, client and activity. It copies the top bar's values once when it opens on a new block and never writes them back, so editing a block cannot rename the running timer.
-- 16 October 2026. The app opens on Tasks and the main menu goes. The other modules were not wanted, and a menu with one real choice added a keypress to every launch.
+- 16 October 2026. The app opens on Tasks, with no screen before it. The other modules were not wanted, and a start screen with one real choice added a keypress to every launch.
 - 16 October 2026. The work branches from #39 rather than `main`, because a build from `main` cannot open a version-3 database and would break the daily app.
 - 16 October 2026. The gear is a real button and Up and Down move the DOM focus onto it, so Enter and a click reach it without the shell handling Enter. This keeps one rule for every control in the app.
 - 16 October 2026. A migration guard pins the hash of each existing migration, because the app runs against a live database and an edit to one would make the file unreadable. A test hashes each string with FNV-1a, so the guard needs no new dependency.
