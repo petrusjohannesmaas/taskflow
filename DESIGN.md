@@ -151,7 +151,7 @@ Commands:
 
 The app has one database, `knipmes.db` in the app data folder, shared by every screen. `PRAGMA user_version` holds the number of migrations applied, and each feature adds its migrations to one numbered list in `db.rs`. Before the app applies pending migrations to an existing file, it copies the file to `knipmes.db.bak`, replacing any older copy. It runs the migrations in one transaction, so a failed one leaves the file as it was. A file whose version is higher than the app's migration list is refused, because it came from a newer app. Every connection sets `PRAGMA foreign_keys = ON`.
 
-A test pins the hash of each of the three migrations with a short FNV-1a, so removing, reordering or editing one fails and asks for a new migration instead. Adding a fourth passes. The app runs against a live database, so this is what stops an edit from making the file unreadable.
+A test pins the hash of each of the three migrations with a short FNV-1a, so removing, reordering, swapping or editing one fails and asks for a new migration instead. The guard is the function `check_pinned_migrations` in the `db.rs` tests. It passes the three pinned migrations followed by any number of others, so a fourth passes, and tests call it on changed lists to show each failure. The app runs against a live database, so this is what stops an edit from making the file unreadable.
 
 `features/fixtures/time-v3.db` is a made-up database at version 3, committed with invented names and rebuilt by `cargo run --manifest-path src-tauri/Cargo.toml --example make_time_fixture`, which applies the real `MIGRATIONS`. A test copies it to a temporary folder, opens it with `open_with(path, MIGRATIONS)` and checks the version and every row. Real data is never committed.
 

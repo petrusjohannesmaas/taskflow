@@ -341,6 +341,41 @@ Then('the list shows a timeblock on {word} from {word} to {word}', async (date: 
   expect(await row.getAttribute('aria-label')).toContain(`${start} to ${end}`);
 });
 
+// The whole list, not one row. Every timeblock in the week is read as
+// "date, start, end, activity, client" and the sorted lists must be equal, so a
+// missing row and an extra row both fail. The first table row is the header.
+Then('the list shows exactly these timeblocks', async (table: { raw: () => string[][] }) => {
+  const expected = table
+    .raw()
+    .slice(1)
+    .map((cells) => cells.join(' | '))
+    .sort();
+  const read = async () => {
+    const found: string[] = [];
+    for (const group of await $$(`${WEEK_LIST}//li[@role="group"]`)) {
+      const date = await group.getAttribute('data-date');
+      for (const button of await group.$$('.//button')) {
+        const label = (await button.getAttribute('aria-label')) ?? '';
+        const match = /^(.+) for (.+), (\d\d:\d\d) to (\d\d:\d\d)$/.exec(label);
+        found.push(match ? [date, match[3], match[4], match[1], match[2]].join(' | ') : `unreadable: ${label}`);
+      }
+    }
+    return found.sort();
+  };
+  await $(WEEK_LIST).waitForDisplayed({ timeout: 10_000 });
+  let shown: string[] = [];
+  await browser.waitUntil(
+    async () => {
+      shown = await read();
+      return JSON.stringify(shown) === JSON.stringify(expected);
+    },
+    {
+      timeout: 10_000,
+      timeoutMsg: () => `The list showed these timeblocks, not the expected ones:\n${shown.join('\n')}`,
+    },
+  );
+});
+
 Then('the list shows no timeblock', async () => {
   await weekEmpty().waitForDisplayed({ timeout: 5_000 });
   expect(await $(WEEK_LIST).isExisting()).toBe(false);

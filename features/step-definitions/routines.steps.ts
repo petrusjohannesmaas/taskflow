@@ -213,6 +213,37 @@ Then('the {string} window lists {string}', async (window: string, titles: string
   });
 });
 
+// Every item in every window, as "window | title", compared with the table
+// whole, so a missing item and an extra one both fail. A window with no items
+// has no row. The first table row is the header.
+Then('Routines lists exactly these items', async (table: { raw: () => string[][] }) => {
+  const expected = table
+    .raw()
+    .slice(1)
+    .map(([window, title]) => `${windowKey(window)} | ${title}`)
+    .sort();
+  const read = async () => {
+    const found: string[] = [];
+    for (const window of await $$('//section[@data-window]')) {
+      const key = await window.getAttribute('data-window');
+      for (const span of await window.$$('.//li/span[1]')) found.push(`${key} | ${await span.getText()}`);
+    }
+    return found.sort();
+  };
+  await $('[data-window]').waitForDisplayed({ timeout: 10_000 });
+  let shown: string[] = [];
+  await browser.waitUntil(
+    async () => {
+      shown = await read();
+      return JSON.stringify(shown) === JSON.stringify(expected);
+    },
+    {
+      timeout: 10_000,
+      timeoutMsg: () => `Routines listed these items, not the expected ones:\n${shown.join('\n')}`,
+    },
+  );
+});
+
 Then('the {string} window shows {string}', async (window: string, text: string) => {
   await browser.waitUntil(async () => (await section(window).getText()).includes(text), {
     timeout: 10_000,

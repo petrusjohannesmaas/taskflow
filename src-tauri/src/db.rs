@@ -363,25 +363,79 @@ mod tests {
     const MIGRATION_HASHES: [u64; 3] =
         [0x2439_d197_a2d9_9a17, 0xb479_d0f7_b2a3_4eda, 0x9cec_2c80_d521_0a48];
 
+    /// The guard. The first three migrations are pinned, so a list passes when
+    /// it starts with those three, unchanged and in order, and then holds any
+    /// number of others. It returns what is wrong with a list that fails.
+    fn check_pinned_migrations(migrations: &[&str]) -> Result<(), String> {
+        if migrations.len() < MIGRATION_HASHES.len() {
+            return Err(format!(
+                "only {} migrations, and the first {} are pinned; add a new one instead of removing one",
+                migrations.len(),
+                MIGRATION_HASHES.len()
+            ));
+        }
+        for (index, (sql, expected)) in migrations.iter().zip(MIGRATION_HASHES).enumerate() {
+            if fnv1a64(sql) != expected {
+                return Err(format!("migration {} changed; add a new one instead", index + 1));
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn existing_migrations_are_unchanged() {
-        assert_eq!(MIGRATIONS.len(), MIGRATION_HASHES.len(), "the number of migrations changed");
+        check_pinned_migrations(MIGRATIONS).unwrap();
+    }
 
-        for (index, (sql, expected)) in MIGRATIONS.iter().zip(MIGRATION_HASHES).enumerate() {
-            assert_eq!(fnv1a64(sql), expected, "migration {} changed; add a new one instead", index + 1);
+    #[test]
+    fn the_guard_passes_the_three_pinned_migrations_followed_by_any_number_of_others() {
+        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        check_pinned_migrations(&list).unwrap();
+        for extra in ["CREATE TABLE added_later (id INTEGER PRIMARY KEY);", "ALTER TABLE added_later ADD COLUMN note TEXT;"] {
+            list.push(extra);
+            check_pinned_migrations(&list).unwrap();
+        }
+        assert_eq!(list.len(), 5);
+    }
+
+    #[test]
+    fn the_guard_fails_when_one_of_the_three_is_removed() {
+        for removed in 0..3 {
+            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+            list.remove(removed);
+            assert!(check_pinned_migrations(&list).is_err(), "removing migration {} passed", removed + 1);
+            // A later migration does not make up for the missing one.
+            list.push("CREATE TABLE added_later (id INTEGER PRIMARY KEY);");
+            assert!(check_pinned_migrations(&list).is_err(), "removing migration {} passed after an addition", removed + 1);
         }
     }
 
     #[test]
-    fn adding_a_migration_passes_the_guard() {
-        // The guard pins the three that exist, so a fourth is free to be added.
-        let four = MIGRATIONS
-            .iter()
-            .copied()
-            .chain(std::iter::once("CREATE TABLE added_later (id INTEGER PRIMARY KEY);"))
-            .collect::<Vec<_>>();
-        assert!(four.iter().zip(MIGRATION_HASHES).all(|(sql, expected)| fnv1a64(sql) == expected));
-        assert!(four.len() > MIGRATION_HASHES.len());
+    fn the_guard_fails_when_one_of_the_three_is_swapped_with_another() {
+        // Two of the three change places.
+        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        list.swap(0, 1);
+        assert!(check_pinned_migrations(&list).is_err());
+        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        list.swap(1, 2);
+        assert!(check_pinned_migrations(&list).is_err());
+
+        // One of the three is replaced by a different migration.
+        for replaced in 0..3 {
+            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+            list[replaced] = "CREATE TABLE added_later (id INTEGER PRIMARY KEY);";
+            assert!(check_pinned_migrations(&list).is_err(), "replacing migration {} passed", replaced + 1);
+        }
+    }
+
+    #[test]
+    fn the_guard_fails_when_one_of_the_three_is_edited() {
+        for edited in 0..3 {
+            let changed = format!("{} ", MIGRATIONS[edited]);
+            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+            list[edited] = &changed;
+            assert!(check_pinned_migrations(&list).is_err(), "editing migration {} passed", edited + 1);
+        }
     }
 
     #[test]
@@ -398,59 +452,109 @@ mod tests {
         let connection = open_with(&copy, MIGRATIONS).unwrap();
         assert_eq!(version(&connection), 3);
 
-        // Every table the app reads has the rows the example inserted, and each
-        // key value is the invented one.
-        let rows = |table: &str| -> i64 {
-            connection.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0)).unwrap()
-        };
-        assert_eq!(rows("clients"), 2);
-        assert_eq!(rows("activities"), 3);
-        assert_eq!(rows("timeblocks"), 9);
-        assert_eq!(rows("routine_items"), 4);
-        // Four items with one rename, so five titles.
-        assert_eq!(rows("routine_titles"), 5);
-        assert_eq!(rows("routine_states"), 2);
-        // The live timer is the one table the fixture leaves empty.
-        assert_eq!(rows("timer"), 0);
+        // Every row of every table, compared to the values that
+        // `examples/make_time_fixture.rs` inserts. A changed name, date, time,
+        // position or link between rows fails here, not only a changed count.
+        fn all<T>(
+            connection: &Connection,
+            sql: &str,
+            read: impl Fn(&rusqlite::Row) -> rusqlite::Result<T>,
+        ) -> Vec<T> {
+            connection.prepare(sql).unwrap().query_map([], read).unwrap().collect::<Result<_, _>>().unwrap()
+        }
+        let s = |text: &str| text.to_string();
 
-        let client: String =
-            connection.query_row("SELECT name FROM clients WHERE name_key = 'larchmont studio'", [], |row| row.get(0))
-                .unwrap();
-        assert_eq!(client, "Larchmont Studio");
+        let clients = all(&connection, "SELECT id, name, name_key FROM clients ORDER BY id", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        });
+        assert_eq!(
+            clients,
+            vec![(1, s("Larchmont Studio"), s("larchmont studio")), (2, s("Fairbanks Bakery"), s("fairbanks bakery"))]
+        );
 
-        let block: (String, String, String, i64) = connection
-            .query_row(
-                "SELECT date, start_time, end_time, length(description) FROM timeblocks
-                 WHERE description = 'Chapter three'",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-            )
-            .unwrap();
-        assert_eq!(block, ("2026-10-14".to_string(), "08:30".to_string(), "11:00".to_string(), 13));
+        let activities = all(&connection, "SELECT id, name, name_key FROM activities ORDER BY id", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        });
+        assert_eq!(
+            activities,
+            vec![
+                (1, s("Writing"), s("writing")),
+                (2, s("Proofreading"), s("proofreading")),
+                (3, s("Bookkeeping"), s("bookkeeping")),
+            ]
+        );
 
-        // The rename is a second title on a later day, and the day's state stands.
-        let titles: Vec<(String, String)> = connection
-            .prepare(
-                "SELECT from_day, title FROM routine_titles WHERE item_id = 1 ORDER BY from_day",
-            )
-            .unwrap()
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-            .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
+        // The id, the client, the activity, the date, the times and the description.
+        let timeblocks = all(
+            &connection,
+            "SELECT id, client_id, activity_id, date, start_time, end_time, description FROM timeblocks ORDER BY id",
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            },
+        );
+        let expected_timeblocks: Vec<(i64, i64, i64, String, String, String, String)> = [
+            (1, 1, 1, "2026-10-12", "09:00", "11:00", "Chapter one, first pass"),
+            (2, 1, 2, "2026-10-12", "13:00", "14:30", "Reading proofs"),
+            (3, 1, 1, "2026-10-13", "10:00", "12:30", "Chapter two"),
+            (4, 2, 3, "2026-10-13", "09:30", "10:15", "Quarterly entries"),
+            (5, 1, 1, "2026-10-14", "08:30", "11:00", "Chapter three"),
+            (6, 2, 3, "2026-10-14", "14:00", "15:30", "Invoices"),
+            (7, 1, 2, "2026-10-15", "16:00", "17:45", "Proofnotes"),
+            (8, 2, 3, "2026-10-16", "09:00", "10:00", "Receipts"),
+            (9, 1, 1, "2026-10-17", "11:00", "13:00", "Weekend writing"),
+        ]
+        .iter()
+        .map(|(id, client, activity, date, start, end, text)| (*id, *client, *activity, s(date), s(start), s(end), s(text)))
+        .collect();
+        assert_eq!(timeblocks, expected_timeblocks);
+
+        // No item has ended, so every end_day is empty.
+        let items = all(&connection, "SELECT id, slot, first_day, end_day FROM routine_items ORDER BY id", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, Option<String>>(3)?))
+        });
+        assert_eq!(
+            items,
+            vec![
+                (1, s("morning_routine"), s("2026-10-12"), None),
+                (2, s("evening"), s("2026-10-12"), None),
+                (3, s("lunch_routine"), s("2026-10-12"), None),
+                (4, s("evening"), s("2026-10-12"), None),
+            ]
+        );
+
+        // Four items and one rename on the Wednesday, so five titles.
+        let titles = all(
+            &connection,
+            "SELECT item_id, from_day, title FROM routine_titles ORDER BY item_id, from_day",
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)),
+        );
         assert_eq!(
             titles,
             vec![
-                ("2026-10-12".to_string(), "Read the chapter".to_string()),
-                ("2026-10-14".to_string(), "Write the chapter".to_string()),
+                (1, s("2026-10-12"), s("Read the chapter")),
+                (1, s("2026-10-14"), s("Write the chapter")),
+                (2, s("2026-10-12"), s("Plan tomorrow")),
+                (3, s("2026-10-12"), s("Walk the dog")),
+                (4, s("2026-10-12"), s("Pack the bag")),
             ]
         );
-        let state: String = connection
-            .query_row("SELECT state FROM routine_states WHERE item_id = 1 AND day = '2026-10-14'", [], |row| {
-                row.get(0)
-            })
-            .unwrap();
-        assert_eq!(state, "ticked");
+
+        let states = all(&connection, "SELECT item_id, day, state FROM routine_states ORDER BY item_id, day", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        });
+        assert_eq!(states, vec![(1, s("2026-10-14"), s("ticked")), (3, s("2026-10-14"), s("crossed"))]);
+
+        // The live timer is the one table the fixture leaves empty.
+        let timer: i64 = connection.query_row("SELECT count(*) FROM timer", [], |row| row.get(0)).unwrap();
+        assert_eq!(timer, 0);
     }
 
     /// The data folder the app itself uses. A copy test must never touch it.
