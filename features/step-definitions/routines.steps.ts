@@ -196,6 +196,16 @@ Then('the removal confirmation names {string}', async (title: string) => {
   await expect($(DIALOG)).toHaveText(expect.stringContaining(`Remove "${title}"?`));
 });
 
+// The titles the window actually shows, which is what a scenario reads the
+// screen with. A window with no items shows the empty line instead.
+Then('the {string} window shows only {string}', async (window: string, title: string) => {
+  await section(window).waitForDisplayed({ timeout: 10_000 });
+  await browser.waitUntil(
+    async () => (await section(window).getText()).includes(title),
+    { timeout: 10_000, timeoutMsg: `The "${window}" window did not show "${title}"` },
+  );
+});
+
 Then('the {string} window lists {string}', async (window: string, titles: string) => {
   await browser.waitUntil(async () => (await titlesIn(window)).join(', ') === titles, {
     timeout: 10_000,

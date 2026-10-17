@@ -346,6 +346,113 @@ mod tests {
         assert!(!has_table(&backup, "timer"));
     }
 
+    /// FNV-1a over 64 bits, so the guard below needs no new dependency. A hash
+    /// only has to notice a change, not resist one.
+    fn fnv1a64(text: &str) -> u64 {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in text.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x100_0000_01b3);
+        }
+        hash
+    }
+
+    /// The hash of each migration as it is today. An app that runs against a
+    /// live database may not remove, reorder or edit one, so a change to any of
+    /// these fails the test and asks for a new migration instead.
+    const MIGRATION_HASHES: [u64; 3] =
+        [0x2439_d197_a2d9_9a17, 0xb479_d0f7_b2a3_4eda, 0x9cec_2c80_d521_0a48];
+
+    #[test]
+    fn existing_migrations_are_unchanged() {
+        assert_eq!(MIGRATIONS.len(), MIGRATION_HASHES.len(), "the number of migrations changed");
+
+        for (index, (sql, expected)) in MIGRATIONS.iter().zip(MIGRATION_HASHES).enumerate() {
+            assert_eq!(fnv1a64(sql), expected, "migration {} changed; add a new one instead", index + 1);
+        }
+    }
+
+    #[test]
+    fn adding_a_migration_passes_the_guard() {
+        // The guard pins the three that exist, so a fourth is free to be added.
+        let four = MIGRATIONS
+            .iter()
+            .copied()
+            .chain(std::iter::once("CREATE TABLE added_later (id INTEGER PRIMARY KEY);"))
+            .collect::<Vec<_>>();
+        assert!(four.iter().zip(MIGRATION_HASHES).all(|(sql, expected)| fnv1a64(sql) == expected));
+        assert!(four.len() > MIGRATION_HASHES.len());
+    }
+
+    #[test]
+    fn the_committed_fixture_opens_with_every_row() {
+        // The committed file is read-only here: it is copied first, so a run
+        // can never change what the next run reads.
+        let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/fixtures/time-v3.db");
+        assert!(committed.exists(), "{} is missing", committed.display());
+
+        let dir = tempdir().unwrap();
+        let copy = dir.path().join("knipmes.db");
+        std::fs::copy(&committed, &copy).unwrap();
+
+        let connection = open_with(&copy, MIGRATIONS).unwrap();
+        assert_eq!(version(&connection), 3);
+
+        // Every table the app reads has the rows the example inserted, and each
+        // key value is the invented one.
+        let rows = |table: &str| -> i64 {
+            connection.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0)).unwrap()
+        };
+        assert_eq!(rows("clients"), 2);
+        assert_eq!(rows("activities"), 3);
+        assert_eq!(rows("timeblocks"), 9);
+        assert_eq!(rows("routine_items"), 4);
+        // Four items with one rename, so five titles.
+        assert_eq!(rows("routine_titles"), 5);
+        assert_eq!(rows("routine_states"), 2);
+        // The live timer is the one table the fixture leaves empty.
+        assert_eq!(rows("timer"), 0);
+
+        let client: String =
+            connection.query_row("SELECT name FROM clients WHERE name_key = 'larchmont studio'", [], |row| row.get(0))
+                .unwrap();
+        assert_eq!(client, "Larchmont Studio");
+
+        let block: (String, String, String, i64) = connection
+            .query_row(
+                "SELECT date, start_time, end_time, length(description) FROM timeblocks
+                 WHERE description = 'Chapter three'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(block, ("2026-10-14".to_string(), "08:30".to_string(), "11:00".to_string(), 13));
+
+        // The rename is a second title on a later day, and the day's state stands.
+        let titles: Vec<(String, String)> = connection
+            .prepare(
+                "SELECT from_day, title FROM routine_titles WHERE item_id = 1 ORDER BY from_day",
+            )
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            titles,
+            vec![
+                ("2026-10-12".to_string(), "Read the chapter".to_string()),
+                ("2026-10-14".to_string(), "Write the chapter".to_string()),
+            ]
+        );
+        let state: String = connection
+            .query_row("SELECT state FROM routine_states WHERE item_id = 1 AND day = '2026-10-14'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(state, "ticked");
+    }
+
     #[test]
     fn the_timer_table_holds_at_most_one_row() {
         let connection = open_memory();

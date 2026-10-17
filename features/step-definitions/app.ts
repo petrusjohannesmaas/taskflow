@@ -33,7 +33,7 @@ async function waitFor(condition: () => Promise<boolean>, what: string, timeout 
   throw new Error(`Timed out after ${timeout} ms waiting for ${what}`);
 }
 
-async function appIsClosed(): Promise<boolean> {
+export async function appIsClosed(): Promise<boolean> {
   return !(await serverUp());
 }
 
@@ -43,7 +43,7 @@ async function waitForAppToClose(timeout = 5_000) {
 
 // Runs a WebDriver command that makes the app exit. The request may fail
 // because the app goes away before it answers, which is fine once it's closed.
-async function expectingExit(command: () => Promise<unknown>) {
+export async function expectingExit(command: () => Promise<unknown>) {
   try {
     await command();
   } catch (error) {

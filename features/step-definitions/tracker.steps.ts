@@ -181,6 +181,15 @@ Then('the {string} picker shows {string}', async (name: string, item: string) =>
   expect((await shown.getText()).trim()).toBe(item);
 });
 
+// The names the picker lists, which is what the database holds. The picker's
+// button shows the chosen one, so this reads the open list.
+Then('the {string} picker lists {string}', async (name: string, names: string) => {
+  await openPicker(name);
+  const listed: string[] = [];
+  for (const row of await $$(pickerRows(name))) listed.push((await row.getText()).trim());
+  expect(listed.sort()).toEqual(names.split(', ').sort());
+});
+
 Then('no button {string} is offered', async (name: string) => {
   expect(await $(`//button[normalize-space(.)="${name}"]`).isExisting()).toBe(false);
 });
