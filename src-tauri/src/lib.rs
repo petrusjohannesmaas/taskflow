@@ -2,17 +2,13 @@ pub mod clock;
 pub mod commands;
 pub mod db;
 pub mod error;
-pub mod generator;
-pub mod passwords;
 pub mod paths;
 pub mod reports;
 pub mod routines;
 pub mod secrets;
 pub mod todoist;
 pub mod timer;
-pub mod totp;
 pub mod tracker;
-pub mod vault;
 
 use tauri::Manager;
 
@@ -20,7 +16,6 @@ use tauri::Manager;
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let paths = paths::resolve(&app.path().home_dir()?, &app.path().app_data_dir()?);
@@ -31,7 +26,6 @@ pub fn run() {
             app.manage(paths);
             app.manage(clock::Clock::default());
             app.manage(database);
-            app.manage(passwords::SharedVault::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -65,23 +59,10 @@ pub fn run() {
             commands::add_routine_item,
             commands::rename_routine_item,
             commands::remove_routine_item,
-            commands::passwords_status,
-            commands::passwords_open,
-            commands::passwords_unlock,
-            commands::passwords_search,
-            commands::passwords_copy_field,
-            commands::passwords_totp,
-            commands::generate_password,
-            commands::generate_passphrase,
-            commands::copy_text,
             #[cfg(feature = "wdio")]
             commands::e2e_set_today,
             #[cfg(feature = "wdio")]
             commands::e2e_reset_routines,
-            #[cfg(feature = "wdio")]
-            commands::e2e_reset_vault,
-            #[cfg(feature = "wdio")]
-            commands::e2e_read_clipboard,
         ]);
 
     // Only the e2e builds enable the `wdio` feature, so a normal build has no
