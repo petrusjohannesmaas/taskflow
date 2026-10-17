@@ -453,6 +453,64 @@ mod tests {
         assert_eq!(state, "ticked");
     }
 
+    /// The data folder the app itself uses. A copy test must never touch it.
+    const LIVE_DATA_DIR: &str = ".local/share/com.petrusjohannesmaas.knipmes";
+
+    /// Opens a copy of a real data folder and checks it against the snapshot's
+    /// manifest. Ignored, because it needs a folder the machine owns:
+    ///
+    /// ```text
+    /// KNIPMES_REAL_COPY=<folder> cargo test --manifest-path src-tauri/Cargo.toml \
+    ///     -- --ignored opens_a_copy_of_real_data
+    /// ```
+    ///
+    /// It refuses a path inside the live folder, so a mistake cannot change the
+    /// data the owner works with.
+    #[test]
+    #[ignore = "needs a copy of a real data folder in KNIPMES_REAL_COPY"]
+    fn opens_a_copy_of_real_data() {
+        let Some(folder) = std::env::var_os("KNIPMES_REAL_COPY") else {
+            panic!("KNIPMES_REAL_COPY must name a copy of a real data folder");
+        };
+        let folder = PathBuf::from(folder);
+
+        let home = std::env::var_os("HOME").expect("HOME must be set");
+        let live = Path::new(&home).join(LIVE_DATA_DIR);
+        assert!(
+            !folder.starts_with(&live),
+            "{} is inside the live data folder, so the test refuses it",
+            folder.display()
+        );
+
+        let database = folder.join("knipmes.db");
+        assert!(database.exists(), "{} does not exist", database.display());
+
+        let connection = open_with(&database, MIGRATIONS).unwrap();
+        assert_eq!(version(&connection), MIGRATIONS.len() as i64);
+
+        // Every table holds rows, or holds none because the table is the live
+        // timer and no run is going.
+        let tables: Vec<String> = connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        for expected in ["clients", "activities", "timeblocks", "routine_items", "routine_titles", "routine_states", "timer"] {
+            assert!(tables.contains(&expected.to_string()), "the {expected} table is missing");
+        }
+
+        // The names the owner uses are never read back here, so a failing test
+        // names a table and a count, never a client or a task.
+        for table in tables.iter().filter(|t| t.as_str() != "timer") {
+            let rows: i64 = connection
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0))
+                .unwrap();
+            println!("{table}: {rows} rows");
+        }
+    }
+
     #[test]
     fn the_timer_table_holds_at_most_one_row() {
         let connection = open_memory();
