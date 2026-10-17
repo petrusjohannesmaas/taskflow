@@ -19,8 +19,7 @@ export async function pillButton(name: string) {
 // button, Settings through the gear after them.
 //
 // A screen that is already showing is left and reopened through another one, so
-// its component loads again and picks up what the backend holds. The main menu
-// used to do this by going back to it first.
+// its component loads again and picks up what the backend holds.
 export async function openScreen(name: string) {
   // Leaving Settings comes first, because a Time screen is only reachable from
   // there.
