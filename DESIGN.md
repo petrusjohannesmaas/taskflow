@@ -1,6 +1,6 @@
-# Knipmes design
+# Taskflow design
 
-Knipmes is a desktop time tracker. It is a Tauri 2 app with a Svelte 5 frontend, and it targets Debian 13. The main machine runs Hyprland on Wayland at 1366 × 768.
+Taskflow is a desktop time tracker. It is a Tauri 2 app with a Svelte 5 frontend, and it targets Debian 13. The main machine runs Hyprland on Wayland at 1366 × 768.
 
 The app opens on Tasks. One pill of icon buttons moves through the four Time screens (Tasks, Routines, Tracker and Reports) and on to a gear, which opens Settings. Settings has a pill of its own (Appearance, API Keys and Update) and a Back button.
 
@@ -36,7 +36,7 @@ src/
   modules/time/              Tracker.svelte with TopBar, Picker, WeekCalendar, WeekList and TimeblockModal, calendar.ts (week, grid and snapping maths) and api.ts
   modules/settings/          Appearance, ApiKeys and Update
   components/                ModuleScreen, SubFeaturePill, Tooltip, EmptyState, ConfirmDialog
-  assets/brand/              wordmark.svg and k.svg
+  assets/brand/              wordmark.svg
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
   test/fake-store.ts         a fake store for component tests
 features/                    Gherkin files, with step definitions in features/step-definitions/
@@ -50,10 +50,11 @@ wdio.conf.ts                 the WebdriverIO config, sharing the binary path wit
 src-tauri/
   Cargo.toml                 package, dependencies, and the optional `wdio` feature
   build.rs                   Tauri build script
-  src/main.rs                the binary entry point, which calls knipmes_lib::run
+  src/main.rs                the binary entry point, which calls taskflow_lib::run
   src/lib.rs                 Tauri builder, plugins, managed state, command registration, wdio plugins behind the feature
   src/paths.rs               the data folder and the Work folder, with the e2e overrides
-  src/db.rs                  opens knipmes.db, runs the migrations, copies the file first
+  migration.rs               the one-time copy of the old database and settings file into the data folder
+  src/db.rs                  opens taskflow.db, runs the migrations, copies the file first
   src/error.rs               AppError, the { kind, message } error every command returns
   src/secrets.rs             the SecretStore trait, with the keyring store and the e2e file store
   src/todoist.rs             the Todoist client
@@ -68,8 +69,7 @@ src-tauri/
   tauri.wdio.json            config merged into e2e builds only, adding the wdio capability
   capabilities/default.json  app permissions, used by every build
   capabilities/wdio.json     test plugin permissions, applied only to e2e builds
-  app-icon.svg               source for the generated icons/ folder
-  icons/                     the generated icon set
+  icons/                     the generated icon set, built from references/logo.png
 ```
 
 ## Modules
@@ -132,9 +132,9 @@ The Rust side is the authority for every rule. A screen may repeat the title, ti
 
 `lib.rs` builds the managed state once at startup:
 
-- the paths (`paths.rs`), which are the app data folder, `~/.local/share/com.petrusjohannesmaas.knipmes/`, and the Work folder, `~/Documents/Work/`.
+- the paths (`paths.rs`), which are the app data folder, `~/.local/share/com.petrusjohannesmaas.taskflow/`, and the Work folder, `~/Documents/Work/`.
 - one SQLite connection behind a mutex (`db.rs`).
-- a `SecretStore` (`secrets.rs`). The normal build uses the system keyring through `keyring`, under the service `com.petrusjohannesmaas.knipmes` and the entry `todoist-api-key`.
+- a `SecretStore` (`secrets.rs`). The normal build uses the system keyring through `keyring`, under the service `com.petrusjohannesmaas.taskflow` and the entry `todoist-api-key`.
 
 Commands:
 
@@ -149,16 +149,28 @@ Commands:
 
 ## Data
 
-The app has one database, `knipmes.db` in the app data folder, shared by every screen. `PRAGMA user_version` holds the number of migrations applied, and each feature adds its migrations to one numbered list in `db.rs`. Before the app applies pending migrations to an existing file, it copies the file to `knipmes.db.bak`, replacing any older copy. It runs the migrations in one transaction, so a failed one leaves the file as it was. A file whose version is higher than the app's migration list is refused, because it came from a newer app. Every connection sets `PRAGMA foreign_keys = ON`.
+The app has one database, `taskflow.db` in the app data folder, shared by every screen. `PRAGMA user_version` holds the number of migrations applied, and each feature adds its migrations to one numbered list in `db.rs`. Before the app applies pending migrations to an existing file, it copies the file to `taskflow.db.bak`, replacing any older copy. It runs the migrations in one transaction, so a failed one leaves the file as it was. A file whose version is higher than the app's migration list is refused, because it came from a newer app. Every connection sets `PRAGMA foreign_keys = ON`.
+
+## Carrying the data across from Knipmes
+
+The app was called Knipmes until 18 October 2026, and changing the identifier moved its data folder with it. `migration.rs` copies the old folder's contents into the new one, once, at startup and before the database opens. It is a copy and never a move: the old folder and the old keyring entry are left as they are.
+
+1. The old folder is `~/.local/share/com.petrusjohannesmaas.knipmes/`, worked out from the home folder. `XDG_DATA_HOME` is unset on the machine the app runs on, so Tauri resolves the current data folder the same way.
+2. Each file is copied only when the new folder holds no file of that name. `knipmes.db` becomes `taskflow.db` and `settings.json` keeps its name.
+3. The copy runs before `Database::open`, because opening the path would create an empty `taskflow.db` and the gate would then fail.
+4. Nothing else is copied. The WebKit caches, `logs` and `storage` in the old folder are left behind.
+5. A start that finds `taskflow.db` already there copies nothing, so a later start cannot replace a database the owner has since worked in.
+
+The copy stays in the app. It costs one `exists()` call per file, and a second machine would need it again. The Todoist key is not copied: it lives in the keyring under a service named after the identifier, so the owner saves it once in API Keys.
 
 A test pins the hash of each of the three migrations with a short FNV-1a, so removing, reordering, swapping or editing one fails and asks for a new migration instead. The guard is the function `check_pinned_migrations` in the `db.rs` tests. It passes the three pinned migrations followed by any number of others, so a fourth passes, and tests call it on changed lists to show each failure. The app runs against a live database, so this is what stops an edit from making the file unreadable.
 
 `features/fixtures/time-v3.db` is a made-up database at version 3, committed with invented names and rebuilt by `cargo run --manifest-path src-tauri/Cargo.toml --example make_time_fixture`, which applies the real `MIGRATIONS`. A test copies it to a temporary folder, opens it with `open_with(path, MIGRATIONS)` and checks the version and every row. Real data is never committed.
 
-`opens_a_copy_of_real_data` is ignored, because it needs a folder the machine owns. It reads `KNIPMES_REAL_COPY`, refuses a path inside the live data folder, and prints each table's row count without naming a client or a task:
+`opens_a_copy_of_real_data` is ignored, because it needs a folder the machine owns. It reads `TASKFLOW_REAL_COPY`, refuses a path inside the live Knipmes data folder, and prints each table's row count without naming a client or a task:
 
 ```text
-KNIPMES_REAL_COPY=<folder> cargo test --manifest-path src-tauri/Cargo.toml \
+TASKFLOW_REAL_COPY=<folder> cargo test --manifest-path src-tauri/Cargo.toml \
     -- --ignored opens_a_copy_of_real_data
 ```
 
@@ -253,7 +265,7 @@ Settings holds the theme and the Todoist key. Its sub-features are Appearance, A
 
 ## End-to-end overrides
 
-A build with the `wdio` cargo feature reads `KNIPMES_E2E_DIR`. When it is set, the app keeps its database and its secret file in `<dir>/data/`, and uses `<dir>/Work/` as the Work folder. The secret file replaces the keyring, which a headless run can't count on. A normal build ignores the variable, so the real app always uses the real paths and the real keyring.
+A build with the `wdio` cargo feature reads `TASKFLOW_E2E_DIR`. When it is set, the app keeps its database and its secret file in `<dir>/data/`, and uses `<dir>/Work/` as the Work folder. It also points the copy in `migration.rs` at `<dir>/legacy/`, so an end-to-end run can never copy the owner's real Knipmes data into its temporary folder. No scenario puts anything in `legacy/`, so the copy finds nothing and does nothing. The secret file replaces the keyring, which a headless run can't count on. A normal build ignores the variable, so the real app always uses the real paths and the real keyring.
 
 A `wdio` build also lets a scenario set today's date and empty the routine tables. Routine edits start today and the app reads the real clock, so a scenario can only build history by moving the date. `e2e_set_today(date)` sets the date the `Clock` returns, and with no date it goes back to the real one. `Clock::now()` combines that date with the real time of day, so Tracker's "this week" and a timer started in a scenario follow the set date. `e2e_reset_routines` deletes every routine row. Neither command is available in a normal build. `wdio.conf.ts` creates a fresh temporary folder in `onPrepare`, removes it in `onComplete`, and passes the variable to every app launch.
 
@@ -263,27 +275,28 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 
 ## Window and app identity
 
-- Identifier `com.petrusjohannesmaas.knipmes`, product name Knipmes, version 0.1.0.
+- Identifier `com.petrusjohannesmaas.taskflow`, product name Taskflow, version 0.1.0.
 - One window, labelled `main`, with no title bar. It starts at 1280 × 720, with a minimum of 640 × 480.
 - `capabilities/default.json` grants `core:default`, `store:default` and `dialog:allow-open`. There is no Quit control, so it grants no exit permission, and no clipboard permission, because Reports copies with the browser's own clipboard.
-- The app icon is a black Chomsky K on a white square. `npm run tauri icon src-tauri/app-icon.svg` generates `src-tauri/icons/`.
-- `npm run desktop:install` (`scripts/install-desktop-entry.sh`) builds a release binary without packaging it (`tauri build --no-bundle`). It then writes `~/.local/share/applications/knipmes.desktop` and copies the icons into `~/.local/share/icons/hicolor/`. On Wayland, the launcher and taskbar take a window's icon from the desktop entry that matches its app id, because the compositor ignores icons the window sets itself.
-- The Wayland app id is `knipmes`, the binary's name, not the identifier. The desktop entry sets `StartupWMClass=knipmes` to match it.
+- The app icon is the three-stroke Taskflow mark, a dark rounded square with three strokes running from teal to lime. `references/logo.png` is the source and `npm run tauri icon references/logo.png` generates `src-tauri/icons/`. The source is 277 × 277, so every size above 128 is upscaled.
+- `npm run desktop:install` (`scripts/install-desktop-entry.sh`) builds a release binary without packaging it (`tauri build --no-bundle`). It then writes `~/.local/share/applications/taskflow.desktop` and copies the icons into `~/.local/share/icons/hicolor/`. On Wayland, the launcher and taskbar take a window's icon from the desktop entry that matches its app id, because the compositor ignores icons the window sets itself.
+- The script also deletes `knipmes.desktop` and the `knipmes.png` icons it wrote before the rename, because the binary they pointed at no longer exists. It never touches the old data folder or the old keyring entry.
+- The Wayland app id is `taskflow`, the binary's name, not the identifier. The desktop entry sets `StartupWMClass=taskflow` to match it.
 
 ## Logo
 
-`scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the Chomsky font into SVG outlines once: the "Knipmes" wordmark, the K and `src-tauri/app-icon.svg`. It reads the font from `references/chomsky.zip`, which is not tracked, so this needs a copy of the font on the machine. The outputs are committed, so the script only matters when the wordmark changes. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. The app ships the SVGs, not the font. Both SVGs use `currentColor`, so they follow the theme's text colour. Chomsky is licensed under the SIL Open Font License 1.1.
+`scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the MADE Outer Sans fonts into the wordmark's SVG outlines once, so the app never bundles the font. It reads `references/made_outer_sans.zip`, which is not tracked, so this needs a copy of the fonts on the machine. The wordmark is "Task" in MADE Outer Sans Bold and "flow" in MADE Outer Sans Outline Black, on one baseline, as two `<path>` elements filled with `currentColor`, so it follows the theme's text colour. The output is committed, so the script only matters when the wordmark changes. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. MADE Outer Sans is licensed for personal use, which covers this app; it may not ship with it, so only the outlines are committed.
 
 ## Tests
 
 | Layer | Command | Runs |
 |---|---|---|
-| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Migrations, paths and the Tracker rules run against temporary folders and in-memory databases, and the Todoist client against a `wiremock` server. One test checks the committed `features/fixtures/time-v3.db` opens with every row, and another pins the migration hashes. Two tests save and read a key in the real system keyring, one of them from a blocking task inside a Tokio runtime. `-- --ignored` runs them, because they need a running keyring or, for `opens_a_copy_of_real_data`, a folder named by `KNIPMES_REAL_COPY`. |
+| Rust unit | `cargo test --manifest-path src-tauri/Cargo.toml` | Plain Rust functions. Migrations, paths and the Tracker rules run against temporary folders and in-memory databases, and the Todoist client against a `wiremock` server. One test checks the committed `features/fixtures/time-v3.db` opens with every row, and another pins the migration hashes. Two tests save and read a key in the real system keyring, one of them from a blocking task inside a Tokio runtime. `-- --ignored` runs them, because they need a running keyring or, for `opens_a_copy_of_real_data`, a folder named by `TASKFLOW_REAL_COPY`. |
 | Frontend unit and component | `npm test` | Vitest in jsdom with `@testing-library/svelte`. `mockIPC` from `@tauri-apps/api/mocks` fakes the backend. |
 | End-to-end | `npm run test:e2e` | Gherkin scenarios in `features/` run by WebdriverIO and Cucumber against a debug build of the real app. The `@todoist` scenarios also need `.env.e2e`, described under End-to-end overrides. |
 
 - This project uses no Playwright, because Playwright can't drive a Tauri window on Linux.
-- `npm run test:e2e` first builds with `VITE_E2E=1 npm run tauri build -- --debug --no-bundle --features wdio --config src-tauri/tauri.wdio.json`. `VITE_E2E` makes `main.ts` import `@wdio/tauri-plugin`, and normal builds leave it out. Then it runs `GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts` against `src-tauri/target/debug/knipmes`.
+- `npm run test:e2e` first builds with `VITE_E2E=1 npm run tauri build -- --debug --no-bundle --features wdio --config src-tauri/tauri.wdio.json`. `VITE_E2E` makes `main.ts` import `@wdio/tauri-plugin`, and normal builds leave it out. Then it runs `GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts` against `src-tauri/target/debug/taskflow`.
 - `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver` are optional dependencies behind a `wdio` cargo feature, and `src/lib.rs` registers them under `#[cfg(feature = "wdio")]`. Cargo ignores `debug_assertions` in a `[target.'cfg()']` selector, so a release build would compile them without this.
 - `tauri.conf.json` enables only the `default` capability, which stops `capabilities/wdio.json` being applied. The e2e build merges `src-tauri/tauri.wdio.json`, which enables `default` and `wdio`. A release binary therefore carries no wdio permission strings.
 - WebdriverIO stays on 9.x, because `@wdio/tauri-service` 1.5.0 needs `webdriverio` ^9. Every `@wdio/*` package is pinned to ^9.32.0, and `@wdio/tauri-service` to ^1.5.0. The service uses the embedded driver, its default.
@@ -337,3 +350,6 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 16 October 2026. The dialog plugin stays for the import and export issue, and only the `.kdbx` code went. The clipboard plugin went with it, because Reports copies with the browser's own clipboard.
 - 16 October 2026. A test pins a hash of the migrations and a committed made-up database checks that a version-3 file opens with every row. Real data is never committed.
 - 16 October 2026. Removed code stays in git history, and Update stays an empty placeholder.
+- 18 October 2026. The app is called Taskflow and its identifier is `com.petrusjohannesmaas.taskflow`. This breaks the usual rule never to change an app's identifier, because the data folder follows it. The owner chose it, and `migration.rs` copies the old database and settings file across before the database opens, so nothing is lost.
+- 18 October 2026. The old data folder and the old keyring entry are left alone. Nothing in the app deletes them, and the install script only removes the launcher files it wrote itself.
+- 18 October 2026. A `wdio` build points the copy at `<dir>/legacy/`, so an end-to-end run can never copy the owner's real Knipmes data into its temporary folder. No scenario seeds that folder, so the copy is proved by Rust tests and by a by-hand check on the real data instead.
