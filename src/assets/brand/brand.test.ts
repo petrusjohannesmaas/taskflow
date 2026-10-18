@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,8 +8,19 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => readFileSync(resolve(here, path), 'utf8');
 
-describe.each(['wordmark.svg', 'k.svg'])('%s', (file) => {
-  const svg = read(`./${file}`);
+// The committed icon set, which `npm run tauri icon references/logo.png`
+// generates from the owner's logo file.
+const icon = (name: string) => resolve(here, '../../../src-tauri/icons', name);
+
+// A PNG keeps its width and height in the IHDR chunk, as two big-endian 32-bit
+// numbers at bytes 16 and 20, so no image library is needed to read them.
+const iconSize = (name: string) => {
+  const header = readFileSync(icon(name)).subarray(0, 24);
+  return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+};
+
+describe('wordmark.svg', () => {
+  const svg = read('./wordmark.svg');
 
   it('has a viewBox and path data', () => {
     expect(svg).toMatch(/<svg[^>]*viewBox="[\d.\s-]+"/);
@@ -24,15 +35,23 @@ describe.each(['wordmark.svg', 'k.svg'])('%s', (file) => {
   it('fills with currentColor so it follows the theme', () => {
     expect(svg).toMatch(/fill="currentColor"/);
   });
+
+  it('is labelled Taskflow', () => {
+    expect(svg).toMatch(/aria-label="Taskflow"/);
+  });
+
+  it('draws the two words as one path each, because they are two weights', () => {
+    expect(svg.match(/<path /g)).toHaveLength(2);
+  });
 });
 
-describe('app icon source', () => {
-  const svg = read('../../../src-tauri/app-icon.svg');
+describe('the icon set', () => {
+  it('has the sizes the launcher and the taskbar ask for', () => {
+    expect(existsSync(icon('32x32.png'))).toBe(true);
+    expect(existsSync(icon('128x128.png'))).toBe(true);
+  });
 
-  it('is a 1024 x 1024 white square with a black K outline', () => {
-    expect(svg).toMatch(/viewBox="0 0 1024 1024"/);
-    expect(svg).toMatch(/<rect[^>]*width="1024"[^>]*height="1024"[^>]*fill="#ffffff"/);
-    expect(svg).toMatch(/<path[^>]*fill="#000000"/);
-    expect(svg).not.toMatch(/<text|rx=/);
+  it('has a 512 x 512 source icon', () => {
+    expect(iconSize('icon.png')).toEqual({ width: 512, height: 512 });
   });
 });
