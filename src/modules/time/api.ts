@@ -59,10 +59,37 @@ export type TimeblockInput = {
   description: string;
 };
 
-export const listTimeblocks = () => call<Timeblock[]>('list_timeblocks');
+// The timeblocks of the days from `from` to `to`, both included.
+export const listTimeblocks = (from: string, to: string) => call<Timeblock[]>('list_timeblocks', { from, to });
 export const addTimeblock = (input: TimeblockInput) => call<Timeblock>('add_timeblock', { input });
 export const updateTimeblock = (id: number, input: TimeblockInput) => call<Timeblock>('update_timeblock', { id, input });
 export const deleteTimeblock = (id: number) => call('delete_timeblock', { id });
+
+// The live timer. `seconds` is the time it has run, and the screen counts on
+// from it. `start` is the time of day the run began, on `date`.
+export type TimerRun = {
+  description: string;
+  client_id: number;
+  activity_id: number;
+  date: string;
+  start: string;
+  paused: boolean;
+  seconds: number;
+};
+
+// Today, and the timer when there is one.
+export type TimerState = { today: string; timer: TimerRun | null };
+
+export type TimerInput = { description: string; client_id: number; activity_id: number };
+
+// `start` moves the run's own start, and is left alone when it is null.
+export type TimerChange = TimerInput & { start?: string | null };
+
+export const timerState = () => call<TimerState>('timer_state');
+export const startTimer = (input: TimerInput) => call<TimerRun>('start_timer', { input });
+export const pauseTimer = () => call<TimerRun>('pause_timer');
+export const stopTimer = () => call<Timeblock[]>('stop_timer');
+export const updateTimer = (update: TimerChange) => call<TimerRun>('update_timer', { update });
 
 // One timeblock of a report, as the backend sends it.
 export type ReportEntry = {

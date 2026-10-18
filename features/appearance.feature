@@ -28,7 +28,7 @@ Feature: Appearance settings
     And the active pill button and the chosen theme button use the accent colour
     And a focus ring uses the accent colour
     When I press "Escape" 1 time
-    Then the selected menu item's icon is in the accent colour
+    Then the "Time" screen is open on "Tasks"
 
   Scenario: Theme and accent survive a restart
     When I open Settings, Appearance

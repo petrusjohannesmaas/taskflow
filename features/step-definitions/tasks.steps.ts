@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { menuItem, MENU, setValue, typeInto } from './helpers';
+import { openScreen, setValue, typeInto } from './helpers';
 import { createInboxTask, findInboxTask, inboxTasks, localDue } from './todoist';
 
 const TITLE = 'input[aria-label="Title"]';
@@ -42,22 +42,17 @@ async function waitForTasksScreen() {
 }
 
 When('I open Tasks', async () => {
-  // From a module screen, go back to the main menu first.
-  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Time')).click();
+  await openScreen('Tasks');
   await waitForTasksScreen();
 });
 
 When('I open Tasks again', async () => {
-  await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Time')).click();
+  await openScreen('Tasks');
   await waitForTasksScreen();
 });
 
 Given('the Todoist key from .env.e2e is saved in Settings, API Keys', async () => {
-  await (await menuItem('Settings')).click();
+  await openScreen('Settings');
   await $('nav[aria-label="Sub-features"] button[aria-label="API Keys"]').click();
   await typeInto($('input[aria-label="Todoist API key"]'), process.env.TODOIST_API_KEY ?? '');
   await button('Save').click();

@@ -1,14 +1,13 @@
 # Knipmes
 
-A desktop application with handy utilities and developer tools for everyday use.
+A desktop application for tracking time and the routines around it.
 
 🚧 Work in progress.
 
-## V1 Modules
-Time
-Passwords
-Design
-Processes
-Databases
-Settings
-Quit
+## What is in it
+- **Time**: Tasks, Routines, Tracker and Reports.
+- **Settings**: Appearance, API Keys and Update.
+
+One pill of icons moves through the four Time screens and on to a gear, which
+opens Settings. Settings has a Back button, so Escape or Backspace returns to
+the Time screen you left.

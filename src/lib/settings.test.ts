@@ -44,6 +44,18 @@ describe('settings', () => {
     expect(settings.accent).toBe('blue');
   });
 
+  // A settings file written before the removed modules is left alone, with keys
+  // nothing reads any more. Loading reads only the theme and the accent.
+  it('ignores a leftover key nothing reads any more', async () => {
+    fakeStore({ theme: 'light', accent: 'teal', vaultPath: '/home/me/Passwords.kdbx' });
+    await settings.load();
+
+    expect(settings.theme).toBe('light');
+    expect(settings.accent).toBe('teal');
+    expect(root.dataset.theme).toBe('light');
+    expect(accentVar()).toBe('#2190a4');
+  });
+
   it('switches the theme immediately and saves it', async () => {
     const store = fakeStore();
     await settings.load();

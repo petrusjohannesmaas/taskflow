@@ -13,7 +13,7 @@ pub enum ErrorKind {
     Network,
     /// The request itself is wrong, such as an empty name.
     Invalid,
-    /// The keyring, the database, the disk or the clipboard failed.
+    /// The keyring, the database or the disk failed.
     Storage,
 }
 

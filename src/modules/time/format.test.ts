@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, formatDuration, longDate, minutesBetween, todayIso } from './format';
+import { addDays, formatClock, formatDuration, longDate, minutesBetween, minutesOfDay, todayIso } from './format';
 
 describe('formatDuration', () => {
   it('writes minutes alone, whole hours alone, and both together', () => {
@@ -17,6 +17,30 @@ describe('formatDuration', () => {
 
   it('writes nothing worse than 0 min for zero', () => {
     expect(formatDuration(0)).toBe('0 min');
+  });
+});
+
+describe('formatClock', () => {
+  it('writes the counter as HH:MM:SS', () => {
+    expect(formatClock(0)).toBe('00:00:00');
+    expect(formatClock(1)).toBe('00:00:01');
+    expect(formatClock(61)).toBe('00:01:01');
+    expect(formatClock(3600)).toBe('01:00:00');
+    expect(formatClock(8145)).toBe('02:15:45');
+    expect(formatClock(360_000)).toBe('100:00:00');
+  });
+
+  it('drops the fraction of a second and never counts backwards', () => {
+    expect(formatClock(90.7)).toBe('00:01:30');
+    expect(formatClock(-5)).toBe('00:00:00');
+  });
+});
+
+describe('minutesOfDay', () => {
+  it('counts the minutes since midnight', () => {
+    expect(minutesOfDay(new Date(2026, 9, 14, 0, 0))).toBe(0);
+    expect(minutesOfDay(new Date(2026, 9, 14, 9, 7))).toBe(547);
+    expect(minutesOfDay(new Date(2026, 9, 14, 23, 59))).toBe(1439);
   });
 });
 

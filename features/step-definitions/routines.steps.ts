@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { backend, menuItem, MENU } from './helpers';
+import { backend, openScreen } from './helpers';
 
 const DATE = '[data-testid="routine-date"]';
 const WEEKEND = "It's weekend, enjoy your family time.";
@@ -32,10 +32,7 @@ Given('the {string} window has the items {string} and {string}', async (window: 
 });
 
 async function openRoutines() {
-  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Time')).click();
-  await $('nav[aria-label="Sub-features"] button[aria-label="Routines"]').click();
+  await openScreen('Routines');
   await $(DATE).waitForDisplayed({ timeout: 10_000 });
 }
 
@@ -199,11 +196,52 @@ Then('the removal confirmation names {string}', async (title: string) => {
   await expect($(DIALOG)).toHaveText(expect.stringContaining(`Remove "${title}"?`));
 });
 
+// The titles the window actually shows, which is what a scenario reads the
+// screen with. A window with no items shows the empty line instead.
+Then('the {string} window shows only {string}', async (window: string, title: string) => {
+  await section(window).waitForDisplayed({ timeout: 10_000 });
+  await browser.waitUntil(
+    async () => (await section(window).getText()).includes(title),
+    { timeout: 10_000, timeoutMsg: `The "${window}" window did not show "${title}"` },
+  );
+});
+
 Then('the {string} window lists {string}', async (window: string, titles: string) => {
   await browser.waitUntil(async () => (await titlesIn(window)).join(', ') === titles, {
     timeout: 10_000,
     timeoutMsg: `The "${window}" window did not list "${titles}"`,
   });
+});
+
+// Every item in every window, as "window | title", compared with the table
+// whole, so a missing item and an extra one both fail. A window with no items
+// has no row. The first table row is the header.
+Then('Routines lists exactly these items', async (table: { raw: () => string[][] }) => {
+  const expected = table
+    .raw()
+    .slice(1)
+    .map(([window, title]) => `${windowKey(window)} | ${title}`)
+    .sort();
+  const read = async () => {
+    const found: string[] = [];
+    for (const window of await $$('//section[@data-window]')) {
+      const key = await window.getAttribute('data-window');
+      for (const span of await window.$$('.//li/span[1]')) found.push(`${key} | ${await span.getText()}`);
+    }
+    return found.sort();
+  };
+  await $('[data-window]').waitForDisplayed({ timeout: 10_000 });
+  let shown: string[] = [];
+  await browser.waitUntil(
+    async () => {
+      shown = await read();
+      return JSON.stringify(shown) === JSON.stringify(expected);
+    },
+    {
+      timeout: 10_000,
+      timeoutMsg: () => `Routines listed these items, not the expected ones:\n${shown.join('\n')}`,
+    },
+  );
 });
 
 Then('the {string} window shows {string}', async (window: string, text: string) => {

@@ -4,19 +4,15 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 import App from './App.svelte';
 import { navigation } from './lib/navigation.svelte';
 
-let calls: string[];
-
 beforeEach(() => {
-  // Module state outlives each render, so start every test on the main menu
-  // with Time selected.
+  // Module state outlives each render, so start every test on Tasks.
   navigation.back();
-  navigation.select(0);
-  calls = [];
+  navigation.selectSubFeature(0);
   mockIPC((cmd) => {
-    calls.push(cmd);
-    if (cmd === 'plugin:app|version') return '0.1.0';
-    // Opening Time opens Tasks, which lists the Inbox, so it needs a list and not `null`.
-    return cmd === 'list_tasks' ? [] : null;
+    // Opening Tasks lists the Inbox, so it needs a list and not `null`.
+    if (cmd === 'list_tasks') return [];
+    if (cmd === 'todoist_key_status') return { saved: false };
+    return null;
   });
 });
 
@@ -25,151 +21,213 @@ afterEach(() => {
 });
 
 const press = (key: string, target: Element | Window = window) => fireEvent.keyDown(target, { key });
-// Scoped to the main menu: while a module screen fades out, its pill's active
-// button is still in the DOM.
-const selected = () =>
-  within(screen.getByRole('navigation', { name: 'Main menu' }))
-    .getAllByRole('button')
-    .find((b) => b.getAttribute('aria-current') === 'true');
-const menu = () => screen.queryByRole('navigation', { name: 'Main menu' });
-const moduleTitle = () => screen.queryByRole('heading', { level: 1 })?.textContent?.trim();
+const pill = () => screen.getByRole('navigation', { name: 'Sub-features' });
+const pillButtons = () => within(pill()).getAllByRole('button');
+const gear = () => screen.queryByRole('button', { name: 'Settings' });
+const title = () => screen.queryByRole('heading', { level: 1 })?.textContent?.trim();
+const activePillButton = () => pillButtons().find((b) => b.getAttribute('aria-current') === 'true');
+const settingsOpen = () => title() === 'Settings';
 
-describe('main menu keyboard', () => {
-  it('moves the menu selection with Down and Up', async () => {
+async function openSettings() {
+  await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await vi.waitFor(() => expect(settingsOpen()).toBe(true));
+}
+
+describe('the app starts on Tasks', () => {
+  it('shows the Tasks screen with the Time title', async () => {
     render(App);
 
-    await press('ArrowDown');
-    await press('ArrowDown');
-    expect(selected()?.textContent?.trim()).toBe('Design');
-
-    await press('ArrowUp');
-    expect(selected()?.textContent?.trim()).toBe('Passwords');
+    expect(title()).toBe('Time');
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tasks');
+    await vi.waitFor(() => expect(screen.getByTestId('sub-feature')).toBeTruthy());
   });
 
-  it('closes the app when Enter is pressed on Quit', async () => {
+  it('shows no main menu, no hero image and no Back button', () => {
     render(App);
 
-    await press('ArrowUp');
-    expect(selected()?.textContent?.trim()).toBe('Quit');
-
-    await press('Enter');
-    await vi.waitFor(() => expect(calls).toContain('plugin:app|exit'));
-  });
-});
-
-describe('opening a module', () => {
-  it('opens the selected module with Enter', async () => {
-    render(App);
-
-    await press('ArrowDown');
-    await press('Enter');
-    await vi.waitFor(() => expect(menu()).toBeNull());
-    expect(moduleTitle()).toBe('Passwords');
-  });
-
-  it('opens a module when its menu item is clicked', async () => {
-    render(App);
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Processes' }));
-    await vi.waitFor(() => expect(menu()).toBeNull());
-    expect(moduleTitle()).toBe('Processes');
-  });
-
-  it('shows a back button and the title, with no hero image', async () => {
-    render(App);
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Design' }));
-    await vi.waitFor(() => expect(menu()).toBeNull());
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
-    expect(moduleTitle()).toBe('Design');
+    expect(screen.queryByRole('navigation', { name: 'Main menu' })).toBeNull();
     expect(screen.queryByTestId('hero')).toBeNull();
-  });
-
-  it('opens on the first sub-feature, showing its empty state', async () => {
-    render(App);
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Design' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Colour Picker' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Colour Picker' }).getAttribute('aria-current')).toBe('true');
-  });
-
-  it('moves through the sub-features with Down and Up', async () => {
-    render(App);
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Passwords' }));
-    await press('ArrowDown');
-    expect(await screen.findByRole('heading', { level: 2, name: 'Generator' })).toBeTruthy();
-    await press('ArrowUp');
-    await press('ArrowUp');
-    expect(await screen.findByRole('heading', { level: 2, name: 'TOTP' })).toBeTruthy();
-  });
-
-  it('switches sub-feature when a pill button is clicked', async () => {
-    render(App);
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Update' })).toBeTruthy();
-  });
-
-  it('ignores Up and Down for the menu while a module is open', async () => {
-    render(App);
-
-    await press('Enter');
-    await press('ArrowDown');
-    await press('Escape');
-    await vi.waitFor(() => expect(menu()).not.toBeNull());
-    expect(selected()?.textContent?.trim()).toBe('Time');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 });
 
-describe('keys inside a module', () => {
-  it('leaves Enter to the focused control, so buttons in a module still work', async () => {
+describe('the Time pill', () => {
+  it('lists the four Time icons and then the gear', () => {
     render(App);
 
-    await press('Enter');
-    await vi.waitFor(() => expect(menu()).toBeNull());
-    const back = screen.getByRole('button', { name: 'Back' });
-    back.focus();
+    expect(pillButtons().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Tasks',
+      'Routines',
+      'Tracker',
+      'Reports',
+      'Settings',
+    ]);
+  });
 
-    const notCancelled = await fireEvent.keyDown(back, { key: 'Enter' });
-    expect(notCancelled).toBe(true);
+  it('moves through the four icons with Down, and back with Up', async () => {
+    render(App);
+
+    for (const name of ['Routines', 'Tracker', 'Reports']) {
+      await press('ArrowDown');
+      expect(activePillButton()?.getAttribute('aria-label')).toBe(name);
+    }
+
+    await press('ArrowUp');
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
+  });
+
+  it('switches screen when a pill button is clicked', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Tracker' }));
+    await vi.waitFor(() => expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker'));
+  });
+
+  it('focuses the gear when Down arrives there from Reports', async () => {
+    render(App);
+
+    await press('ArrowDown');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    await press('ArrowDown');
+
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Settings');
+    expect(document.activeElement).toBe(gear());
+    // The screen behind it does not change.
+    expect(title()).toBe('Time');
+  });
+
+  it('focuses the gear when Up arrives there from Tasks', async () => {
+    render(App);
+
+    await press('ArrowUp');
+
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Settings');
+    expect(document.activeElement).toBe(gear());
+  });
+
+  it('comes back to Tasks on the next Down from the gear', async () => {
+    render(App);
+
+    await press('ArrowUp');
+    await press('ArrowDown');
+
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tasks');
+    expect(document.activeElement).not.toBe(gear());
+  });
+
+  it('opens Settings when the gear is pressed with Enter', async () => {
+    render(App);
+
+    await press('ArrowUp');
+    await fireEvent.click(gear()!);
+
+    await vi.waitFor(() => expect(settingsOpen()).toBe(true));
+  });
+
+  it('opens Settings when the gear is clicked', async () => {
+    render(App);
+
+    await openSettings();
+
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Appearance');
   });
 });
 
-describe('going back', () => {
-  it.each(['Escape', 'Backspace'])('returns to the menu on %s, with the module selected', async (key) => {
+describe('Settings', () => {
+  it('shows its own three icons and a Back button', async () => {
     render(App);
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Databases' }));
-    await vi.waitFor(() => expect(menu()).toBeNull());
+    await openSettings();
+
+    expect(pillButtons().map((b) => b.getAttribute('aria-label'))).toEqual(['Appearance', 'API Keys', 'Update']);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(title()).toBe('Settings');
+  });
+
+  it('moves through the three icons with Down, wrapping at the ends', async () => {
+    render(App);
+
+    await openSettings();
+    for (const name of ['API Keys', 'Update', 'Appearance']) {
+      await press('ArrowDown');
+      expect(activePillButton()?.getAttribute('aria-label')).toBe(name);
+    }
+  });
+
+  it('returns to the Time screen the user left from Back', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Tracker' }));
+    await openSettings();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await vi.waitFor(() => expect(title()).toBe('Time'));
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
+  });
+
+  it.each(['Escape', 'Backspace'])('returns to the Time screen on %s', async (key) => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Tracker' }));
+    await openSettings();
     await press(key);
-    await vi.waitFor(() => expect(menu()).not.toBeNull());
-    expect(selected()?.textContent?.trim()).toBe('Databases');
-  });
 
-  it('returns to the menu from the back button', async () => {
+    await vi.waitFor(() => expect(title()).toBe('Time'));
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
+  });
+});
+
+describe('keys inside a field', () => {
+  it.each(['Escape', 'Backspace'])('stays in Settings when %s is pressed in a text field', async (key) => {
     render(App);
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    await vi.waitFor(() => expect(menu()).not.toBeNull());
-    expect(selected()?.textContent?.trim()).toBe('Settings');
-  });
-
-  it.each(['Escape', 'Backspace'])('stays in the module when %s is pressed in a text field', async (key) => {
-    render(App);
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Time' }));
-    await vi.waitFor(() => expect(menu()).toBeNull());
+    await openSettings();
     const field = document.createElement('input');
     document.body.append(field);
     field.focus();
 
     await press(key, field);
-    expect(menu()).toBeNull();
-    expect(moduleTitle()).toBe('Time');
+    expect(settingsOpen()).toBe(true);
+    expect(title()).toBe('Settings');
     field.remove();
+  });
+});
+
+describe('keys on a Time screen', () => {
+  it.each(['Escape', 'Backspace'])('does nothing on %s outside a field', async (key) => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Tracker' }));
+    const notCancelled = await press(key);
+
+    expect(notCancelled).toBe(true);
+    expect(title()).toBe('Time');
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  });
+
+  it('leaves Enter to the focused control, so it reaches the gear', async () => {
+    render(App);
+
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(gear());
+    // Not cancelled, so the browser presses the focused button itself. jsdom
+    // runs no activation behaviour, so the click is covered by the pill's test.
+    const notCancelled = await press('Enter', gear()!);
+    expect(notCancelled).toBe(true);
+    expect(settingsOpen()).toBe(false);
+  });
+});
+
+describe('there is no Quit control', () => {
+  it('offers nothing to quit the app', () => {
+    render(App);
+
+    for (const button of screen.getAllByRole('button')) {
+      expect(button.textContent?.trim()).not.toBe('Quit');
+      expect(button.getAttribute('aria-label')).not.toBe('Quit');
+    }
   });
 });
 
@@ -183,7 +241,8 @@ describe('screen transitions', () => {
     const animate = vi.spyOn(Element.prototype, 'animate');
     render(App);
 
-    await press('Enter');
+    await press('ArrowUp');
+    await fireEvent.click(gear()!);
     await vi.waitFor(() => expect(durations(animate).length).toBeGreaterThan(0));
     expect(new Set(durations(animate))).toEqual(new Set([150]));
   });
@@ -198,8 +257,9 @@ describe('screen transitions', () => {
     const animate = vi.spyOn(Element.prototype, 'animate');
     render(App);
 
-    await press('Enter');
-    await vi.waitFor(() => expect(menu()).toBeNull());
+    await press('ArrowUp');
+    await fireEvent.click(gear()!);
+    await vi.waitFor(() => expect(settingsOpen()).toBe(true));
     expect(durations(animate)).toEqual([]);
   });
 });

@@ -55,6 +55,21 @@ pub const MIGRATIONS: &[&str] = &[
          state TEXT NOT NULL CHECK (state IN ('ticked', 'crossed')),
          PRIMARY KEY (item_id, day)
      );",
+    // 3. The live timer. At most one row, so the timer is the row and no id is
+    // needed. The times are local `YYYY-MM-DDTHH:MM:SS` with no time zone, like
+    // the timeblocks. `paused_at` is set while the timer is paused, and
+    // `paused_seconds` adds up the finished pauses. The two ids are foreign keys
+    // with no cascade, so the delete commands refuse a row the timer is using
+    // before SQLite would.
+    "CREATE TABLE timer (
+         id INTEGER PRIMARY KEY CHECK (id = 1),
+         client_id INTEGER NOT NULL REFERENCES clients (id),
+         activity_id INTEGER NOT NULL REFERENCES activities (id),
+         description TEXT NOT NULL,
+         started_at TEXT NOT NULL,
+         paused_at TEXT,
+         paused_seconds INTEGER NOT NULL DEFAULT 0
+     );",
 ];
 
 /// The shared database, or the reason it could not be opened.
@@ -301,5 +316,322 @@ mod tests {
         let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
         assert_eq!(version(&backup), 1);
         assert!(!has_table(&backup, "routine_items"));
+    }
+
+    #[test]
+    fn the_timer_migration_keeps_the_timeblocks_and_adds_the_timer_table() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("knipmes.db");
+        let before_timer = &MIGRATIONS[..2];
+        let connection = open_with(&path, before_timer).unwrap();
+        connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
+        connection.execute("INSERT INTO activities (name, name_key) VALUES ('Design', 'design')", []).unwrap();
+        connection
+            .execute(
+                "INSERT INTO timeblocks (client_id, activity_id, date, start_time, end_time, description)
+                 VALUES (1, 1, '2026-10-10', '09:00', '10:00', 'Notes')",
+                [],
+            )
+            .unwrap();
+        drop(connection);
+
+        let connection = open_with(&path, MIGRATIONS).unwrap();
+
+        assert!(has_table(&connection, "timer"));
+        let description: String =
+            connection.query_row("SELECT description FROM timeblocks WHERE id = 1", [], |row| row.get(0)).unwrap();
+        assert_eq!(description, "Notes");
+        let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
+        assert_eq!(version(&backup), 2);
+        assert!(!has_table(&backup, "timer"));
+    }
+
+    /// FNV-1a over 64 bits, so the guard below needs no new dependency. A hash
+    /// only has to notice a change, not resist one.
+    fn fnv1a64(text: &str) -> u64 {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in text.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x100_0000_01b3);
+        }
+        hash
+    }
+
+    /// The hash of each migration as it is today. An app that runs against a
+    /// live database may not remove, reorder or edit one, so a change to any of
+    /// these fails the test and asks for a new migration instead.
+    const MIGRATION_HASHES: [u64; 3] =
+        [0x2439_d197_a2d9_9a17, 0xb479_d0f7_b2a3_4eda, 0x9cec_2c80_d521_0a48];
+
+    /// The guard. The first three migrations are pinned, so a list passes when
+    /// it starts with those three, unchanged and in order, and then holds any
+    /// number of others. It returns what is wrong with a list that fails.
+    fn check_pinned_migrations(migrations: &[&str]) -> Result<(), String> {
+        if migrations.len() < MIGRATION_HASHES.len() {
+            return Err(format!(
+                "only {} migrations, and the first {} are pinned; add a new one instead of removing one",
+                migrations.len(),
+                MIGRATION_HASHES.len()
+            ));
+        }
+        for (index, (sql, expected)) in migrations.iter().zip(MIGRATION_HASHES).enumerate() {
+            if fnv1a64(sql) != expected {
+                return Err(format!("migration {} changed; add a new one instead", index + 1));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn existing_migrations_are_unchanged() {
+        check_pinned_migrations(MIGRATIONS).unwrap();
+    }
+
+    #[test]
+    fn the_guard_passes_the_three_pinned_migrations_followed_by_any_number_of_others() {
+        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        check_pinned_migrations(&list).unwrap();
+        for extra in ["CREATE TABLE added_later (id INTEGER PRIMARY KEY);", "ALTER TABLE added_later ADD COLUMN note TEXT;"] {
+            list.push(extra);
+            check_pinned_migrations(&list).unwrap();
+        }
+        assert_eq!(list.len(), 5);
+    }
+
+    #[test]
+    fn the_guard_fails_when_one_of_the_three_is_removed() {
+        for removed in 0..3 {
+            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+            list.remove(removed);
+            assert!(check_pinned_migrations(&list).is_err(), "removing migration {} passed", removed + 1);
+            // A later migration does not make up for the missing one.
+            list.push("CREATE TABLE added_later (id INTEGER PRIMARY KEY);");
+            assert!(check_pinned_migrations(&list).is_err(), "removing migration {} passed after an addition", removed + 1);
+        }
+    }
+
+    #[test]
+    fn the_guard_fails_when_one_of_the_three_is_swapped_with_another() {
+        // Two of the three change places.
+        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        list.swap(0, 1);
+        assert!(check_pinned_migrations(&list).is_err());
+        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        list.swap(1, 2);
+        assert!(check_pinned_migrations(&list).is_err());
+
+        // One of the three is replaced by a different migration.
+        for replaced in 0..3 {
+            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+            list[replaced] = "CREATE TABLE added_later (id INTEGER PRIMARY KEY);";
+            assert!(check_pinned_migrations(&list).is_err(), "replacing migration {} passed", replaced + 1);
+        }
+    }
+
+    #[test]
+    fn the_guard_fails_when_one_of_the_three_is_edited() {
+        for edited in 0..3 {
+            let changed = format!("{} ", MIGRATIONS[edited]);
+            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+            list[edited] = &changed;
+            assert!(check_pinned_migrations(&list).is_err(), "editing migration {} passed", edited + 1);
+        }
+    }
+
+    #[test]
+    fn the_committed_fixture_opens_with_every_row() {
+        // The committed file is read-only here: it is copied first, so a run
+        // can never change what the next run reads.
+        let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/fixtures/time-v3.db");
+        assert!(committed.exists(), "{} is missing", committed.display());
+
+        let dir = tempdir().unwrap();
+        let copy = dir.path().join("knipmes.db");
+        std::fs::copy(&committed, &copy).unwrap();
+
+        let connection = open_with(&copy, MIGRATIONS).unwrap();
+        assert_eq!(version(&connection), 3);
+
+        // Every row of every table, compared to the values that
+        // `examples/make_time_fixture.rs` inserts. A changed name, date, time,
+        // position or link between rows fails here, not only a changed count.
+        fn all<T>(
+            connection: &Connection,
+            sql: &str,
+            read: impl Fn(&rusqlite::Row) -> rusqlite::Result<T>,
+        ) -> Vec<T> {
+            connection.prepare(sql).unwrap().query_map([], read).unwrap().collect::<Result<_, _>>().unwrap()
+        }
+        let s = |text: &str| text.to_string();
+
+        let clients = all(&connection, "SELECT id, name, name_key FROM clients ORDER BY id", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        });
+        assert_eq!(
+            clients,
+            vec![(1, s("Larchmont Studio"), s("larchmont studio")), (2, s("Fairbanks Bakery"), s("fairbanks bakery"))]
+        );
+
+        let activities = all(&connection, "SELECT id, name, name_key FROM activities ORDER BY id", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        });
+        assert_eq!(
+            activities,
+            vec![
+                (1, s("Writing"), s("writing")),
+                (2, s("Proofreading"), s("proofreading")),
+                (3, s("Bookkeeping"), s("bookkeeping")),
+            ]
+        );
+
+        // The id, the client, the activity, the date, the times and the description.
+        let timeblocks = all(
+            &connection,
+            "SELECT id, client_id, activity_id, date, start_time, end_time, description FROM timeblocks ORDER BY id",
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            },
+        );
+        let expected_timeblocks: Vec<(i64, i64, i64, String, String, String, String)> = [
+            (1, 1, 1, "2026-10-12", "09:00", "11:00", "Chapter one, first pass"),
+            (2, 1, 2, "2026-10-12", "13:00", "14:30", "Reading proofs"),
+            (3, 1, 1, "2026-10-13", "10:00", "12:30", "Chapter two"),
+            (4, 2, 3, "2026-10-13", "09:30", "10:15", "Quarterly entries"),
+            (5, 1, 1, "2026-10-14", "08:30", "11:00", "Chapter three"),
+            (6, 2, 3, "2026-10-14", "14:00", "15:30", "Invoices"),
+            (7, 1, 2, "2026-10-15", "16:00", "17:45", "Proofnotes"),
+            (8, 2, 3, "2026-10-16", "09:00", "10:00", "Receipts"),
+            (9, 1, 1, "2026-10-17", "11:00", "13:00", "Weekend writing"),
+        ]
+        .iter()
+        .map(|(id, client, activity, date, start, end, text)| (*id, *client, *activity, s(date), s(start), s(end), s(text)))
+        .collect();
+        assert_eq!(timeblocks, expected_timeblocks);
+
+        // No item has ended, so every end_day is empty.
+        let items = all(&connection, "SELECT id, slot, first_day, end_day FROM routine_items ORDER BY id", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, Option<String>>(3)?))
+        });
+        assert_eq!(
+            items,
+            vec![
+                (1, s("morning_routine"), s("2026-10-12"), None),
+                (2, s("evening"), s("2026-10-12"), None),
+                (3, s("lunch_routine"), s("2026-10-12"), None),
+                (4, s("evening"), s("2026-10-12"), None),
+            ]
+        );
+
+        // Four items and one rename on the Wednesday, so five titles.
+        let titles = all(
+            &connection,
+            "SELECT item_id, from_day, title FROM routine_titles ORDER BY item_id, from_day",
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)),
+        );
+        assert_eq!(
+            titles,
+            vec![
+                (1, s("2026-10-12"), s("Read the chapter")),
+                (1, s("2026-10-14"), s("Write the chapter")),
+                (2, s("2026-10-12"), s("Plan tomorrow")),
+                (3, s("2026-10-12"), s("Walk the dog")),
+                (4, s("2026-10-12"), s("Pack the bag")),
+            ]
+        );
+
+        let states = all(&connection, "SELECT item_id, day, state FROM routine_states ORDER BY item_id, day", |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        });
+        assert_eq!(states, vec![(1, s("2026-10-14"), s("ticked")), (3, s("2026-10-14"), s("crossed"))]);
+
+        // The live timer is the one table the fixture leaves empty.
+        let timer: i64 = connection.query_row("SELECT count(*) FROM timer", [], |row| row.get(0)).unwrap();
+        assert_eq!(timer, 0);
+    }
+
+    /// The data folder the app itself uses. A copy test must never touch it.
+    const LIVE_DATA_DIR: &str = ".local/share/com.petrusjohannesmaas.knipmes";
+
+    /// Opens a copy of a real data folder and checks it against the snapshot's
+    /// manifest. Ignored, because it needs a folder the machine owns:
+    ///
+    /// ```text
+    /// KNIPMES_REAL_COPY=<folder> cargo test --manifest-path src-tauri/Cargo.toml \
+    ///     -- --ignored opens_a_copy_of_real_data
+    /// ```
+    ///
+    /// It refuses a path inside the live folder, so a mistake cannot change the
+    /// data the owner works with.
+    #[test]
+    #[ignore = "needs a copy of a real data folder in KNIPMES_REAL_COPY"]
+    fn opens_a_copy_of_real_data() {
+        let Some(folder) = std::env::var_os("KNIPMES_REAL_COPY") else {
+            panic!("KNIPMES_REAL_COPY must name a copy of a real data folder");
+        };
+        let folder = PathBuf::from(folder);
+
+        let home = std::env::var_os("HOME").expect("HOME must be set");
+        let live = Path::new(&home).join(LIVE_DATA_DIR);
+        assert!(
+            !folder.starts_with(&live),
+            "{} is inside the live data folder, so the test refuses it",
+            folder.display()
+        );
+
+        let database = folder.join("knipmes.db");
+        assert!(database.exists(), "{} does not exist", database.display());
+
+        let connection = open_with(&database, MIGRATIONS).unwrap();
+        assert_eq!(version(&connection), MIGRATIONS.len() as i64);
+
+        // Every table holds rows, or holds none because the table is the live
+        // timer and no run is going.
+        let tables: Vec<String> = connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        for expected in ["clients", "activities", "timeblocks", "routine_items", "routine_titles", "routine_states", "timer"] {
+            assert!(tables.contains(&expected.to_string()), "the {expected} table is missing");
+        }
+
+        // The names the owner uses are never read back here, so a failing test
+        // names a table and a count, never a client or a task.
+        for table in tables.iter().filter(|t| t.as_str() != "timer") {
+            let rows: i64 = connection
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0))
+                .unwrap();
+            println!("{table}: {rows} rows");
+        }
+    }
+
+    #[test]
+    fn the_timer_table_holds_at_most_one_row() {
+        let connection = open_memory();
+        connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
+        connection.execute("INSERT INTO activities (name, name_key) VALUES ('Design', 'design')", []).unwrap();
+        connection
+            .execute(
+                "INSERT INTO timer (client_id, activity_id, description, started_at) VALUES (1, 1, 'First', '2026-10-14T09:00:00')",
+                [],
+            )
+            .unwrap();
+
+        let second = connection.execute(
+            "INSERT INTO timer (client_id, activity_id, description, started_at) VALUES (1, 1, 'Second', '2026-10-14T10:00:00')",
+            [],
+        );
+
+        assert!(second.is_err());
     }
 }

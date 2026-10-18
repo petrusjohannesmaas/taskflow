@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { menuItem, resolveColour, settle } from './helpers';
+import { openScreen, resolveColour, settle } from './helpers';
 
 const THEMES = '[role="group"][aria-labelledby="theme-label"]';
 const ACCENTS = '[role="group"][aria-labelledby="accent-label"]';
@@ -16,12 +16,12 @@ Given('no settings are saved', async () => {
 });
 
 When('I open Settings, Appearance', async () => {
-  await (await menuItem('Settings')).click();
+  await openScreen('Settings');
   await $(THEMES).waitForDisplayed({ timeout: 5_000 });
 });
 
-// A choice is complete once the backend store holds it. A person can't quit
-// within the milliseconds a save takes, but a test can.
+// A choice is complete once the backend store holds it. A person cannot save and
+// close within the milliseconds a save takes, but a test can.
 async function waitUntilSaved(key: 'theme' | 'accent', value: string) {
   await browser.waitUntil(
     async () => {

@@ -8,10 +8,9 @@ const key = (key: string, target: EventTarget = document.body) => {
 };
 
 describe('keyAction', () => {
-  it('maps Up, Down and Enter to navigation actions', () => {
+  it('maps Up and Down to navigation actions', () => {
     expect(keyAction(key('ArrowUp'))).toBe('up');
     expect(keyAction(key('ArrowDown'))).toBe('down');
-    expect(keyAction(key('Enter'))).toBe('enter');
   });
 
   it('maps Escape and Backspace to back', () => {
@@ -37,6 +36,10 @@ describe('keyAction', () => {
     expect(keyAction(key('Escape', field))).toBeNull();
     expect(keyAction(key('Backspace', field))).toBeNull();
     field.remove();
+  });
+
+  it('leaves Enter to the focused control', () => {
+    expect(keyAction(key('Enter'))).toBeNull();
   });
 
   it('ignores other keys', () => {

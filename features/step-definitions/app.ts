@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // The Tauri service launches the app once per run, and reloadSession() can't
-// relaunch it, because the WebDriver server lives inside the app. Scenarios
-// that close or restart the app launch it again here. wdio.conf.ts stops these
+// relaunch it, because the WebDriver server lives inside the app. A scenario
+// that restarts the app launches it again here. wdio.conf.ts stops these
 // processes when the run ends.
 export const APP_BINARY = './src-tauri/target/debug/knipmes';
 export const EMBEDDED_PORT = 4445;
@@ -37,7 +37,7 @@ export async function appIsClosed(): Promise<boolean> {
   return !(await serverUp());
 }
 
-export async function waitForAppToClose(timeout = 5_000) {
+async function waitForAppToClose(timeout = 5_000) {
   await waitFor(appIsClosed, 'the app to close', timeout);
 }
 

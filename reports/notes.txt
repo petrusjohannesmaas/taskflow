@@ -1,8 +1,5 @@
 DEFERRED
 - 9 October 2026 | #1 | Should Up and Down wrap around at the ends of a list, or stop? | Default: wrap around.
-- 9 October 2026 | #1 | What should Escape and Backspace do on the main menu? | Default: nothing.
-- 9 October 2026 | #1 | What is the narrowest window the layout must support? | Default: 640 × 480, with the hero shrinking first.
-- 9 October 2026 | #1 | Should the menu panel be solid, or translucent over the hero? | Default: solid, in libadwaita's sidebar colour.
 - 9 October 2026 | #1 | Which control should the theme selector use? | Default: segmented buttons, one per theme.
 - 10 October 2026 | #12 | Should saving the Todoist key check it with Todoist first? | Default: no. A bad key shows when Tasks loads.
 - 10 October 2026 | #12 | Should every delete ask for confirmation? | Default: yes, once, for tasks, timeblocks, clients and activities.
@@ -19,18 +16,43 @@ DEFERRED
 - 11 October 2026 | #23 | How do the item states look? | Default: two buttons per item, Tick and Cross out. Ticked shows a check mark and crossed out shows the title struck through.
 - 11 October 2026 | #23 | Is there a limit on how far the day switcher goes? | Default: none.
 - 11 October 2026 | #23 | Should the day switcher ignore presses while a day is loading? | Default: no. Two quick presses both move from the day on screen, and a late load can replace a newer one.
-- 13 October 2026 | #30 | Should the passphrase number be zero-padded to two digits? | Default: no, it stays 0 to 99.
-- 13 October 2026 | #30 | Should the Generator's number boxes stop values outside the slider range? | Default: no, Rust keeps the final say.
+- 14 October 2026 | #39 | Which hours does the week calendar show? | Default: the whole day, 00:00 to 24:00, in a scrollable column.
+- 14 October 2026 | #39 | How does the week label read on another week, and does it take you back to this week? | Default: the date range and the week number, and clicking it returns to this week.
+- 14 October 2026 | #39 | How far does the week navigator go? | Default: any week, with no limit either way.
+- 14 October 2026 | #39 | Does the calendar move to a new day while the app is open? | Default: no, it stays on the week on screen until you go back to this week.
+- 14 October 2026 | #39 | What does the live counter look like? | Default: HH:MM:SS.
+- 14 October 2026 | #39 | Which days does the list view show when a day has no timeblocks? | Default: only days that have timeblocks, and "No timeblocks this week." when there are none.
+- 14 October 2026 | #39 | Does the list view show the live run? | Default: no, because it is not stored yet.
+- 14 October 2026 | #39 | Can a resize or a rounded timer save be undone? | Default: no undo, and the modal edits the block afterwards.
+- 14 October 2026 | #39 | What does a drag or a click do at the end of a day? | Default: the edge stops at 23:59, and a block made near midnight ends at 23:59.
+- 14 October 2026 | #39 | Can a timeblock be moved by dragging its body? | Default: no, the modal changes the date.
+- 14 October 2026 | #39 | Are the top bar's fields cleared after a Stop? | Default: no, they stay, ready for the next run.
+- 14 October 2026 | #39 | End-to-end scenarios that move the clock to midnight. | Default: cover the midnight split in cargo test only, since the owner will not be working at midnight.
+- 15 October 2026 | #39 | Does the live block draw correctly for a run that crosses midnight, and does it show a pause? | Found in verification cycle 1 as a judgement call. `liveRange` clamps to the start date and takes the start as now minus the seconds run. Decide before launch.
+- 15 October 2026 | #39 | Can a keyboard user draw or resize a timeblock? | Found in verification cycle 1 as a judgement call. Blocks open from the keyboard, but drawing and resizing need a pointer.
+- 15 October 2026 | #39 | Which wording wins for the live block's edges, #39 ("its other edges can be moved") or #45 (top edge only)? | The code follows #45. Confirm with the owner.
+- 16 October 2026 | #48 | Does Down onto the gear open Settings at once, or only highlight it? | Default: highlight it, and Enter opens Settings.
+- 16 October 2026 | #48 | What does the Time screen's header show? | Default: the title "Time" at top right and no Back button. Settings shows "Settings" and a Back button.
+- 16 October 2026 | #48 | Which Time screen shows after leaving Settings? | Default: the one the user left, kept in memory.
+- 16 October 2026 | #48 | What happens to the files in `references/` (`hero.png`, the two reference webp files and `chomsky.zip`)? | Default: left alone.
+- 16 October 2026 | #48 | What happens to the wordmark and `k.svg`, which no screen shows once the menu goes? | Default: they stay until the rename and design issues.
+- 16 October 2026 | #48 | Should Tracker get a billable flag? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
+- 16 October 2026 | #48 | Should clients and activities be renamable? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#12, #39).
+- 16 October 2026 | #48 | Should overlapping timeblocks draw side by side? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
+- 16 October 2026 | #48 | Can a keyboard user draw and resize timeblocks? | Owner chose to defer it to the Taskflow build. Same question as the #39 line above.
+- 16 October 2026 | #48 | Should Tracker, Tasks and Routines link to each other? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#12, #23, #39).
+- 16 October 2026 | #48 | Should Routines have reports and a file export? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
+- 16 October 2026 | #48 | Should routine items apply only on chosen weekdays? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
+- 16 October 2026 | #48 | Should the calendar show Saturday and Sunday columns? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
+- 16 October 2026 | #48 | Should Routines send reminders? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
 OUT OF SCOPE
-- 9 October 2026 | #1 | Module features other than Tasks and Settings, API Keys. Every other sub-feature shows an empty state only, including Update in Settings. | The shell comes first, and each module gets its own issue. Tasks and the API Keys field came with #12.
-- 9 October 2026 | #1 | Remembering the selected menu item across restarts. | Remembering it for the session is enough.
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
 - 9 October 2026 | #1 | Themes other than Light and Dark. | More hard-coded themes are planned for later.
 - 10 October 2026 | #12 | Todoist projects other than the Inbox. | Inbox only for now.
 - 10 October 2026 | #12 | Todoist deadlines, labels, priorities, recurring tasks and other Todoist features. | Only date and time are needed.
 - 10 October 2026 | #12 | Linking tasks to Tracker. | Tasks stands alone.
-- 10 October 2026 | #12 | A start and stop timer in Tracker. | Times are typed in.
+- 10 October 2026 | #12 | A start and stop timer in Tracker. | Times are typed in. Brought back by #39, which replaces this line.
 - 10 October 2026 | #12 | Renaming clients and activities. | Renaming a client would also mean renaming its folder.
 - 11 October 2026 | #23 | Exporting or saving routine data as a file. | Tracking and storing come first.
 - 11 October 2026 | #23 | Reports on routines. | Tracking and storing come first.
@@ -38,9 +60,19 @@ OUT OF SCOPE
 - 11 October 2026 | #23 | Editing routine window names or giving them clock times. | The five windows are fixed.
 - 11 October 2026 | #23 | Linking routines to Tracker or Tasks. | Routines stands alone.
 - 11 October 2026 | #23 | Reminders and notifications for routines. | Not needed for tracking.
-- 13 October 2026 | #30 | Auto-lock for the vault, and clearing the clipboard after a delay. | New behaviour, so a separate issue.
-- 13 October 2026 | #30 | Wiping the master password from memory after unlocking. | Hardening beyond a cleanup, so a separate issue.
-- 13 October 2026 | #30 | The deleted docker-manager folder. | Handled separately from this pull request.
+- 14 October 2026 | #39 | Toggl's billable flag, the 3 Days selector, the settings icons and the other view buttons crossed out in the screenshot. | Not needed for a time tracker.
+- 14 October 2026 | #39 | Showing Saturday and Sunday as calendar columns. | The list view still covers the weekend.
+- 14 October 2026 | #39 | Renaming clients and activities. | Renaming a client would also mean renaming its folder.
+- 14 October 2026 | #39 | Linking Tracker to Tasks. | Tasks stands alone.
+- 14 October 2026 | #39 | Copying Toggl's visual theme. | The app's Light and Dark themes stay.
+- 14 October 2026 | #39 | Laying out overlapping timeblocks side by side. | They draw in one column for now.
+- 16 October 2026 | #48 | Renaming the app: its name, identifier, data folder, database, desktop entry and window title. | A later issue handles it.
+- 16 October 2026 | #48 | A new logo or visual design. | The current Light and Dark themes stay until the design issue.
+- 16 October 2026 | #48 | A data export and import feature. | Its own issue builds it, before the rename.
+- 16 October 2026 | #48 | Packaging, releases and updating. | The Update sub-feature stays an empty placeholder.
+- 16 October 2026 | #48 | Any change to how Tasks, Routines, Tracker or Reports behave, including the open findings on #39. | Those belong to their own issues.
+- 16 October 2026 | #48 | Renaming the `~/Code/knipmes` folder or the GitHub repository. | A manual step for the owner, done last.
+- 16 October 2026 | #48 | Other operating systems, screen sizes or users. | The app is for one person on one Debian machine.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 NOTES

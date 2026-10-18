@@ -1,3 +1,11 @@
+// "00:07:35", the counter the timer shows. An hour carries on past 99, because a
+// run is only as long as the day it is in.
+export function formatClock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(whole / 3600))}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`;
+}
+
 // "45 min", "2 h" or "2 h 30 min".
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
@@ -16,6 +24,12 @@ export function minutesBetween(start: string, end: string): number {
 export function todayIso(now: Date = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+// The minutes since midnight of a moment, which is where a time of day counts
+// from on the calendar.
+export function minutesOfDay(now: Date = new Date()): number {
+  return now.getHours() * 60 + now.getMinutes();
 }
 
 // The date a number of days before or after another, both as YYYY-MM-DD. It

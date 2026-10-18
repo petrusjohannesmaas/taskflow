@@ -1,7 +1,7 @@
 import { Then, When } from '@wdio/cucumber-framework';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { menuItem, MENU, setValue } from './helpers';
+import { openScreen, setValue } from './helpers';
 import { today } from './tracker.steps';
 
 const work = (...parts: string[]) => join(process.env.KNIPMES_E2E_DIR ?? '', 'Work', ...parts);
@@ -18,10 +18,7 @@ const countOf = (selector: string) => browser.execute((css) => document.querySel
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
 
 When('I open Reports', async () => {
-  if (await $('button[aria-label="Back"]').isExisting()) await $('button[aria-label="Back"]').click();
-  await $(MENU).waitForDisplayed({ timeout: 5_000 });
-  await (await menuItem('Time')).click();
-  await $('nav[aria-label="Sub-features"] button[aria-label="Reports"]').click();
+  await openScreen('Reports');
   await $(START).waitForDisplayed({ timeout: 10_000 });
 });
 
@@ -74,6 +71,15 @@ Then('the report window runs from the first of this month to today', async () =>
 
 Then('the report table has {int} rows', async (rows: number) => {
   await waitForRows(rows);
+});
+
+Then('the report table shows {string}', async (text: string) => {
+  const table = $('table[aria-label="Entries"]');
+  await table.waitForDisplayed({ timeout: 10_000 });
+  await browser.waitUntil(async () => (await table.getText()).includes(text), {
+    timeout: 10_000,
+    timeoutMsg: `The report table never showed "${text}"`,
+  });
 });
 
 Then('the overall total is {string}', async (text: string) => {

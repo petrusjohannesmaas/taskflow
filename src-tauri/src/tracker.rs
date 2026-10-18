@@ -129,6 +129,11 @@ pub fn delete_client(connection: &mut Connection, work_dir: &Path, id: i64) -> R
     // The name was checked when the client was added. Checking it again keeps a
     // damaged row from pointing the delete outside the Work folder.
     check_folder_name(&name)?;
+    // A cascade would delete the blocks the timer has worked on, so a run would
+    // be left that can never be saved.
+    if crate::timer::uses_client(&transaction, id)? {
+        return Err(AppError::invalid("The timer is using this client. Stop the timer first."));
+    }
     transaction.execute("DELETE FROM clients WHERE id = ?1", [id]).map_err(db_error)?;
     delete_time_folder(&time_folder(work_dir, &name))?;
     transaction.commit().map_err(db_error)
@@ -181,6 +186,11 @@ pub fn list_activities(connection: &Connection) -> Result<Vec<Activity>, AppErro
 
 /// Deletes the activity and its timeblocks.
 pub fn delete_activity(connection: &mut Connection, id: i64) -> Result<(), AppError> {
+    // The timer's own activity is refused before the cascade, so a run keeps the
+    // activity it was started with.
+    if crate::timer::uses_activity(connection, id)? {
+        return Err(AppError::invalid("The timer is using this activity. Stop the timer first."));
+    }
     let deleted = connection.execute("DELETE FROM activities WHERE id = ?1", [id]).map_err(db_error)?;
     if deleted == 0 {
         return Err(AppError::invalid("That activity no longer exists."));
@@ -240,13 +250,26 @@ fn get_timeblock(connection: &Connection, id: i64) -> Result<Timeblock, AppError
 }
 
 /// A real calendar day written `YYYY-MM-DD`.
-fn check_date(text: &str) -> Result<(), AppError> {
+fn check_date(text: &str) -> Result<NaiveDate, AppError> {
     let valid = text.len() == 10 && NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok();
-    if valid { Ok(()) } else { Err(AppError::invalid("The date must be a real day in the form YYYY-MM-DD.")) }
+    if valid {
+        Ok(NaiveDate::parse_from_str(text, "%Y-%m-%d").expect("the date was just checked"))
+    } else {
+        Err(AppError::invalid("The date must be a real day in the form YYYY-MM-DD."))
+    }
+}
+
+/// The two days of a window, both included, with the end not before the start.
+pub(crate) fn check_window(from: &str, to: &str) -> Result<(NaiveDate, NaiveDate), AppError> {
+    let (from, to) = (check_date(from)?, check_date(to)?);
+    if to < from {
+        return Err(AppError::invalid("The end date can't be before the start date."));
+    }
+    Ok((from, to))
 }
 
 /// A time written `HH:MM` in 24-hour form, with both parts padded to two digits.
-fn check_time(text: &str, which: &str) -> Result<(), AppError> {
+pub(crate) fn check_time(text: &str, which: &str) -> Result<(), AppError> {
     let valid = text.len() == 5 && NaiveTime::parse_from_str(text, "%H:%M").is_ok();
     if valid {
         Ok(())
@@ -255,7 +278,7 @@ fn check_time(text: &str, which: &str) -> Result<(), AppError> {
     }
 }
 
-fn exists(connection: &Connection, table: &str, id: i64) -> Result<bool, AppError> {
+pub(crate) fn exists(connection: &Connection, table: &str, id: i64) -> Result<bool, AppError> {
     // `table` is always a literal from this file.
     connection
         .query_row(&format!("SELECT count(*) FROM {table} WHERE id = ?1"), [id], |row| row.get::<_, i64>(0))
@@ -281,7 +304,9 @@ fn check_timeblock(connection: &Connection, input: &TimeblockInput) -> Result<St
     Ok(input.description.trim().to_string())
 }
 
-pub fn add_timeblock(connection: &mut Connection, input: &TimeblockInput) -> Result<Timeblock, AppError> {
+/// Adds a timeblock. It takes a shared connection, so a caller inside a
+/// transaction can save blocks without ending it first.
+pub fn add_timeblock(connection: &Connection, input: &TimeblockInput) -> Result<Timeblock, AppError> {
     let description = check_timeblock(connection, input)?;
     connection
         .execute(
@@ -316,12 +341,16 @@ pub fn delete_timeblock(connection: &mut Connection, id: i64) -> Result<(), AppE
     Ok(())
 }
 
-/// Every timeblock, newest first by date and then by start time.
-pub fn list_timeblocks(connection: &Connection) -> Result<Vec<Timeblock>, AppError> {
+/// The timeblocks of the days from `from` to `to`, both included, oldest first
+/// by date and then by start time.
+pub fn list_timeblocks(connection: &Connection, from: &str, to: &str) -> Result<Vec<Timeblock>, AppError> {
+    let (from, to) = check_window(from, to)?;
     let mut statement = connection
-        .prepare(&format!("{TIMEBLOCK_SELECT} ORDER BY t.date DESC, t.start_time DESC, t.id DESC"))
+        .prepare(&format!("{TIMEBLOCK_SELECT} WHERE t.date BETWEEN ?1 AND ?2 ORDER BY t.date, t.start_time, t.id"))
         .map_err(db_error)?;
-    let rows = statement.query_map([], timeblock_from_row).map_err(db_error)?;
+    let rows = statement
+        .query_map((from.to_string(), to.to_string()), timeblock_from_row)
+        .map_err(db_error)?;
     rows.collect::<Result<_, _>>().map_err(db_error)
 }
 
@@ -750,7 +779,7 @@ mod tests {
                 description: "Notes".into(),
             }
         );
-        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [block]);
+        assert_eq!(list_timeblocks(&setup.connection, "2026-10-01", "2026-10-31").unwrap(), [block]);
     }
 
     #[test]
@@ -821,29 +850,67 @@ mod tests {
     }
 
     #[test]
-    fn lists_the_newest_first_by_date_then_start_time() {
+    fn lists_a_window_oldest_first_by_date_then_start_time() {
         let (mut setup, client, activity) = with_client_and_activity();
         for (date, start, end) in [
             ("2026-10-09", "15:00", "16:00"),
-            ("2026-10-10", "09:00", "10:00"),
             ("2026-10-10", "13:00", "14:00"),
+            ("2026-10-10", "09:00", "10:00"),
             ("2026-10-08", "08:00", "09:00"),
         ] {
             add_timeblock(&mut setup.connection, &input(&client, &activity, date, start, end)).unwrap();
         }
 
-        let order: Vec<_> =
-            list_timeblocks(&setup.connection).unwrap().into_iter().map(|b| (b.date, b.start)).collect();
+        let order: Vec<_> = list_timeblocks(&setup.connection, "2026-10-01", "2026-10-31")
+            .unwrap()
+            .into_iter()
+            .map(|b| (b.date, b.start))
+            .collect();
 
         assert_eq!(
             order,
             [
-                ("2026-10-10".to_string(), "13:00".to_string()),
-                ("2026-10-10".to_string(), "09:00".to_string()),
-                ("2026-10-09".to_string(), "15:00".to_string()),
                 ("2026-10-08".to_string(), "08:00".to_string()),
+                ("2026-10-09".to_string(), "15:00".to_string()),
+                ("2026-10-10".to_string(), "09:00".to_string()),
+                ("2026-10-10".to_string(), "13:00".to_string()),
             ]
         );
+    }
+
+    #[test]
+    fn lists_both_ends_of_the_window_and_nothing_outside_it() {
+        let (mut setup, client, activity) = with_client_and_activity();
+        for date in ["2026-10-08", "2026-10-12", "2026-10-14", "2026-10-15"] {
+            add_timeblock(&mut setup.connection, &input(&client, &activity, date, "09:00", "10:00")).unwrap();
+        }
+
+        let dates: Vec<_> =
+            list_timeblocks(&setup.connection, "2026-10-12", "2026-10-14").unwrap().iter().map(|b| b.date.clone()).collect();
+
+        assert_eq!(dates, ["2026-10-12".to_string(), "2026-10-14".to_string()]);
+    }
+
+    #[test]
+    fn a_window_of_one_day_is_allowed_and_a_reversed_one_is_refused() {
+        let setup = Setup::new();
+
+        assert!(list_timeblocks(&setup.connection, "2026-10-12", "2026-10-12").unwrap().is_empty());
+
+        let error = list_timeblocks(&setup.connection, "2026-10-12", "2026-10-11").unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Invalid);
+        assert!(error.message.contains("before"), "{}", error.message);
+    }
+
+    #[test]
+    fn a_window_that_is_not_two_real_days_is_refused() {
+        let setup = Setup::new();
+
+        for (from, to) in [("2026-10-12", "2026-13-01"), ("2026-10-1", "2026-10-14"), ("", "2026-10-14")] {
+            let error = list_timeblocks(&setup.connection, from, to).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::Invalid, "{from} to {to}");
+            assert!(error.message.to_lowercase().contains("date"), "{from} to {to}: {}", error.message);
+        }
     }
 
     #[test]
@@ -871,7 +938,7 @@ mod tests {
         assert_eq!((updated.client.as_str(), updated.activity.as_str()), ("Beta", "Review"));
         assert_eq!((updated.date.as_str(), updated.start.as_str(), updated.end.as_str()), ("2026-10-11", "13:15", "14:45"));
         assert_eq!(updated.description, "Changed");
-        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [updated]);
+        assert_eq!(list_timeblocks(&setup.connection, "2026-10-01", "2026-10-31").unwrap(), [updated]);
     }
 
     #[test]
@@ -882,7 +949,7 @@ mod tests {
         let error = update_timeblock(&mut setup.connection, block.id, &input(&client, &activity, "2026-10-10", "10:00", "09:00")).unwrap_err();
 
         assert_eq!(error.kind, ErrorKind::Invalid);
-        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [block]);
+        assert_eq!(list_timeblocks(&setup.connection, "2026-10-01", "2026-10-31").unwrap(), [block]);
     }
 
     #[test]
@@ -902,7 +969,7 @@ mod tests {
 
         delete_timeblock(&mut setup.connection, drop.id).unwrap();
 
-        assert_eq!(list_timeblocks(&setup.connection).unwrap(), [keep]);
+        assert_eq!(list_timeblocks(&setup.connection, "2026-10-01", "2026-10-31").unwrap(), [keep]);
         assert_eq!(delete_timeblock(&mut setup.connection, drop.id).unwrap_err().kind, ErrorKind::Invalid);
     }
 

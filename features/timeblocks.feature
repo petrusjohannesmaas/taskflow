@@ -1,102 +1,133 @@
 Feature: Timeblocks
-  Tracker records the time spent on an activity for a client. Times are typed
-  in 24-hour form, and the list shows the newest timeblock first. These
-  scenarios use the temporary database of the end-to-end build.
+  Tracker records the time spent on an activity for a client. A click on an
+  empty slot opens the modal on a new timeblock, and a click on a timeblock
+  opens it for editing and deleting. These scenarios use the temporary database
+  of the end-to-end build.
 
   Background:
-    Given no clients or activities exist
+    Given today is 2026-10-14
+    And no clients or activities exist
+    And the client "Acme Ltd" and the activity "Design" exist
     And the app has just started
-
-  Scenario: The form starts with today's date
-    Given the client "Acme Ltd" and the activity "Design" exist
     When I open Tracker
-    Then the timeblock date is today
 
-  Scenario: Adding a timeblock
-    Given the client "Acme Ltd" and the activity "Design" exist
-    When I open Tracker
-    And I record a timeblock on 2026-10-12 from 09:00 to 11:30 for activity "Design" and client "Acme Ltd" described "Wrote the brief"
-    Then the timeblock list shows 2026-10-12 from 09:00 to 11:30 lasting "2 h 30 min" for "Design" and "Acme Ltd" described "Wrote the brief"
+  Scenario: Editing a timeblock in the modal
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Before" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    Then the modal shows the timeblock 2026-10-14 from 09:00 to 10:00 described "Before"
+    When I change the modal's end to 11:15 and the description to "After"
+    And I update the timeblock
+    Then the calendar shows a timeblock on 2026-10-14 from 09:00 to 11:15
+
+  Scenario: Moving a timeblock to another day
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Moved" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I change the modal's date to 2026-10-15
+    And I update the timeblock
+    Then the calendar shows no timeblock on 2026-10-14
+    When I show the list view
+    Then the list shows a timeblock on 2026-10-15 from 09:00 to 10:00
+
+  Scenario: Cancelling an edit keeps the timeblock
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Kept" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I change the modal's end to 11:15
+    And I cancel the modal
+    Then the calendar shows a timeblock on 2026-10-14 from 09:00 to 10:00
+
+  Scenario: Escape closes the modal without saving
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Kept" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I change the modal's end to 11:15
+    And I press Escape in the modal
+    Then the calendar shows a timeblock on 2026-10-14 from 09:00 to 10:00
 
   Scenario: A timeblock must end after it starts
-    Given the client "Acme Ltd" and the activity "Design" exist
-    When I open Tracker
-    And I record a timeblock on 2026-10-12 from 10:00 to 09:00 for activity "Design" and client "Acme Ltd" described ""
-    Then the message "must be after the start time" is shown
-    And the timeblock list is empty
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Before" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I change the modal's start to 11:00
+    And I update the timeblock
+    Then the message "must be after the start time" is shown in the modal
+    And the modal is still open
 
   Scenario: A time must be in 24-hour form
-    Given the client "Acme Ltd" and the activity "Design" exist
-    When I open Tracker
-    And I record a timeblock on 2026-10-12 from 9:00 to 10:00 for activity "Design" and client "Acme Ltd" described ""
-    Then the message "24-hour form" is shown
-    And the timeblock list is empty
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Before" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I change the modal's start to 9:00
+    And I update the timeblock
+    Then the message "24-hour form" is shown in the modal
 
-  Scenario: The newest timeblock is listed first
-    Given the client "Acme Ltd" and the activity "Design" exist
-    And the timeblock on 2026-10-09 from 15:00 to 16:00 for "Design" and "Acme Ltd" described "Older" exists
-    And the timeblock on 2026-10-12 from 08:00 to 08:45 for "Design" and "Acme Ltd" described "Newest" exists
-    And the timeblock on 2026-10-09 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Oldest" exists
-    When I open Tracker
-    Then the timeblock list shows these first lines in order
-      | 2026-10-12 |
-      | 2026-10-09 |
-      | 2026-10-09 |
-    And the descriptions in the timeblock list are in the order "Newest", "Older", "Oldest"
-
-  Scenario: Editing a timeblock
-    Given the client "Acme Ltd" and the activity "Design" exist
-    And the timeblock on 2026-10-12 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Before" exists
-    When I open Tracker
-    And I change the timeblock on 2026-10-12 at 09:00 to end at 11:15 described "After"
-    Then the timeblock list shows 2026-10-12 from 09:00 to 11:15 lasting "2 h 15 min" for "Design" and "Acme Ltd" described "After"
+  Scenario: The modal names the fields that are missing
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I update the timeblock
+    Then the message "description" is shown in the modal
+    And the modal is still open
 
   Scenario: Deleting a timeblock
-    Given the client "Acme Ltd" and the activity "Design" exist
-    And the timeblock on 2026-10-12 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Delete me" exists
-    When I open Tracker
-    And I ask to delete the timeblock on 2026-10-12 at 09:00
-    Then the confirmation mentions "2026-10-12" and "09:00 to 10:00"
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Delete me" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I ask to delete the timeblock in the modal
+    Then the confirmation mentions "2026-10-14" and "09:00 to 10:00"
     When I confirm the deletion
-    Then the timeblock list is empty
+    Then the calendar shows no timeblock
 
-  Scenario: The form asks for a client and an activity first
-    When I open Tracker
-    Then the timeblock form asks to add "a client and an activity" first
-    When I add the client "Acme Ltd"
-    Then the timeblock form asks to add "an activity" first
-    When I add the activity "Design"
-    Then the timeblock form is shown
+  Scenario: Cancelling a delete keeps the timeblock
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Delete me" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
+    And I ask to delete the timeblock in the modal
+    And I cancel the deletion
+    Then the calendar shows a timeblock on 2026-10-14 from 09:00 to 10:00
+
+  Scenario: Clicking an empty slot makes a 30-minute timeblock
+    When I click the empty slot at 09:02 on 2026-10-14
+    Then the modal shows a new timeblock on 2026-10-14 from 09:00 to 09:30
+    When I choose the client "Acme Ltd" in the modal
+    And I choose the activity "Design" in the modal
+    And I type "Kick-off" into the "Description" field
+    And I update the timeblock
+    Then the calendar shows a timeblock on 2026-10-14 from 09:00 to 09:30
+
+  Scenario: A click near midnight stops at the last minute of the day
+    When I click the empty slot at 23:50 on 2026-10-14
+    Then the modal shows a new timeblock on 2026-10-14 from 23:50 to 23:59
+
+  Scenario: Cancelling a new timeblock leaves nothing behind
+    When I click the empty slot at 09:00 on 2026-10-14
+    And I cancel the modal
+    Then the calendar shows no timeblock
+    And no draft is on the calendar
 
   Scenario: Timeblocks survive a restart
-    Given the client "Acme Ltd" and the activity "Design" exist
-    And the timeblock on 2026-10-12 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Kept" exists
-    When the app restarts
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Kept" exists
+    When I open Tracker again
+    And I click the empty slot at 11:02 on 2026-10-14
+    And I choose the client "Acme Ltd" in the modal
+    And I choose the activity "Design" in the modal
+    And I type "Restarted" into the "Description" field
+    And I update the timeblock
+    And the app restarts
     And I open Tracker
-    Then the timeblock list shows 2026-10-12 from 09:00 to 10:00 lasting "1 h" for "Design" and "Acme Ltd" described "Kept"
+    Then the calendar shows a timeblock on 2026-10-14 from 11:00 to 11:30
 
-  Scenario Outline: Backspace in the <field> field stays in the module
-    Given the client "Acme Ltd" and the activity "Design" exist
-    When I open Tracker
+  Scenario Outline: Backspace in the modal's <field> field stays in the module
+    Given the timeblock on 2026-10-14 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Before" exists
+    When I open Tracker again
+    And I click the timeblock from 09:00 to 10:00 on 2026-10-14
     And I type "typing here" into the "<field>" field
-    Then Backspace and Escape in the focused field keep the module on the same screen
+    Then Backspace and Escape in the modal's fields keep the module on the same screen
 
     Examples:
       | field       |
+      | Description |
       | Start       |
       | End         |
-      | Description |
-
-  Scenario Outline: Backspace in the edit <field> field stays in the module
-    Given the client "Acme Ltd" and the activity "Design" exist
-    And the timeblock on 2026-10-12 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Edit me" exists
-    When I open Tracker
-    And I start editing the timeblock on 2026-10-12 at 09:00
-    And I type "typing here" into the "Edit <field>" field
-    Then Backspace and Escape in the focused field keep the module on the same screen
-
-    Examples:
-      | field       |
-      | Start       |
-      | End         |
-      | Description |
