@@ -285,7 +285,12 @@ mod tests {
     #[test]
     fn an_e2e_build_uses_the_file_store_in_the_data_folder() {
         let dir = tempdir().unwrap();
-        let paths = Paths { data_dir: dir.path().join("data"), work_dir: dir.path().join("Work"), e2e: true };
+        let paths = Paths {
+            data_dir: dir.path().join("data"),
+            work_dir: dir.path().join("Work"),
+            legacy_dir: dir.path().join("legacy"),
+            e2e: true,
+        };
         open_store(&paths).set(TODOIST_KEY, "abc").unwrap();
         assert!(paths.data_dir.is_dir());
         assert_eq!(std::fs::read_dir(&paths.data_dir).unwrap().count(), 1);

@@ -52,7 +52,7 @@ src-tauri/
   build.rs                   Tauri build script
   src/main.rs                the binary entry point, which calls taskflow_lib::run
   src/lib.rs                 Tauri builder, plugins, managed state, command registration, wdio plugins behind the feature
-  src/paths.rs               the data folder and the Work folder, with the e2e overrides
+  src/paths.rs               the data folder, the Work folder and the Knipmes folder the copy reads, with the e2e overrides
   migration.rs               the one-time copy of the old database and settings file into the data folder
   src/db.rs                  opens taskflow.db, runs the migrations, copies the file first
   src/error.rs               AppError, the { kind, message } error every command returns
@@ -132,7 +132,8 @@ The Rust side is the authority for every rule. A screen may repeat the title, ti
 
 `lib.rs` builds the managed state once at startup:
 
-- the paths (`paths.rs`), which are the app data folder, `~/.local/share/com.petrusjohannesmaas.taskflow/`, and the Work folder, `~/Documents/Work/`.
+- the paths (`paths.rs`), which are the app data folder, `~/.local/share/com.petrusjohannesmaas.taskflow/`, the Work folder, `~/Documents/Work/`, and the Knipmes folder the copy reads, `~/.local/share/com.petrusjohannesmaas.knipmes/`.
+- the one-time copy of the old data (`migration.rs`), which runs before the database opens.
 - one SQLite connection behind a mutex (`db.rs`).
 - a `SecretStore` (`secrets.rs`). The normal build uses the system keyring through `keyring`, under the service `com.petrusjohannesmaas.taskflow` and the entry `todoist-api-key`.
 
@@ -160,6 +161,10 @@ The app was called Knipmes until 18 October 2026, and changing the identifier mo
 3. The copy runs before `Database::open`, because opening the path would create an empty `taskflow.db` and the gate would then fail.
 4. Nothing else is copied. The WebKit caches, `logs` and `storage` in the old folder are left behind.
 5. A start that finds `taskflow.db` already there copies nothing, so a later start cannot replace a database the owner has since worked in.
+6. A copy that fails is an error that stops the app, not a skip. Carrying on would let the app open a fresh empty database over data the owner still has, and the first thing they would see is no clients and no timeblocks.
+7. The new folder is created by the copy if it is missing, because the copy runs before the database opens and that is what would otherwise create it.
+
+`Paths` carries the old folder as `legacy_dir`, worked out from the home folder alongside `data_dir` and `work_dir`, so a `wdio` build points all three under its temporary folder. Nothing else in the app reads `legacy_dir`.
 
 The copy stays in the app. It costs one `exists()` call per file, and a second machine would need it again. The Todoist key is not copied: it lives in the keyring under a service named after the identifier, so the owner saves it once in API Keys.
 
@@ -353,3 +358,5 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 18 October 2026. The app is called Taskflow and its identifier is `com.petrusjohannesmaas.taskflow`. This breaks the usual rule never to change an app's identifier, because the data folder follows it. The owner chose it, and `migration.rs` copies the old database and settings file across before the database opens, so nothing is lost.
 - 18 October 2026. The old data folder and the old keyring entry are left alone. Nothing in the app deletes them, and the install script only removes the launcher files it wrote itself.
 - 18 October 2026. A `wdio` build points the copy at `<dir>/legacy/`, so an end-to-end run can never copy the owner's real Knipmes data into its temporary folder. No scenario seeds that folder, so the copy is proved by Rust tests and by a by-hand check on the real data instead.
+- 18 October 2026. The identifier is named once in `paths.rs` and pinned against `tauri.conf.json` by a test. Tauri resolves the data folder from that file, so nothing at build time would otherwise notice the two drifting apart.
+- 18 October 2026. A failed copy stops the app. The alternative is a silent skip, and an app with an empty database in front of data the owner still has is the one outcome this rename exists to prevent.
