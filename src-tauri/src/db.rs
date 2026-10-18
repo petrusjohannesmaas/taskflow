@@ -135,7 +135,7 @@ pub fn migrate(connection: &mut Connection, migrations: &[&str]) -> Result<(), S
     let current = stored_version(connection)?;
     if current > migrations.len() {
         return Err(format!(
-            "The database is from a newer version of Knipmes (version {current}, this app knows {})",
+            "The database is from a newer version of Taskflow (version {current}, this app knows {})",
             migrations.len()
         ));
     }
@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn a_new_database_reaches_the_latest_version() {
         let dir = tempdir().unwrap();
-        let connection = open_with(&dir.path().join("knipmes.db"), &[FIRST, SECOND]).unwrap();
+        let connection = open_with(&dir.path().join("taskflow.db"), &[FIRST, SECOND]).unwrap();
         assert_eq!(version(&connection), 2);
         assert!(has_table(&connection, "a"));
         assert!(has_table(&connection, "b"));
@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn creates_the_folder_when_it_is_missing() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("nested").join("data").join("knipmes.db");
+        let path = dir.path().join("nested").join("data").join("taskflow.db");
         open_with(&path, &[FIRST]).unwrap();
         assert!(path.exists());
     }
@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn foreign_keys_are_on() {
         let dir = tempdir().unwrap();
-        let connection = open_with(&dir.path().join("knipmes.db"), &[]).unwrap();
+        let connection = open_with(&dir.path().join("taskflow.db"), &[]).unwrap();
         let on: i64 = connection.pragma_query_value(None, "foreign_keys", |row| row.get(0)).unwrap();
         assert_eq!(on, 1);
     }
@@ -202,20 +202,20 @@ mod tests {
     #[test]
     fn a_new_file_gets_no_backup() {
         let dir = tempdir().unwrap();
-        open_with(&dir.path().join("knipmes.db"), &[FIRST]).unwrap();
-        assert!(!dir.path().join("knipmes.db.bak").exists());
+        open_with(&dir.path().join("taskflow.db"), &[FIRST]).unwrap();
+        assert!(!dir.path().join("taskflow.db.bak").exists());
     }
 
     #[test]
     fn an_old_file_gets_a_backup_and_upgrades() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
+        let path = dir.path().join("taskflow.db");
         drop(open_with(&path, &[FIRST]).unwrap());
 
         let connection = open_with(&path, &[FIRST, SECOND]).unwrap();
         assert_eq!(version(&connection), 2);
 
-        let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
+        let backup = Connection::open(dir.path().join("taskflow.db.bak")).unwrap();
         assert_eq!(version(&backup), 1);
         assert!(!has_table(&backup, "b"));
     }
@@ -223,27 +223,27 @@ mod tests {
     #[test]
     fn a_file_with_nothing_pending_gets_no_backup() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
+        let path = dir.path().join("taskflow.db");
         drop(open_with(&path, &[FIRST]).unwrap());
         drop(open_with(&path, &[FIRST]).unwrap());
-        assert!(!dir.path().join("knipmes.db.bak").exists());
+        assert!(!dir.path().join("taskflow.db.bak").exists());
     }
 
     #[test]
     fn a_new_backup_replaces_an_older_one() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
-        std::fs::write(dir.path().join("knipmes.db.bak"), b"stale").unwrap();
+        let path = dir.path().join("taskflow.db");
+        std::fs::write(dir.path().join("taskflow.db.bak"), b"stale").unwrap();
         drop(open_with(&path, &[FIRST]).unwrap());
         drop(open_with(&path, &[FIRST, SECOND]).unwrap());
-        let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
+        let backup = Connection::open(dir.path().join("taskflow.db.bak")).unwrap();
         assert_eq!(version(&backup), 1);
     }
 
     #[test]
     fn a_failed_migration_leaves_the_database_as_it_was() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
+        let path = dir.path().join("taskflow.db");
         drop(open_with(&path, &[FIRST]).unwrap());
 
         let error = open_with(&path, &[FIRST, SECOND, "THIS IS NOT SQL;"]).unwrap_err();
@@ -258,7 +258,7 @@ mod tests {
     #[test]
     fn refuses_a_database_from_a_newer_app() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
+        let path = dir.path().join("taskflow.db");
         drop(open_with(&path, &[FIRST, SECOND]).unwrap());
         let error = open_with(&path, &[FIRST]).unwrap_err();
         assert!(error.contains("newer"), "{error}");
@@ -267,7 +267,7 @@ mod tests {
     #[test]
     fn with_runs_the_closure_on_the_connection() {
         let dir = tempdir().unwrap();
-        let database = Database::open(&dir.path().join("knipmes.db"));
+        let database = Database::open(&dir.path().join("taskflow.db"));
         let answer = database
             .with(|connection| {
                 connection.query_row("SELECT 41 + 1", [], |row| row.get::<_, i64>(0)).map_err(|e| e.to_string())
@@ -282,7 +282,7 @@ mod tests {
         // A file where the data folder should be makes the open fail.
         let blocker = dir.path().join("blocker");
         std::fs::write(&blocker, b"").unwrap();
-        let database = Database::open(&blocker.join("knipmes.db"));
+        let database = Database::open(&blocker.join("taskflow.db"));
         let error = database.with(|_| Ok::<(), String>(())).unwrap_err();
         assert!(!error.is_empty());
     }
@@ -290,7 +290,7 @@ mod tests {
     #[test]
     fn the_real_migrations_keep_tracker_data_and_add_the_routine_tables() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
+        let path = dir.path().join("taskflow.db");
         let first_only = &MIGRATIONS[..1];
         let connection = open_with(&path, first_only).unwrap();
         connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
@@ -313,7 +313,7 @@ mod tests {
         for table in ["routine_items", "routine_titles", "routine_states"] {
             assert!(has_table(&connection, table), "{table}");
         }
-        let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
+        let backup = Connection::open(dir.path().join("taskflow.db.bak")).unwrap();
         assert_eq!(version(&backup), 1);
         assert!(!has_table(&backup, "routine_items"));
     }
@@ -321,7 +321,7 @@ mod tests {
     #[test]
     fn the_timer_migration_keeps_the_timeblocks_and_adds_the_timer_table() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
+        let path = dir.path().join("taskflow.db");
         let before_timer = &MIGRATIONS[..2];
         let connection = open_with(&path, before_timer).unwrap();
         connection.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
@@ -341,7 +341,7 @@ mod tests {
         let description: String =
             connection.query_row("SELECT description FROM timeblocks WHERE id = 1", [], |row| row.get(0)).unwrap();
         assert_eq!(description, "Notes");
-        let backup = Connection::open(dir.path().join("knipmes.db.bak")).unwrap();
+        let backup = Connection::open(dir.path().join("taskflow.db.bak")).unwrap();
         assert_eq!(version(&backup), 2);
         assert!(!has_table(&backup, "timer"));
     }
@@ -446,7 +446,7 @@ mod tests {
         assert!(committed.exists(), "{} is missing", committed.display());
 
         let dir = tempdir().unwrap();
-        let copy = dir.path().join("knipmes.db");
+        let copy = dir.path().join("taskflow.db");
         std::fs::copy(&committed, &copy).unwrap();
 
         let connection = open_with(&copy, MIGRATIONS).unwrap();
@@ -557,24 +557,26 @@ mod tests {
         assert_eq!(timer, 0);
     }
 
-    /// The data folder the app itself uses. A copy test must never touch it.
+    /// The Knipmes data folder the app used until 18 October 2026, and the
+    /// one a copy test must never touch. The app's own folder is now
+    /// `.local/share/com.petrusjohannesmaas.taskflow/`.
     const LIVE_DATA_DIR: &str = ".local/share/com.petrusjohannesmaas.knipmes";
 
     /// Opens a copy of a real data folder and checks it against the snapshot's
     /// manifest. Ignored, because it needs a folder the machine owns:
     ///
     /// ```text
-    /// KNIPMES_REAL_COPY=<folder> cargo test --manifest-path src-tauri/Cargo.toml \
+    /// TASKFLOW_REAL_COPY=<folder> cargo test --manifest-path src-tauri/Cargo.toml \
     ///     -- --ignored opens_a_copy_of_real_data
     /// ```
     ///
-    /// It refuses a path inside the live folder, so a mistake cannot change the
+    /// It refuses a path inside the Knipmes folder, so a mistake cannot change the
     /// data the owner works with.
     #[test]
-    #[ignore = "needs a copy of a real data folder in KNIPMES_REAL_COPY"]
+    #[ignore = "needs a copy of a real data folder in TASKFLOW_REAL_COPY"]
     fn opens_a_copy_of_real_data() {
-        let Some(folder) = std::env::var_os("KNIPMES_REAL_COPY") else {
-            panic!("KNIPMES_REAL_COPY must name a copy of a real data folder");
+        let Some(folder) = std::env::var_os("TASKFLOW_REAL_COPY") else {
+            panic!("TASKFLOW_REAL_COPY must name a copy of a real data folder");
         };
         let folder = PathBuf::from(folder);
 

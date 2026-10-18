@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { openScreen, setValue } from './helpers';
 import { today } from './tracker.steps';
 
-const work = (...parts: string[]) => join(process.env.KNIPMES_E2E_DIR ?? '', 'Work', ...parts);
+const work = (...parts: string[]) => join(process.env.TASKFLOW_E2E_DIR ?? '', 'Work', ...parts);
 
 const CLIENT = 'select[aria-label="Client"]';
 const START = 'input[aria-label="Start date"]';

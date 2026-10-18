@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 /// Where the app keeps its files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paths {
-    /// Holds `knipmes.db` and the other app files.
+    /// Holds `taskflow.db` and the other app files.
     pub data_dir: PathBuf,
     /// Holds one folder per Tracker client.
     pub work_dir: PathBuf,
@@ -25,10 +25,10 @@ pub fn resolve_paths(home: &Path, data_dir: &Path, e2e_dir: Option<&Path>) -> Pa
     }
 }
 
-/// The e2e folder comes from `KNIPMES_E2E_DIR`, which only a `wdio` build reads.
+/// The e2e folder comes from `TASKFLOW_E2E_DIR`, which only a `wdio` build reads.
 #[cfg(feature = "wdio")]
 fn e2e_dir() -> Option<PathBuf> {
-    std::env::var_os("KNIPMES_E2E_DIR").map(PathBuf::from)
+    std::env::var_os("TASKFLOW_E2E_DIR").map(PathBuf::from)
 }
 
 #[cfg(not(feature = "wdio"))]

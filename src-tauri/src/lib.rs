@@ -21,7 +21,7 @@ pub fn run() {
             let paths = paths::resolve(&app.path().home_dir()?, &app.path().app_data_dir()?);
             // A database that won't open must not stop the app. The Database
             // keeps the error, and each command that needs it returns that.
-            let database = db::Database::open(&paths.data_dir.join("knipmes.db"));
+            let database = db::Database::open(&paths.data_dir.join("taskflow.db"));
             app.manage(secrets::open_store(&paths));
             app.manage(paths);
             app.manage(clock::Clock::default());

@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { backend, clickAt, dragPointer, openScreen, pointAt, setValue, typeInto } from './helpers';
 
-// The Work folder of the end-to-end build. wdio.conf.ts sets KNIPMES_E2E_DIR,
+// The Work folder of the end-to-end build. wdio.conf.ts sets TASKFLOW_E2E_DIR,
 // and the app puts its Work folder under it.
-const work = (...parts: string[]) => join(process.env.KNIPMES_E2E_DIR ?? '', 'Work', ...parts);
+const work = (...parts: string[]) => join(process.env.TASKFLOW_E2E_DIR ?? '', 'Work', ...parts);
 
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
 

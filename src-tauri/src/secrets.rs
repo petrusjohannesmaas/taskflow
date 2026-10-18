@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-pub const KEYRING_SERVICE: &str = "com.petrusjohannesmaas.knipmes";
+pub const KEYRING_SERVICE: &str = "com.petrusjohannesmaas.taskflow";
 pub const TODOIST_KEY: &str = "todoist-api-key";
 
 /// Where secrets live. A missing secret is `None`, and deleting one that is
@@ -291,11 +291,20 @@ mod tests {
         assert_eq!(std::fs::read_dir(&paths.data_dir).unwrap().count(), 1);
     }
 
+    // The service is named after the app's identifier, so the key lives with
+    // the app. The value is pinned because a wrong one is silent: the key is
+    // written, and a later read of the same wrong service still finds it, so
+    // nothing fails until the owner notices the key is in the wrong place.
+    #[test]
+    fn the_keyring_service_is_named_after_the_identifier() {
+        assert_eq!(KEYRING_SERVICE, "com.petrusjohannesmaas.taskflow");
+    }
+
     // Needs a running keyring, so it runs with `cargo test -- --ignored`.
     #[test]
     #[ignore]
     fn the_real_keyring_saves_reads_and_deletes_a_key() {
-        let store = KeyringStore::new("com.petrusjohannesmaas.knipmes.test");
+        let store = KeyringStore::new("com.petrusjohannesmaas.taskflow.test");
         store.delete("test-key").unwrap();
         assert_eq!(store.get("test-key").unwrap(), None);
         store.set("test-key", "abc123").unwrap();
@@ -310,7 +319,7 @@ mod tests {
     #[ignore]
     async fn the_real_keyring_works_from_a_blocking_task_in_a_runtime() {
         tokio::task::spawn_blocking(|| {
-            let store = KeyringStore::new("com.petrusjohannesmaas.knipmes.test");
+            let store = KeyringStore::new("com.petrusjohannesmaas.taskflow.test");
             store.set("test-key-async", "abc123").unwrap();
             assert_eq!(store.get("test-key-async").unwrap().as_deref(), Some("abc123"));
             store.delete("test-key-async").unwrap();
