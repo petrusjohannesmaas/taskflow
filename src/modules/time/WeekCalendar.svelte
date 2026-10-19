@@ -47,10 +47,11 @@
   // The scrolling column, scrolled to the last whole hour when this week's
   // calendar appears. Another week keeps whatever position it had.
   let scroller = $state<HTMLDivElement>();
+  // The Monday while this week is shown, otherwise null. The effect reads it,
+  // so going back to this week runs the scroll again.
+  const scrollWeek = $derived(thisWeek ? monday : null);
   $effect(() => {
-    if (!thisWeek || !scroller) return;
-    // Read the Monday so coming back to this week runs the scroll again.
-    monday;
+    if (!scrollWeek || !scroller) return;
     scroller.scrollTop = hourScrollTop(minutesOfDay());
   });
 
