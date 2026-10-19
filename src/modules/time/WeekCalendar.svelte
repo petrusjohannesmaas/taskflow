@@ -3,6 +3,7 @@
     blockStyle,
     calendarHeight,
     dragRange,
+    hourScrollTop,
     minutesOf,
     pixelsToMinutes,
     resizeRange,
@@ -10,7 +11,7 @@
     toPixels,
     weekDays,
   } from './calendar';
-  import { longDate } from './format';
+  import { longDate, minutesOfDay } from './format';
   import type { Timeblock } from './api';
 
   // One column per day, Monday to Friday, with the week's timeblocks in the day
@@ -22,6 +23,7 @@
   let {
     monday,
     timeblocks,
+    thisWeek = false,
     draft = null,
     live = null,
     onblock,
@@ -32,6 +34,7 @@
   }: {
     monday: string;
     timeblocks: Timeblock[];
+    thisWeek?: boolean;
     draft?: { date: string; start: string; end: string } | null;
     live?: { date: string; start: string; end: string; description: string } | null;
     onblock: (block: Timeblock) => void;
@@ -40,6 +43,16 @@
     onresize: (block: Timeblock, start: string, end: string) => void;
     onlivestart: (start: string) => void;
   } = $props();
+
+  // The scrolling column, scrolled to the last whole hour when this week's
+  // calendar appears. Another week keeps whatever position it had.
+  let scroller = $state<HTMLDivElement>();
+  $effect(() => {
+    if (!thisWeek || !scroller) return;
+    // Read the Monday so coming back to this week runs the scroll again.
+    monday;
+    scroller.scrollTop = hourScrollTop(minutesOfDay());
+  });
 
   const days = $derived(weekDays(monday));
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
@@ -163,7 +176,7 @@
     {/each}
   </div>
 
-  <div class="min-h-0 flex-1 overflow-y-auto pr-1" data-scroll>
+  <div class="min-h-0 flex-1 overflow-y-auto pr-1" bind:this={scroller} data-scroll>
     <div class="relative flex" style="height: {calendarHeight()}px">
       <div class="w-10 shrink-0">
         {#each hours as hour (hour)}

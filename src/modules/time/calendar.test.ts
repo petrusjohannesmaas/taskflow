@@ -8,6 +8,7 @@ import {
   dragRange,
   edgeMinutes,
   groupByDay,
+  hourScrollTop,
   isWeekLabel,
   liveRange,
   minutesOf,
@@ -206,6 +207,24 @@ describe('resizeRange', () => {
     expect(resizeRange('09:00', '10:00', 'top', -60)).toEqual({ start: '00:00', end: '10:00' });
     expect(resizeRange('09:00', '10:00', 'bottom', MINUTES_PER_DAY + 60)).toEqual({ start: '09:00', end: '23:59' });
     expect(resizeRange('23:00', '23:59', 'bottom', MINUTES_PER_DAY + 60)).toEqual({ start: '23:00', end: '23:59' });
+  });
+});
+
+describe('hourScrollTop', () => {
+  it('starts at the last whole hour before the current time', () => {
+    expect(hourScrollTop(580)).toBe(540);
+    expect(hourScrollTop(547)).toBe(540);
+    expect(hourScrollTop(600)).toBe(600);
+  });
+
+  it('is at the top just after midnight', () => {
+    expect(hourScrollTop(0)).toBe(0);
+    expect(hourScrollTop(30)).toBe(0);
+    expect(hourScrollTop(59)).toBe(0);
+  });
+
+  it('gives the last whole hour late in the day', () => {
+    expect(hourScrollTop(MINUTES_PER_DAY - 1)).toBe(1380);
   });
 });
 

@@ -59,6 +59,9 @@
 
   const clock = $derived(formatClock(ran));
   const running = $derived(timer !== null && !timer.paused);
+  // True when the week on screen is the one today falls in. The scroll to the
+  // last whole hour happens only on this week's calendar.
+  const thisWeek = $derived(today !== '' && monday === mondayOf(today));
   // The run on the calendar, which is not stored until it is stopped.
   const live = $derived(timer ? { date: timer.date, ...liveRange(ran, minute), description } : null);
 
@@ -297,6 +300,7 @@
               <WeekCalendar
                 {monday}
                 {timeblocks}
+                {thisWeek}
                 {draft}
                 {live}
                 {onblock}

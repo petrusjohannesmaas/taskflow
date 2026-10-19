@@ -108,7 +108,9 @@ export async function pointAt(selector: string, offsetY: number): Promise<{ x: n
       if (!node) throw new Error(`no element for ${sel}`);
       const scroller = node.closest<HTMLElement>('[data-scroll]');
       if (scroller) {
-        const top = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        // The column's offset from the top of the scrollable content, which does
+        // not depend on where the calendar is scrolled right now.
+        const top = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
         // A third of the window stays above the point, so the day below it is
         // still on screen for a drag.
         scroller.scrollTop = top + y - scroller.clientHeight / 3;
