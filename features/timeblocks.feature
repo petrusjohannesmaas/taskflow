@@ -116,6 +116,7 @@ Feature: Timeblocks
     And I type "Restarted" into the "Description" field
     And I update the timeblock
     And the app restarts
+    And today is 2026-10-14
     And I open Tracker
     Then the calendar shows a timeblock on 2026-10-14 from 11:00 to 11:30
 

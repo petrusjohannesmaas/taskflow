@@ -296,15 +296,6 @@ mod tests {
         assert_eq!(std::fs::read_dir(&paths.data_dir).unwrap().count(), 1);
     }
 
-    // The service is named after the app's identifier, so the key lives with
-    // the app. The value is pinned because a wrong one is silent: the key is
-    // written, and a later read of the same wrong service still finds it, so
-    // nothing fails until the owner notices the key is in the wrong place.
-    #[test]
-    fn the_keyring_service_is_named_after_the_identifier() {
-        assert_eq!(KEYRING_SERVICE, "com.petrusjohannesmaas.taskflow");
-    }
-
     // Needs a running keyring, so it runs with `cargo test -- --ignored`.
     #[test]
     #[ignore]

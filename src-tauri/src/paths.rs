@@ -14,12 +14,6 @@ pub struct Paths {
     pub e2e: bool,
 }
 
-/// The app's own identifier, and so the data folder Tauri hands us. Nothing in
-/// `resolve_paths` uses it: Tauri reads it out of `tauri.conf.json`. A test
-/// below pins the two against each other, because nothing at build time does.
-#[cfg_attr(not(test), allow(dead_code))]
-const IDENTIFIER: &str = "com.petrusjohannesmaas.taskflow";
-
 /// The data folder the app used until 18 October 2026, when the identifier
 /// changed. The copy in `migration.rs` reads it once and never writes to it.
 const LEGACY_IDENTIFIER: &str = "com.petrusjohannesmaas.knipmes";
@@ -80,19 +74,15 @@ mod tests {
     }
 
     #[test]
-    fn the_identifier_is_the_folder_the_app_reads_and_writes() {
-        // A wrong identifier moves the data folder, and with it the data.
-        assert_eq!(IDENTIFIER, "com.petrusjohannesmaas.taskflow");
-        assert_ne!(IDENTIFIER, LEGACY_IDENTIFIER);
-    }
-
-    #[test]
-    fn the_named_identifier_is_the_one_the_app_is_built_with() {
+    fn the_keyring_service_is_the_identifier_the_app_is_built_with() {
         // `data_dir` comes from Tauri, which reads the identifier out of
-        // tauri.conf.json. Keeping the two in step stops the app reading one
-        // folder and the config promising another.
+        // tauri.conf.json, and the keyring service is named after it. A wrong
+        // identifier moves the data folder, and a wrong service files the
+        // Todoist key where nothing finds it, so the two must agree.
         let config = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json")).unwrap();
-        assert!(config.contains(&format!("\"identifier\": \"{IDENTIFIER}\"")), "{}", config);
+        let config: serde_json::Value = serde_json::from_str(&config).unwrap();
+        assert_eq!(config["identifier"], crate::secrets::KEYRING_SERVICE);
+        assert_ne!(config["identifier"], LEGACY_IDENTIFIER);
     }
 
     #[test]
