@@ -65,7 +65,7 @@ describe('Appearance', () => {
     render(Appearance, { subFeature: appearance });
 
     await fireEvent.click(screen.getByRole('button', { name: 'Purple' }));
-    expect(document.documentElement.style.getPropertyValue('--accent-bg-color')).toBe('#9141ac');
+    expect(document.documentElement.style.getPropertyValue('--accent-bg')).toBe('#9141ac');
     expect(pressed('Accent colour')).toEqual(['Purple']);
     await vi.waitFor(() => expect(store.saves.at(-1)).toEqual({ theme: 'dark', accent: 'purple' }));
   });

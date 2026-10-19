@@ -63,7 +63,7 @@ Then('the active pill button is in the accent colour', async () => {
     (pill) => getComputedStyle(document.querySelector(`${pill} button[aria-current="true"]`)!).backgroundColor,
     PILL,
   );
-  expect(background).toBe(await resolveColour('var(--accent-bg-color)'));
+  expect(background).toBe(await resolveColour('var(--accent-bg)'));
 });
 
 When('I hover over the {string} pill button', async (name: string) => {

@@ -315,7 +315,7 @@
               aria-label="Calendar view"
               aria-pressed={view === 'calendar'}
               title="Calendar view"
-              class="rounded-md px-2 py-1 text-xs {view === 'calendar' ? 'bg-card font-medium' : 'text-dim hover:bg-card'}"
+              class="rounded-md px-2 py-1 text-xs {view === 'calendar' ? 'bg-card font-medium' : 'text-muted-foreground hover:bg-card'}"
               onclick={() => (view = 'calendar')}
             >
               Week
@@ -325,7 +325,7 @@
               aria-label="List view"
               aria-pressed={view === 'list'}
               title="List view"
-              class="rounded-md px-2 py-1 text-xs {view === 'list' ? 'bg-card font-medium' : 'text-dim hover:bg-card'}"
+              class="rounded-md px-2 py-1 text-xs {view === 'list' ? 'bg-card font-medium' : 'text-muted-foreground hover:bg-card'}"
               onclick={() => (view = 'list')}
             >
               List

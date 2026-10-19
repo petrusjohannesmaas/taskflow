@@ -77,7 +77,7 @@
         type="button"
         aria-label="Previous day"
         title="Previous day"
-        class="rounded-md p-1.5 text-dim hover:bg-card hover:text-window-fg"
+        class="rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-foreground"
         onclick={() => show(addDays(shown.date, -1))}
       >
         <ChevronLeft aria-hidden="true" class="size-5" />
@@ -87,7 +87,7 @@
         type="button"
         aria-label="Next day"
         title="Next day"
-        class="rounded-md p-1.5 text-dim hover:bg-card hover:text-window-fg"
+        class="rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-foreground"
         onclick={() => show(addDays(shown.date, 1))}
       >
         <ChevronRight aria-hidden="true" class="size-5" />
@@ -96,10 +96,10 @@
     </div>
 
     {#if shown.weekend}
-      <p class="pt-6 text-center text-dim">It's weekend, enjoy your family time.</p>
+      <p class="pt-6 text-center text-muted-foreground">It's weekend, enjoy your family time.</p>
     {:else}
       {#if !editable}
-        <p class="text-center text-sm text-dim">Checklist changes start today. Go to today to change them.</p>
+        <p class="text-center text-sm text-muted-foreground">Checklist changes start today. Go to today to change them.</p>
       {/if}
       <div class="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
         {#each shown.windows as window (window.key)}

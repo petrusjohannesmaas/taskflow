@@ -55,11 +55,11 @@
     aria-modal="true"
     aria-labelledby={titleId}
     tabindex="-1"
-    class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-fg shadow-xl"
+    class="flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-xl"
     {onkeydown}
   >
     <h2 id={titleId} class="text-lg font-semibold">{title}</h2>
-    <div class="flex flex-col gap-2 text-sm text-dim">
+    <div class="flex flex-col gap-2 text-sm text-muted-foreground">
       {@render children?.()}
     </div>
     <div class="flex justify-end gap-3">

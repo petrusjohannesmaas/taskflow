@@ -91,9 +91,9 @@
 </script>
 
 <section aria-labelledby={headingId} data-window={window.key} class="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
-  <h3 id={headingId} class="text-sm font-medium text-dim">{window.name}</h3>
+  <h3 id={headingId} class="text-sm font-medium text-muted-foreground">{window.name}</h3>
   {#if window.items.length === 0}
-    <p class="text-sm text-dim">No items yet.</p>
+    <p class="text-sm text-muted-foreground">No items yet.</p>
   {:else}
     <ul class="flex flex-col gap-1">
       {#each window.items as item (item.id)}
@@ -102,19 +102,19 @@
             <form class="flex min-w-0 flex-1 flex-wrap items-center gap-2" onsubmit={(e) => submitRename(e, item)}>
               <input class="input min-w-40 flex-1" aria-label="Rename {item.title}" bind:value={editTitle} />
               <button type="submit" class="btn-primary rounded-md px-3 py-1 text-sm disabled:opacity-50" disabled={busy}>Save</button>
-              <button type="button" class="rounded-md bg-window px-3 py-1 text-sm" onclick={() => (editingId = null)}>Cancel</button>
+              <button type="button" class="rounded-md bg-background px-3 py-1 text-sm" onclick={() => (editingId = null)}>Cancel</button>
               {#if editError}
                 <p role="alert" class="w-full text-sm text-red-500">{editError}</p>
               {/if}
             </form>
           {:else}
-            <span class="min-w-0 flex-1 break-words {item.state === 'crossed' ? 'text-dim line-through' : ''}">{item.title}</span>
+            <span class="min-w-0 flex-1 break-words {item.state === 'crossed' ? 'text-muted-foreground line-through' : ''}">{item.title}</span>
             <button
               type="button"
               aria-label="Tick {item.title}"
               aria-pressed={item.state === 'ticked'}
               title="Tick"
-              class="flex size-7 items-center justify-center rounded-md border border-border {item.state === 'ticked' ? 'btn-primary' : 'text-dim hover:bg-window'}"
+              class="flex size-7 items-center justify-center rounded-md border border-border {item.state === 'ticked' ? 'btn-primary' : 'text-muted-foreground hover:bg-background'}"
               disabled={busy}
               onclick={() => choose(item, 'ticked')}
             >
@@ -125,7 +125,7 @@
               aria-label="Cross out {item.title}"
               aria-pressed={item.state === 'crossed'}
               title="Cross out"
-              class="flex size-7 items-center justify-center rounded-md border border-border {item.state === 'crossed' ? 'btn-primary' : 'text-dim hover:bg-window'}"
+              class="flex size-7 items-center justify-center rounded-md border border-border {item.state === 'crossed' ? 'btn-primary' : 'text-muted-foreground hover:bg-background'}"
               disabled={busy}
               onclick={() => choose(item, 'crossed')}
             >
@@ -135,7 +135,7 @@
               type="button"
               aria-label="Rename {item.title}"
               title="Rename"
-              class="rounded-md p-1.5 text-dim hover:bg-window hover:text-window-fg disabled:opacity-50"
+              class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-foreground disabled:opacity-50"
               disabled={busy || !canEdit}
               onclick={() => startEdit(item)}
             >
@@ -145,7 +145,7 @@
               type="button"
               aria-label="Remove {item.title}"
               title="Remove"
-              class="rounded-md p-1.5 text-dim hover:bg-window hover:text-red-500 disabled:opacity-50"
+              class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-red-500 disabled:opacity-50"
               disabled={busy || !canEdit}
               onclick={() => (deleting = item)}
             >

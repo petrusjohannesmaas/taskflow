@@ -8,6 +8,7 @@ Feature: Appearance settings
 
   Scenario: First start uses Dark and Blue
     Then the app uses the "Dark" theme
+    And the window background is "#1e1e1e"
     And the accent colour is "#3584e4"
 
   Scenario: The page offers the themes and the accent colours
@@ -19,7 +20,13 @@ Feature: Appearance settings
     When I open Settings, Appearance
     And I choose the "Light" theme
     Then the app uses the "Light" theme
-    And the screen background is libadwaita's light window colour
+    And the window background is "#fafafb"
+
+  Scenario: Dark uses the #1e1e1e background
+    When I open Settings, Appearance
+    And I choose the "Dark" theme
+    Then the app uses the "Dark" theme
+    And the window background is "#1e1e1e"
 
   Scenario: Pick an accent
     When I open Settings, Appearance

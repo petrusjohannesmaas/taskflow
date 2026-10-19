@@ -153,14 +153,14 @@
     aria-modal="true"
     aria-labelledby={titleId}
     tabindex="-1"
-    class="flex w-full max-w-lg flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-fg shadow-xl"
+    class="flex w-full max-w-lg flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-xl"
     {onkeydown}
   >
     <h2 id={titleId} class="text-lg font-semibold">{isDraft ? 'New timeblock' : 'Timeblock'}</h2>
 
     <div class="flex flex-col gap-3">
       <div class="flex flex-col gap-1">
-        <span class="text-xs text-dim">Description</span>
+        <span class="text-xs text-muted-foreground">Description</span>
         <input
           class="input w-full"
           aria-label="Description"
@@ -172,7 +172,7 @@
 
       <div class="flex flex-wrap gap-3">
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-dim">Activity</span>
+          <span class="text-xs text-muted-foreground">Activity</span>
           <Picker
             label="Activity"
             listLabel="Activities"
@@ -186,7 +186,7 @@
           />
         </div>
         <div class="flex min-w-40 flex-1 flex-col gap-1">
-          <span class="text-xs text-dim">Client</span>
+          <span class="text-xs text-muted-foreground">Client</span>
           <Picker
             label="Client"
             listLabel="Clients"
@@ -203,15 +203,15 @@
 
       <div class="flex flex-wrap gap-3">
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-dim">Date</span>
+          <span class="text-xs text-muted-foreground">Date</span>
           <input type="date" class="input" aria-label="Date" bind:value={date} />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-dim">Start</span>
+          <span class="text-xs text-muted-foreground">Start</span>
           <input class="input w-24" aria-label="Start" placeholder="HH:MM" inputmode="numeric" maxlength="5" bind:value={start} />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-dim">End</span>
+          <span class="text-xs text-muted-foreground">End</span>
           <input class="input w-24" aria-label="End" placeholder="HH:MM" inputmode="numeric" maxlength="5" bind:value={end} />
         </div>
       </div>
@@ -225,7 +225,7 @@
       {#if timeblock}
         <button
           type="button"
-          class="rounded-md p-1.5 text-dim hover:bg-card hover:text-red-500"
+          class="rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-red-500"
           title="Delete"
           aria-label="Delete"
           onclick={() => (confirming = true)}

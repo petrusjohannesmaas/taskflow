@@ -20,7 +20,7 @@
     type="button"
     aria-label="Previous week"
     title="Previous week"
-    class="rounded-md p-1.5 text-dim hover:bg-card hover:text-window-fg"
+    class="rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-foreground"
     onclick={() => onchange(addDays(monday, -7))}
   >
     <ChevronLeft aria-hidden="true" class="size-5" />
@@ -39,7 +39,7 @@
     type="button"
     aria-label="Next week"
     title="Next week"
-    class="rounded-md p-1.5 text-dim hover:bg-card hover:text-window-fg"
+    class="rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-foreground"
     onclick={() => onchange(addDays(monday, 7))}
   >
     <ChevronRight aria-hidden="true" class="size-5" />

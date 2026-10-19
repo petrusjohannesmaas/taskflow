@@ -60,7 +60,7 @@
   <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
   <section class="flex flex-col gap-3">
-    <h3 id="todoist-key-label" class="text-sm font-medium text-dim">Todoist</h3>
+    <h3 id="todoist-key-label" class="text-sm font-medium text-muted-foreground">Todoist</h3>
 
     {#if saved === true}
       <div class="flex items-center gap-3">

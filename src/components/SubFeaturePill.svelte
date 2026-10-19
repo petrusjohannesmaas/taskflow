@@ -49,7 +49,7 @@
         aria-describedby={hinted === index ? `${tooltipId}-${index}` : undefined}
         class={[
           'flex size-10 items-center justify-center rounded-full transition-colors duration-150 motion-reduce:transition-none',
-          isActive ? 'bg-accent-bg text-accent-fg' : 'text-dim hover:bg-window hover:text-window-fg',
+          isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-background hover:text-foreground',
         ]}
         onclick={() => onselect(index)}
         onmouseenter={() => (hinted = index)}
@@ -77,7 +77,7 @@
         aria-describedby={hinted === -1 ? `${tooltipId}-action` : undefined}
         class={[
           'flex size-10 items-center justify-center rounded-full transition-colors duration-150 motion-reduce:transition-none',
-          actionActive ? 'bg-accent-bg text-accent-fg' : 'text-dim hover:bg-window hover:text-window-fg',
+          actionActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-background hover:text-foreground',
         ]}
         onclick={action.onclick}
         onmouseenter={() => (hinted = -1)}

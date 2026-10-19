@@ -122,7 +122,7 @@
 
   <div class="flex flex-wrap items-end gap-3">
     <div class="flex min-w-48 flex-col gap-1">
-      <span class="text-xs text-dim">Client</span>
+      <span class="text-xs text-muted-foreground">Client</span>
       <select class="input" aria-label="Client" value={clientId ?? ''} disabled={clients.length === 0} onchange={chooseClient}>
         {#each clients as client (client.id)}
           <option value={client.id}>{client.name}</option>
@@ -130,11 +130,11 @@
       </select>
     </div>
     <div class="flex flex-col gap-1">
-      <span class="text-xs text-dim">Start date</span>
+      <span class="text-xs text-muted-foreground">Start date</span>
       <input type="date" class="input" aria-label="Start date" value={from} oninput={setStart} disabled={clients.length === 0} />
     </div>
     <div class="flex flex-col gap-1">
-      <span class="text-xs text-dim">End date</span>
+      <span class="text-xs text-muted-foreground">End date</span>
       <input type="date" class="input" aria-label="End date" value={to} oninput={setEnd} disabled={clients.length === 0} />
     </div>
     <button
@@ -151,14 +151,14 @@
     <p role="alert" class="text-sm text-red-500">{error}</p>
   {/if}
   {#if savedPath}
-    <p class="text-sm text-dim">Saved to {savedPath}</p>
+    <p class="text-sm text-muted-foreground">Saved to {savedPath}</p>
   {/if}
 
   <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-2">
     {#if loaded && clients.length === 0}
-      <p class="pt-6 text-center text-dim">No clients yet. Add one in Tracker.</p>
+      <p class="pt-6 text-center text-muted-foreground">No clients yet. Add one in Tracker.</p>
     {:else if shown && entries.length === 0}
-      <p class="pt-6 text-center text-dim">No timeblocks for this client in this window.</p>
+      <p class="pt-6 text-center text-muted-foreground">No timeblocks for this client in this window.</p>
     {:else if shown}
       <div class="grid grid-cols-2 gap-6">
         <section aria-label="Activity totals" class="flex items-start gap-5">
@@ -170,7 +170,7 @@
                   <span aria-hidden="true" class="size-3 shrink-0 rounded-sm" style:background-color={colourFor(index)}></span>
                   <span class="min-w-0 flex-1 break-words">{item.activity}</span>
                   <span>{formatDuration(item.minutes)}</span>
-                  <span class="w-10 text-right text-dim">{shareLabel(item.minutes / total)}</span>
+                  <span class="w-10 text-right text-muted-foreground">{shareLabel(item.minutes / total)}</span>
                 </li>
               {/each}
             </ul>
@@ -180,9 +180,9 @@
 
         <section class="flex min-w-0 flex-col gap-2">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium text-dim">JSON</h3>
+            <h3 class="text-sm font-medium text-muted-foreground">JSON</h3>
             <div class="flex items-center gap-2">
-              {#if copied}<span class="text-sm text-accent">Copied</span>{/if}
+              {#if copied}<span class="text-sm text-accent-text">Copied</span>{/if}
               <button type="button" class="rounded-md bg-card px-3 py-1 text-sm" onclick={copy}>Copy</button>
             </div>
           </div>
@@ -191,7 +191,7 @@
       </div>
 
       <table aria-label="Entries" class="w-full text-left text-sm">
-        <thead class="text-dim">
+        <thead class="text-muted-foreground">
           <tr>
             <th class="py-1 pr-3 font-medium">Date</th>
             <th class="py-1 pr-3 font-medium">Start</th>

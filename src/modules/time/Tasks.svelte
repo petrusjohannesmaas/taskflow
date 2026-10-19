@@ -119,7 +119,7 @@
 
   {#if noKey}
     <div class="flex flex-col items-center gap-3 pt-10 text-center">
-      <KeyRound aria-hidden="true" class="size-10 text-dim" />
+      <KeyRound aria-hidden="true" class="size-10 text-muted-foreground" />
       <p>Add your Todoist API key in Settings, API Keys to see and manage your Inbox here.</p>
     </div>
   {:else}
@@ -151,7 +151,7 @@
     {/if}
 
     {#if loaded && tasks.length === 0}
-      <p class="pt-6 text-center text-dim">Your Inbox is empty.</p>
+      <p class="pt-6 text-center text-muted-foreground">Your Inbox is empty.</p>
     {/if}
 
     <ul class="flex min-h-0 flex-col gap-2 overflow-y-auto pb-2">
@@ -179,7 +179,7 @@
                 bind:value={edit.time}
               />
               <button type="submit" class="btn-primary rounded-md px-4 py-1.5 text-sm disabled:opacity-50" disabled={busy}>Save</button>
-              <button type="button" class="rounded-md bg-window px-4 py-1.5 text-sm" onclick={() => (editingId = null)}>Cancel</button>
+              <button type="button" class="rounded-md bg-background px-4 py-1.5 text-sm" onclick={() => (editingId = null)}>Cancel</button>
             </form>
           {:else}
             <div class="flex items-start gap-3">
@@ -187,19 +187,19 @@
                 type="button"
                 aria-label="Mark {task.title} done"
                 title="Mark done"
-                class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border hover:bg-window"
+                class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border hover:bg-background"
                 disabled={busy}
                 onclick={() => change(() => completeTask(task.id))}
               >
-                <Check aria-hidden="true" class="size-4 text-dim" />
+                <Check aria-hidden="true" class="size-4 text-muted-foreground" />
               </button>
               <div class="min-w-0 flex-1">
                 <p class="font-medium break-words">{task.title}</p>
                 {#if task.description}
-                  <p class="text-sm text-dim break-words">{task.description}</p>
+                  <p class="text-sm text-muted-foreground break-words">{task.description}</p>
                 {/if}
                 {#if task.date}
-                  <p class="text-xs text-accent">
+                  <p class="text-xs text-accent-text">
                     <span>{task.date}</span>
                     {#if task.time}<span>{task.time}</span>{/if}
                   </p>
@@ -209,7 +209,7 @@
                 type="button"
                 aria-label="Edit {task.title}"
                 title="Edit"
-                class="rounded-md p-1.5 text-dim hover:bg-window hover:text-window-fg"
+                class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-foreground"
                 disabled={busy}
                 onclick={() => startEdit(task)}
               >
@@ -219,7 +219,7 @@
                 type="button"
                 aria-label="Delete {task.title}"
                 title="Delete"
-                class="rounded-md p-1.5 text-dim hover:bg-window hover:text-red-500"
+                class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-red-500"
                 disabled={busy}
                 onclick={() => (deleting = task)}
               >

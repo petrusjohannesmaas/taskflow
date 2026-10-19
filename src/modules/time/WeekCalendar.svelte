@@ -159,7 +159,7 @@
   <div class="flex shrink-0 gap-1 pr-1">
     <div class="w-10 shrink-0"></div>
     {#each days as date (date)}
-      <div class="min-w-0 flex-1 text-center text-xs text-dim">{longDate(date).split(' ')[0]}</div>
+      <div class="min-w-0 flex-1 text-center text-xs text-muted-foreground">{longDate(date).split(' ')[0]}</div>
     {/each}
   </div>
 
@@ -167,7 +167,7 @@
     <div class="relative flex" style="height: {calendarHeight()}px">
       <div class="w-10 shrink-0">
         {#each hours as hour (hour)}
-          <div class="relative text-xs text-dim" style="height: {hourHeight}">
+          <div class="relative text-xs text-muted-foreground" style="height: {hourHeight}">
             {#if hour > 0}
               <span class="absolute -top-2 right-2">{String(hour).padStart(2, '0')}:00</span>
             {/if}
@@ -202,7 +202,7 @@
               type="button"
               data-block={block.id}
               aria-label={name(block)}
-              class="absolute right-1 left-1 overflow-hidden rounded-md border border-border bg-card px-1.5 py-0.5 text-left text-xs hover:bg-window"
+              class="absolute right-1 left-1 overflow-hidden rounded-md border border-border bg-card px-1.5 py-0.5 text-left text-xs hover:bg-background"
               style="top: {box.top}px; height: {box.height}px"
               onclick={(event) => {
                 event.stopPropagation();
@@ -211,7 +211,7 @@
               }}
             >
               <span class="block truncate font-medium">{block.activity}</span>
-              <span class="block truncate text-dim">{block.client}</span>
+              <span class="block truncate text-muted-foreground">{block.client}</span>
               {#each ['top', 'bottom'] as edge (edge)}
                 <span
                   data-edge={edge}
@@ -228,7 +228,7 @@
               data-live
               data-testid="live"
               aria-label="Running timer, {live.description}, {live.start} to {live.end}"
-              class="absolute right-1 left-1 overflow-hidden rounded-md border border-accent-color bg-accent-bg/40 px-1.5 py-0.5 text-xs"
+              class="absolute right-1 left-1 overflow-hidden rounded-md border border-accent-text bg-primary/40 px-1.5 py-0.5 text-xs"
               style="top: {box.top}px; height: {box.height}px"
             >
               <span class="block truncate">{live.description}</span>
@@ -241,7 +241,7 @@
             <div
               data-testid="draft"
               aria-label="New timeblock, {shownDraft.start} to {shownDraft.end}"
-              class="pointer-events-none absolute right-1 left-1 overflow-hidden rounded-md border border-dashed border-accent-color bg-accent-bg/20 px-1.5 py-0.5 text-xs"
+              class="pointer-events-none absolute right-1 left-1 overflow-hidden rounded-md border border-dashed border-accent-text bg-primary/20 px-1.5 py-0.5 text-xs"
               style="top: {box.top}px; height: {box.height}px"
             >
               <span class="block truncate">{shownDraft.start} to {shownDraft.end}</span>

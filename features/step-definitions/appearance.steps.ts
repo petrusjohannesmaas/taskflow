@@ -62,10 +62,13 @@ Then('the app uses the {string} theme', async (name: string) => {
 });
 
 Then('the accent colour is {string}', async (hex: string) => {
-  const accent = await browser.execute(() =>
-    document.documentElement.style.getPropertyValue('--accent-bg-color').trim(),
-  );
+  const accent = await browser.execute(() => document.documentElement.style.getPropertyValue('--accent-bg').trim());
   expect(accent).toBe(hex);
+});
+
+Then('the window background is {string}', async (hex: string) => {
+  const background = await browser.execute(() => getComputedStyle(document.body).backgroundColor);
+  expect(background).toBe(await resolveColour(hex));
 });
 
 Then('the theme selector offers {string} with {string} chosen', async (list: string, chosen: string) => {
@@ -88,15 +91,10 @@ Then('the accent swatches are {string} with {string} chosen', async (list: strin
   expect(swatches.filter(([, pressed]) => pressed === 'true').map(([name]) => name)).toEqual([chosen]);
 });
 
-Then("the screen background is libadwaita's light window colour", async () => {
-  const background = await browser.execute(() => getComputedStyle(document.querySelector('section')!).backgroundColor);
-  expect(background).toBe('rgb(250, 250, 251)');
-});
-
 Then('the active pill button and the chosen theme button use the accent colour', async () => {
   // The pill button fades between colours over 150 ms.
   await settle();
-  const accent = await resolveColour('var(--accent-bg-color)');
+  const accent = await resolveColour('var(--accent-bg)');
   const [pill, theme] = await browser.execute(
     (pillSel, themeSel) => [
       getComputedStyle(document.querySelector(pillSel)!).backgroundColor,
@@ -116,7 +114,7 @@ Then('a focus ring uses the accent colour', async () => {
     return { colour: style.outlineColor, style: style.outlineStyle };
   });
   expect(ring.style).toBe('solid');
-  // Compared against --accent-bg-color, the accent the user picked, so this
+  // Compared against --accent-bg, the accent the user picked, so this
   // fails if the ring is drawn in the clamped text-contrast variant.
-  expect(ring.colour).toBe(await resolveColour('var(--accent-bg-color)'));
+  expect(ring.colour).toBe(await resolveColour('var(--accent-bg)'));
 });

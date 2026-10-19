@@ -138,7 +138,7 @@
     aria-expanded={open}
     aria-haspopup="dialog"
     aria-controls={open ? panelId : undefined}
-    class="input flex w-full items-center justify-between gap-1 text-left {chosen ? '' : 'text-dim'}"
+    class="input flex w-full items-center justify-between gap-1 text-left {chosen ? '' : 'text-muted-foreground'}"
     onclick={toggle}
   >
     <span class="truncate">{chosen?.name ?? `Choose a ${label.toLowerCase()}`}</span>
@@ -151,7 +151,7 @@
       role="dialog"
       aria-label={label}
       tabindex="-1"
-      class="absolute top-full right-0 left-0 z-40 mt-1 flex flex-col gap-2 rounded-lg border border-border bg-popover p-3 text-popover-fg shadow-lg"
+      class="absolute top-full right-0 left-0 z-40 mt-1 flex flex-col gap-2 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg"
       {onkeydown}
     >
       <input
@@ -184,7 +184,7 @@
       {/if}
 
       {#if matches.length === 0}
-        <p class="text-sm text-dim">{emptyLabel}</p>
+        <p class="text-sm text-muted-foreground">{emptyLabel}</p>
       {:else}
         <ul aria-label={listLabel} class="flex max-h-56 flex-col gap-1 overflow-y-auto">
           {#each matches as item, index (item.id)}
@@ -200,7 +200,7 @@
                   type="button"
                   aria-label="Delete {label.toLowerCase()} {item.name}"
                   title="Delete"
-                  class="rounded-md p-1 text-dim hover:bg-window hover:text-red-500"
+                  class="rounded-md p-1 text-muted-foreground hover:bg-background hover:text-red-500"
                   onclick={() => (deleting = item)}
                 >
                   <Trash2 aria-hidden="true" class="size-4" />

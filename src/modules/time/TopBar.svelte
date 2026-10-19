@@ -57,7 +57,7 @@
 
 <div class="flex flex-wrap items-end gap-3">
   <div class="flex min-w-48 flex-1 flex-col gap-1">
-    <span class="text-xs text-dim">What are you working on?</span>
+    <span class="text-xs text-muted-foreground">What are you working on?</span>
     <input
       class="input w-full"
       aria-label="What are you working on?"
@@ -69,7 +69,7 @@
   </div>
 
   <div class="flex min-w-40 flex-1 flex-col gap-1">
-    <span class="text-xs text-dim">Activity</span>
+    <span class="text-xs text-muted-foreground">Activity</span>
     <Picker
       label="Activity"
       listLabel="Activities"
@@ -90,7 +90,7 @@
   </div>
 
   <div class="flex min-w-40 flex-1 flex-col gap-1">
-    <span class="text-xs text-dim">Client</span>
+    <span class="text-xs text-muted-foreground">Client</span>
     <Picker
       label="Client"
       listLabel="Clients"
@@ -116,7 +116,7 @@
 
   <div class="flex shrink-0 items-end gap-2">
     <div class="flex flex-col gap-1">
-      <span class="text-xs text-dim">Timer</span>
+      <span class="text-xs text-muted-foreground">Timer</span>
       <div
         role="timer"
         aria-label="Timer"

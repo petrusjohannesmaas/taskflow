@@ -14,7 +14,7 @@
       data-share={slice.share}
       d={arcPath(SIZE / 2, SIZE / 2, SIZE / 2 - 4, slice.startAngle, slice.endAngle)}
       fill={colourFor(index)}
-      stroke="var(--window-bg-color)"
+      stroke="var(--background)"
       stroke-width="1.5"
     >
       <title>{`${slice.activity} ${shareLabel(slice.share)}`}</title>

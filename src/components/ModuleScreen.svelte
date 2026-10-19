@@ -24,13 +24,13 @@
   const subFeature = $derived(module.subFeatures[active]);
 </script>
 
-<section class="relative flex h-screen w-screen flex-col bg-window text-window-fg" aria-labelledby="module-title">
+<section class="relative flex h-screen w-screen flex-col bg-background text-foreground" aria-labelledby="module-title">
   <header class="flex items-center justify-between px-6 pt-5">
     {#if onback}
       <button
         type="button"
         aria-label="Back"
-        class="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-dim hover:bg-card hover:text-window-fg"
+        class="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-card hover:text-foreground"
         onclick={onback}
       >
         <ArrowLeft aria-hidden="true" class="size-4" />
@@ -46,11 +46,11 @@
   <div class="min-h-0 flex-1 px-6 pr-24 pb-6" data-testid="sub-feature" data-sub-feature={subFeature.id}>
     {#key subFeature.id}
       {#await subFeature.load()}
-        <p class="text-dim">Loading {subFeature.name}…</p>
+        <p class="text-muted-foreground">Loading {subFeature.name}…</p>
       {:then loaded}
         <loaded.default {subFeature} />
       {:catch error}
-        <p class="text-dim">{subFeature.name} could not be loaded: {error}</p>
+        <p class="text-muted-foreground">{subFeature.name} could not be loaded: {error}</p>
       {/await}
     {/key}
   </div>

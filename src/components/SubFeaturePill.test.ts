@@ -21,7 +21,7 @@ describe('SubFeaturePill', () => {
 
     const keys = screen.getByRole('button', { name: 'API Keys' });
     expect(keys.getAttribute('aria-current')).toBe('true');
-    expect(keys.getAttribute('class')).toContain('bg-accent-bg');
+    expect(keys.getAttribute('class')).toContain('bg-primary');
     expect(screen.getByRole('button', { name: 'Appearance' }).hasAttribute('aria-current')).toBe(false);
   });
 
@@ -89,7 +89,7 @@ describe('SubFeaturePill', () => {
 
       const gear = screen.getByRole('button', { name: 'Settings' });
       expect(gear.getAttribute('aria-current')).toBe('true');
-      expect(gear.getAttribute('class')).toContain('bg-accent-bg');
+      expect(gear.getAttribute('class')).toContain('bg-primary');
       expect(document.activeElement).toBe(gear);
       expect(screen.getByRole('button', { name: 'Appearance' }).hasAttribute('aria-current')).toBe(false);
     });
