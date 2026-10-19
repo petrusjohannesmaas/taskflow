@@ -3,32 +3,44 @@ use std::path::{Path, PathBuf};
 /// Where the app keeps its files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paths {
-    /// Holds `knipmes.db` and the other app files.
+    /// Holds `taskflow.db` and the other app files.
     pub data_dir: PathBuf,
     /// Holds one folder per Tracker client.
     pub work_dir: PathBuf,
+    /// The Knipmes folder `migration.rs` reads, and that only a copy reads.
+    pub legacy_dir: PathBuf,
     /// True when an e2e override moved the folders, so the app also swaps the
     /// system keyring for a file.
     pub e2e: bool,
 }
 
+/// The data folder the app used until 18 October 2026, when the identifier
+/// changed. The copy in `migration.rs` reads it once and never writes to it.
+const LEGACY_IDENTIFIER: &str = "com.petrusjohannesmaas.knipmes";
+
 /// Works out the paths from the home folder and the app data folder. A usable
 /// `e2e_dir` moves both under it, so a test run never touches real data.
 pub fn resolve_paths(home: &Path, data_dir: &Path, e2e_dir: Option<&Path>) -> Paths {
     match e2e_dir.filter(|dir| !dir.as_os_str().is_empty()) {
-        Some(dir) => Paths { data_dir: dir.join("data"), work_dir: dir.join("Work"), e2e: true },
+        Some(dir) => Paths {
+            data_dir: dir.join("data"),
+            work_dir: dir.join("Work"),
+            legacy_dir: dir.join("legacy"),
+            e2e: true,
+        },
         None => Paths {
             data_dir: data_dir.to_path_buf(),
             work_dir: home.join("Documents").join("Work"),
+            legacy_dir: home.join(".local/share").join(LEGACY_IDENTIFIER),
             e2e: false,
         },
     }
 }
 
-/// The e2e folder comes from `KNIPMES_E2E_DIR`, which only a `wdio` build reads.
+/// The e2e folder comes from `TASKFLOW_E2E_DIR`, which only a `wdio` build reads.
 #[cfg(feature = "wdio")]
 fn e2e_dir() -> Option<PathBuf> {
-    std::env::var_os("KNIPMES_E2E_DIR").map(PathBuf::from)
+    std::env::var_os("TASKFLOW_E2E_DIR").map(PathBuf::from)
 }
 
 #[cfg(not(feature = "wdio"))]
@@ -54,6 +66,26 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_knipmes_folder_from_the_home_folder() {
+        // Not from the app's own data folder, which the identifier just moved.
+        let paths = resolve_paths(Path::new("/home/u"), Path::new("/home/u/.local/share/taskflow"), None);
+        assert_eq!(paths.legacy_dir, Path::new("/home/u/.local/share/com.petrusjohannesmaas.knipmes"));
+        assert_ne!(paths.legacy_dir, paths.data_dir);
+    }
+
+    #[test]
+    fn the_keyring_service_is_the_identifier_the_app_is_built_with() {
+        // `data_dir` comes from Tauri, which reads the identifier out of
+        // tauri.conf.json, and the keyring service is named after it. A wrong
+        // identifier moves the data folder, and a wrong service files the
+        // Todoist key where nothing finds it, so the two must agree.
+        let config = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json")).unwrap();
+        let config: serde_json::Value = serde_json::from_str(&config).unwrap();
+        assert_eq!(config["identifier"], crate::secrets::KEYRING_SERVICE);
+        assert_ne!(config["identifier"], LEGACY_IDENTIFIER);
+    }
+
+    #[test]
     fn moves_both_folders_under_the_override() {
         let paths = resolve_paths(
             Path::new("/home/u"),
@@ -66,6 +98,19 @@ mod tests {
     }
 
     #[test]
+    fn an_override_also_moves_the_folder_the_copy_reads() {
+        // Without this, an end-to-end run would read the owner's real Knipmes
+        // data and copy it into its temporary folder.
+        let paths = resolve_paths(
+            Path::new("/home/u"),
+            Path::new("/home/u/.local/share/taskflow"),
+            Some(Path::new("/tmp/e2e")),
+        );
+        assert_eq!(paths.legacy_dir, Path::new("/tmp/e2e/legacy"));
+        assert!(paths.legacy_dir.starts_with("/tmp/e2e"));
+    }
+
+    #[test]
     fn ignores_an_empty_override() {
         let paths = resolve_paths(
             Path::new("/home/u"),
@@ -73,6 +118,7 @@ mod tests {
             Some(Path::new("")),
         );
         assert_eq!(paths.work_dir, Path::new("/home/u/Documents/Work"));
+        assert_eq!(paths.legacy_dir, Path::new("/home/u/.local/share/com.petrusjohannesmaas.knipmes"));
         assert!(!paths.e2e);
     }
 }

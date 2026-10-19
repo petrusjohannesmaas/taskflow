@@ -2,6 +2,7 @@ pub mod clock;
 pub mod commands;
 pub mod db;
 pub mod error;
+pub mod migration;
 pub mod paths;
 pub mod reports;
 pub mod routines;
@@ -19,9 +20,14 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let paths = paths::resolve(&app.path().home_dir()?, &app.path().app_data_dir()?);
+            // Before the database opens, because opening it would create the
+            // file the copy looks for. A copy that fails stops the app, since
+            // carrying on would open a fresh empty database over data the
+            // owner still has in the Knipmes folder.
+            migration::copy_into_new_folder(&paths).map_err(std::io::Error::other)?;
             // A database that won't open must not stop the app. The Database
             // keeps the error, and each command that needs it returns that.
-            let database = db::Database::open(&paths.data_dir.join("knipmes.db"));
+            let database = db::Database::open(&paths.data_dir.join("taskflow.db"));
             app.manage(secrets::open_store(&paths));
             app.manage(paths);
             app.manage(clock::Clock::default());

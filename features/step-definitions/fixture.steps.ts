@@ -9,9 +9,9 @@ const FIXTURE = resolve('features/fixtures/time-v3.db');
 type Id = { id: number };
 
 // The app keeps its database here in an end-to-end build. See paths.rs.
-const dataFolder = () => join(process.env.KNIPMES_E2E_DIR!, 'data');
+const dataFolder = () => join(process.env.TASKFLOW_E2E_DIR!, 'data');
 
-const databasePath = () => join(dataFolder(), 'knipmes.db');
+const databasePath = () => join(dataFolder(), 'taskflow.db');
 
 // Starts the app on a copy of the made-up database, the way restartApp does:
 // the app is closed, the file is put in place, and the app is launched again

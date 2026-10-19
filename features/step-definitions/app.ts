@@ -7,10 +7,10 @@ import { join } from 'node:path';
 // relaunch it, because the WebDriver server lives inside the app. A scenario
 // that restarts the app launches it again here. wdio.conf.ts stops these
 // processes when the run ends.
-export const APP_BINARY = './src-tauri/target/debug/knipmes';
+export const APP_BINARY = './src-tauri/target/debug/taskflow';
 export const EMBEDDED_PORT = 4445;
-export const RELAUNCHED_PIDS = join(tmpdir(), 'knipmes-e2e-relaunched.pids');
-export const RELAUNCHED_LOG = join(tmpdir(), 'knipmes-e2e-relaunched.log');
+export const RELAUNCHED_PIDS = join(tmpdir(), 'taskflow-e2e-relaunched.pids');
+export const RELAUNCHED_LOG = join(tmpdir(), 'taskflow-e2e-relaunched.log');
 
 // How often the waits below re-check their condition.
 const POLL_INTERVAL_MS = 100;
@@ -59,11 +59,11 @@ export async function expectingExit(command: () => Promise<unknown>) {
 
 export async function launchApp() {
   const child = spawn(APP_BINARY, [], {
-    // KNIPMES_E2E_DIR keeps the relaunched app on the same temporary data and
+    // TASKFLOW_E2E_DIR keeps the relaunched app on the same temporary data and
     // Work folders as the one the service started.
     env: {
       ...process.env,
-      KNIPMES_E2E_DIR: process.env.KNIPMES_E2E_DIR,
+      TASKFLOW_E2E_DIR: process.env.TASKFLOW_E2E_DIR,
       TAURI_WEBDRIVER_PORT: String(EMBEDDED_PORT),
       WDIO_EMBEDDED_SERVER: 'true',
     },

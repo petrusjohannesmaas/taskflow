@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-pub const KEYRING_SERVICE: &str = "com.petrusjohannesmaas.knipmes";
+pub const KEYRING_SERVICE: &str = "com.petrusjohannesmaas.taskflow";
 pub const TODOIST_KEY: &str = "todoist-api-key";
 
 /// Where secrets live. A missing secret is `None`, and deleting one that is
@@ -285,7 +285,12 @@ mod tests {
     #[test]
     fn an_e2e_build_uses_the_file_store_in_the_data_folder() {
         let dir = tempdir().unwrap();
-        let paths = Paths { data_dir: dir.path().join("data"), work_dir: dir.path().join("Work"), e2e: true };
+        let paths = Paths {
+            data_dir: dir.path().join("data"),
+            work_dir: dir.path().join("Work"),
+            legacy_dir: dir.path().join("legacy"),
+            e2e: true,
+        };
         open_store(&paths).set(TODOIST_KEY, "abc").unwrap();
         assert!(paths.data_dir.is_dir());
         assert_eq!(std::fs::read_dir(&paths.data_dir).unwrap().count(), 1);
@@ -295,7 +300,7 @@ mod tests {
     #[test]
     #[ignore]
     fn the_real_keyring_saves_reads_and_deletes_a_key() {
-        let store = KeyringStore::new("com.petrusjohannesmaas.knipmes.test");
+        let store = KeyringStore::new("com.petrusjohannesmaas.taskflow.test");
         store.delete("test-key").unwrap();
         assert_eq!(store.get("test-key").unwrap(), None);
         store.set("test-key", "abc123").unwrap();
@@ -310,7 +315,7 @@ mod tests {
     #[ignore]
     async fn the_real_keyring_works_from_a_blocking_task_in_a_runtime() {
         tokio::task::spawn_blocking(|| {
-            let store = KeyringStore::new("com.petrusjohannesmaas.knipmes.test");
+            let store = KeyringStore::new("com.petrusjohannesmaas.taskflow.test");
             store.set("test-key-async", "abc123").unwrap();
             assert_eq!(store.get("test-key-async").unwrap().as_deref(), Some("abc123"));
             store.delete("test-key-async").unwrap();

@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn items_and_states_survive_closing_and_reopening_the_database() {
         let dir = tempdir().unwrap();
-        let path = dir.path().join("knipmes.db");
+        let path = dir.path().join("taskflow.db");
         let id = {
             let mut connection = db::open_with(&path, db::MIGRATIONS).unwrap();
             let id = insert_item(&connection, "lunch_routine", "Eat", MONDAY, None);

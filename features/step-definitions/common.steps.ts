@@ -6,7 +6,7 @@ import { Given, Then, When } from '@wdio/cucumber-framework';
 // tells the old page from the new one.
 Given('the app has just started', async () => {
   await browser.execute(() => {
-    (window as unknown as { __knipmesOldPage?: boolean }).__knipmesOldPage = true;
+    (window as unknown as { __taskflowOldPage?: boolean }).__taskflowOldPage = true;
     setTimeout(() => location.reload(), 0);
   });
   await browser.waitUntil(
@@ -14,7 +14,7 @@ Given('the app has just started', async () => {
       try {
         return await browser.execute(
           () =>
-            !(window as unknown as { __knipmesOldPage?: boolean }).__knipmesOldPage &&
+            !(window as unknown as { __taskflowOldPage?: boolean }).__taskflowOldPage &&
             document.querySelector('nav[aria-label="Sub-features"]') !== null,
         );
       } catch {

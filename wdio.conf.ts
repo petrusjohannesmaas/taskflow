@@ -15,7 +15,7 @@ const skipTodoist = !process.env.TODOIST_API_KEY;
 
 // A wdio build keeps its database and Work folder under this folder, so a run
 // never touches the real ones. onPrepare creates it in the launcher process, and
-// the workers and the apps they start inherit KNIPMES_E2E_DIR.
+// the workers and the apps they start inherit TASKFLOW_E2E_DIR.
 let e2eDir: string | undefined;
 
 // Stops the apps that scenarios relaunched after closing or restarting the
@@ -59,8 +59,8 @@ export const config: WebdriverIO.Config = {
   logLevel: 'warn',
   onPrepare() {
     stopRelaunchedApps();
-    e2eDir = mkdtempSync(join(tmpdir(), 'knipmes-e2e-'));
-    process.env.KNIPMES_E2E_DIR = e2eDir;
+    e2eDir = mkdtempSync(join(tmpdir(), 'taskflow-e2e-'));
+    process.env.TASKFLOW_E2E_DIR = e2eDir;
     if (skipTodoist) console.log('Skipping @todoist scenarios, because .env.e2e has no TODOIST_API_KEY.');
   },
   // The apps stop first, so none of them writes into the folder while it goes.

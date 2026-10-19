@@ -34,7 +34,7 @@ DEFERRED
 - 16 October 2026 | #48 | What does the Time screen's header show? | Default: the title "Time" at top right and no Back button. Settings shows "Settings" and a Back button.
 - 16 October 2026 | #48 | Which Time screen shows after leaving Settings? | Default: the one the user left, kept in memory.
 - 16 October 2026 | #48 | What happens to the files in `references/` (`hero.png`, the two reference webp files and `chomsky.zip`)? | Default: left alone.
-- 16 October 2026 | #48 | What happens to the wordmark and `k.svg`, which no screen shows once the menu goes? | Default: they stay until the rename and design issues.
+- 16 October 2026 | #48 | What happens to the wordmark and `k.svg`, which no screen shows once the menu goes? | Answered by #56 on 18 October 2026: the wordmark is regenerated from the MADE Outer Sans fonts, and `k.svg` and `app-icon.svg` are deleted.
 - 16 October 2026 | #48 | Should Tracker get a billable flag? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
 - 16 October 2026 | #48 | Should clients and activities be renamable? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#12, #39).
 - 16 October 2026 | #48 | Should overlapping timeblocks draw side by side? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
@@ -44,6 +44,8 @@ DEFERRED
 - 16 October 2026 | #48 | Should routine items apply only on chosen weekdays? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
 - 16 October 2026 | #48 | Should the calendar show Saturday and Sunday columns? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#39).
 - 16 October 2026 | #48 | Should Routines send reminders? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
+- 18 October 2026 | #56 | Should `compare.py` move into `scripts/` so the row-by-row check ships with the code? | Default: no. It stays in the snapshot folder under `~/Documents/Backups/`, as #53 left it, because it handles real data folders and has no business in the repository.
+- 18 October 2026 | #56 | Does the copy code get removed once every machine has migrated? | Default: it stays. The gate costs one `path.exists()` call, and a second machine would need it again.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
@@ -65,13 +67,19 @@ OUT OF SCOPE
 - 14 October 2026 | #39 | Linking Tracker to Tasks. | Tasks stands alone.
 - 14 October 2026 | #39 | Copying Toggl's visual theme. | The app's Light and Dark themes stay.
 - 14 October 2026 | #39 | Laying out overlapping timeblocks side by side. | They draw in one column for now.
-- 16 October 2026 | #48 | Renaming the app: its name, identifier, data folder, database, desktop entry and window title. | A later issue handles it.
+- 16 October 2026 | #48 | Renaming the app: its name, identifier, data folder, database, desktop entry and window title. | Handled by #56, opened 18 October 2026.
 - 16 October 2026 | #48 | A new logo or visual design. | The current Light and Dark themes stay until the design issue.
-- 16 October 2026 | #48 | A data export and import feature. | Its own issue builds it, before the rename.
+- 16 October 2026 | #48 | A data export and import feature. | No issue is open for it. #56 renamed the app first, so it comes after that.
 - 16 October 2026 | #48 | Packaging, releases and updating. | The Update sub-feature stays an empty placeholder.
 - 16 October 2026 | #48 | Any change to how Tasks, Routines, Tracker or Reports behave, including the open findings on #39. | Those belong to their own issues.
 - 16 October 2026 | #48 | Renaming the `~/Code/knipmes` folder or the GitHub repository. | A manual step for the owner, done last.
 - 16 October 2026 | #48 | Other operating systems, screen sizes or users. | The app is for one person on one Debian machine.
+- 18 October 2026 | #56 | Renaming the `~/Code/knipmes` folder or the GitHub repository. | A manual step for the owner, done last.
+- 18 October 2026 | #56 | Removing the old Knipmes data folder or the old keyring entry. | They stay until the owner says otherwise.
+- 18 October 2026 | #56 | A data export and import feature. | It comes after the rename, in its own issue.
+- 18 October 2026 | #56 | Packaging, releases and updating. | Update stays an empty placeholder.
+- 18 October 2026 | #56 | A new visual design for the screens, and themes other than Light and Dark. | #57 brings the new Taskflow look. The icon and the wordmark are part of #56, because they carry the name.
+- 18 October 2026 | #56 | Other operating systems, screen sizes or users. | One person, one Debian machine.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 - 18 October 2026 | #39 | The live block's top edge moves the start and its bottom edge follows the clock. | Settled by the owner. #45 wins over the #39 wording "its other edges can be moved". The code and DESIGN.md already work this way. |

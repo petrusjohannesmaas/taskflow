@@ -5,7 +5,7 @@
 //!
 //! Real data never goes in the repository. Every name here is invented.
 
-use knipmes_lib::db::{migrate, MIGRATIONS};
+use taskflow_lib::db::{migrate, MIGRATIONS};
 
 fn main() -> Result<(), String> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "features/fixtures/time-v3.db".to_string());
