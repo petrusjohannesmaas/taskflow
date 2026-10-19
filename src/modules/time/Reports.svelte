@@ -2,7 +2,9 @@
   import { onMount } from 'svelte';
   import Clipboard from '@lucide/svelte/icons/clipboard';
   import { Button } from '$lib/components/ui/button/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
   import { errorMessage } from '../../lib/errors';
+  import { fieldClass } from '../../lib/field';
   import { settings } from '../../lib/settings.svelte';
   import { listClients, reportEntries, saveReportCsv, type Client } from './api';
   import { formatDuration, todayIso } from './format';
@@ -139,7 +141,7 @@
   <div class="flex flex-wrap items-end gap-3">
     <div class="flex min-w-48 flex-col gap-1">
       <span class="text-xs text-muted-foreground">Client</span>
-      <select class="input" aria-label="Client" value={clientId ?? ''} disabled={clients.length === 0} onchange={chooseClient}>
+      <select class={fieldClass} aria-label="Client" value={clientId ?? ''} disabled={clients.length === 0} onchange={chooseClient}>
         {#each clients as client (client.id)}
           <option value={client.id}>{client.name}</option>
         {/each}
@@ -147,11 +149,11 @@
     </div>
     <div class="flex flex-col gap-1">
       <span class="text-xs text-muted-foreground">Start date</span>
-      <input type="date" class="input" aria-label="Start date" value={from} oninput={setStart} disabled={clients.length === 0} />
+      <Input type="date" class="w-auto" aria-label="Start date" value={from} oninput={setStart} disabled={clients.length === 0} />
     </div>
     <div class="flex flex-col gap-1">
       <span class="text-xs text-muted-foreground">End date</span>
-      <input type="date" class="input" aria-label="End date" value={to} oninput={setEnd} disabled={clients.length === 0} />
+      <Input type="date" class="w-auto" aria-label="End date" value={to} oninput={setEnd} disabled={clients.length === 0} />
     </div>
   </div>
 

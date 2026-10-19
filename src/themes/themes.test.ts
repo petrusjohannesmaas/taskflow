@@ -139,10 +139,9 @@ describe('app.css', () => {
     expect(appCss).toMatch(/:focus-visible\s*{[^}]*outline:[^;}]*var\(--ring\)/);
   });
 
-  it('keeps the primary button and input on the new variables', () => {
-    expect(appCss).toMatch(/\.btn-primary\s*{[^}]*background-color:\s*var\(--primary\)/);
-    expect(appCss).toMatch(/\.btn-primary\s*{[^}]*color:\s*var\(--primary-foreground\)/);
-    expect(appCss).toMatch(/\.input\s*{[^}]*border:\s*1px solid var\(--input\)/);
+  it('has no hand-written button or field classes left', () => {
+    expect(appCss).not.toMatch(/\.btn-primary\s*\{/);
+    expect(appCss).not.toMatch(/\.input\s*\{/);
   });
 });
 

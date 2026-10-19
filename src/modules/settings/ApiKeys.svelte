@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
   import { errorMessage } from '../../lib/errors';
   import { removeTodoistKey, saveTodoistKey, todoistKeyStatus } from './api';
 
@@ -59,24 +61,20 @@
   {#if saved === true}
     <div class="flex items-center gap-3">
       <p class="text-sm">Key saved</p>
-      <button type="button" class="rounded-md bg-card px-4 py-1.5 text-sm" disabled={busy} onclick={remove}>
-        Remove
-      </button>
+      <Button variant="secondary" disabled={busy} onclick={remove}>Remove</Button>
     </div>
   {:else if saved === false}
     <form class="flex gap-3" onsubmit={save}>
-      <input
+      <Input
         type="password"
-        class="input min-w-0 flex-1"
+        class="min-w-0 flex-1"
         aria-label="Todoist API key"
         autocomplete="off"
         spellcheck="false"
         placeholder="Paste your Todoist API key"
         bind:value={key}
       />
-      <button type="submit" class="btn-primary rounded-md px-4 py-1.5 text-sm disabled:opacity-50" disabled={busy || !key.trim()}>
-        Save
-      </button>
+      <Button type="submit" disabled={busy || !key.trim()}>Save</Button>
     </form>
   {/if}
 
@@ -85,6 +83,6 @@
   {/if}
 
   {#if saved === null && error}
-    <button type="button" class="self-start rounded-md bg-card px-4 py-1.5 text-sm" onclick={loadStatus}>Retry</button>
+    <Button variant="secondary" class="self-start" onclick={loadStatus}>Retry</Button>
   {/if}
 </section>

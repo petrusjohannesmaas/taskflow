@@ -3,6 +3,9 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import X from '@lucide/svelte/icons/x';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { Card } from '$lib/components/ui/card/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
   import { errorMessage } from '../../lib/errors';
   import type { RoutineItem, RoutineState, RoutineWindow } from './api';
@@ -90,8 +93,9 @@
   }
 </script>
 
-<section aria-labelledby={headingId} data-window={window.key} class="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
-  <h3 id={headingId} class="text-sm font-medium text-muted-foreground">{window.name}</h3>
+<section aria-labelledby={headingId} data-window={window.key}>
+  <Card class="gap-2 p-4">
+    <h3 id={headingId} class="text-sm font-medium text-muted-foreground">{window.name}</h3>
   {#if window.items.length === 0}
     <p class="text-sm text-muted-foreground">No items yet.</p>
   {:else}
@@ -100,85 +104,83 @@
         <li class="flex items-center gap-2 text-sm">
           {#if editingId === item.id}
             <form class="flex min-w-0 flex-1 flex-wrap items-center gap-2" onsubmit={(e) => submitRename(e, item)}>
-              <input class="input min-w-40 flex-1" aria-label="Rename {item.title}" bind:value={editTitle} />
-              <button type="submit" class="btn-primary rounded-md px-3 py-1 text-sm disabled:opacity-50" disabled={busy}>Save</button>
-              <button type="button" class="rounded-md bg-background px-3 py-1 text-sm" onclick={() => (editingId = null)}>Cancel</button>
+              <Input class="min-w-40 flex-1" aria-label="Rename {item.title}" bind:value={editTitle} />
+              <Button type="submit" size="sm" disabled={busy}>Save</Button>
+              <Button type="button" variant="secondary" size="sm" onclick={() => (editingId = null)}>Cancel</Button>
               {#if editError}
-                <p role="alert" class="w-full text-sm text-red-500">{editError}</p>
+                <p role="alert" class="w-full text-sm text-destructive">{editError}</p>
               {/if}
             </form>
           {:else}
             <span class="min-w-0 flex-1 break-words {item.state === 'crossed' ? 'text-muted-foreground line-through' : ''}">{item.title}</span>
-            <button
-              type="button"
+            <Button
+              variant={item.state === 'ticked' ? 'default' : 'outline'}
+              size="icon-sm"
               aria-label="Tick {item.title}"
               aria-pressed={item.state === 'ticked'}
               title="Tick"
-              class="flex size-7 items-center justify-center rounded-md border border-border {item.state === 'ticked' ? 'btn-primary' : 'text-muted-foreground hover:bg-background'}"
+              class={item.state === 'ticked' ? '' : 'text-muted-foreground'}
               disabled={busy}
               onclick={() => choose(item, 'ticked')}
             >
               <Check aria-hidden="true" class="size-4" />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant={item.state === 'crossed' ? 'default' : 'outline'}
+              size="icon-sm"
               aria-label="Cross out {item.title}"
               aria-pressed={item.state === 'crossed'}
               title="Cross out"
-              class="flex size-7 items-center justify-center rounded-md border border-border {item.state === 'crossed' ? 'btn-primary' : 'text-muted-foreground hover:bg-background'}"
+              class={item.state === 'crossed' ? '' : 'text-muted-foreground'}
               disabled={busy}
               onclick={() => choose(item, 'crossed')}
             >
               <X aria-hidden="true" class="size-4" />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
               aria-label="Rename {item.title}"
               title="Rename"
-              class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-foreground disabled:opacity-50"
+              class="text-muted-foreground hover:text-foreground"
               disabled={busy || !canEdit}
               onclick={() => startEdit(item)}
             >
               <Pencil aria-hidden="true" class="size-4" />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
               aria-label="Remove {item.title}"
               title="Remove"
-              class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-red-500 disabled:opacity-50"
+              class="text-muted-foreground hover:text-destructive"
               disabled={busy || !canEdit}
               onclick={() => (deleting = item)}
             >
               <Trash2 aria-hidden="true" class="size-4" />
-            </button>
+            </Button>
           {/if}
         </li>
       {/each}
     </ul>
   {/if}
   {#if removeError}
-    <p role="alert" class="text-sm text-red-500">{removeError}</p>
+    <p role="alert" class="text-sm text-destructive">{removeError}</p>
   {/if}
   <form class="flex gap-2" onsubmit={submitAdd}>
-    <input
-      class="input min-w-0 flex-1"
+    <Input
+      class="min-w-0 flex-1"
       aria-label="New item in {window.name}"
       placeholder="New item"
       disabled={busy || !canEdit}
       bind:value={newTitle}
     />
-    <button
-      type="submit"
-      aria-label="Add to {window.name}"
-      class="btn-primary rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
-      disabled={busy || !canEdit}
-    >
-      Add
-    </button>
+    <Button type="submit" size="sm" aria-label="Add to {window.name}" disabled={busy || !canEdit}>Add</Button>
   </form>
   {#if addError}
-    <p role="alert" class="text-sm text-red-500">{addError}</p>
+    <p role="alert" class="text-sm text-destructive">{addError}</p>
   {/if}
+  </Card>
 </section>
 
 {#if deleting}

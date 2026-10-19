@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
   import { errorMessage } from '../../lib/errors';
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
   import Picker from './Picker.svelte';
@@ -44,7 +46,7 @@
 
   const titleId = $props.id();
   let dialog: HTMLDivElement;
-  let cancelButton: HTMLButtonElement;
+  let cancelButton = $state<HTMLButtonElement | null>(null);
   // The confirmation that is open, or nothing.
   let confirming = $state(false);
   let error = $state('');
@@ -79,7 +81,7 @@
   // where it was when the modal closes.
   onMount(() => {
     const before = document.activeElement;
-    cancelButton.focus();
+    cancelButton?.focus();
     return () => {
       if (before instanceof HTMLElement) before.focus();
     };
@@ -161,8 +163,8 @@
     <div class="flex flex-col gap-3">
       <div class="flex flex-col gap-1">
         <span class="text-xs text-muted-foreground">Description</span>
-        <input
-          class="input w-full"
+        <Input
+          class="w-full"
           aria-label="Description"
           placeholder="What are you working on?"
           value={text}
@@ -204,50 +206,42 @@
       <div class="flex flex-wrap gap-3">
         <div class="flex flex-col gap-1">
           <span class="text-xs text-muted-foreground">Date</span>
-          <input type="date" class="input" aria-label="Date" bind:value={date} />
+          <Input type="date" class="w-auto" aria-label="Date" bind:value={date} />
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-xs text-muted-foreground">Start</span>
-          <input class="input w-24" aria-label="Start" placeholder="HH:MM" inputmode="numeric" maxlength="5" bind:value={start} />
+          <Input class="w-24" aria-label="Start" placeholder="HH:MM" inputmode="numeric" maxlength="5" bind:value={start} />
         </div>
         <div class="flex flex-col gap-1">
           <span class="text-xs text-muted-foreground">End</span>
-          <input class="input w-24" aria-label="End" placeholder="HH:MM" inputmode="numeric" maxlength="5" bind:value={end} />
+          <Input class="w-24" aria-label="End" placeholder="HH:MM" inputmode="numeric" maxlength="5" bind:value={end} />
         </div>
       </div>
     </div>
 
     {#if error}
-      <p role="alert" class="text-sm text-red-500">{error}</p>
+      <p role="alert" class="text-sm text-destructive">{error}</p>
     {/if}
 
     <div class="flex justify-between gap-3">
       {#if timeblock}
-        <button
-          type="button"
-          class="rounded-md p-1.5 text-muted-foreground hover:bg-card hover:text-red-500"
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="text-muted-foreground hover:text-destructive"
           title="Delete"
           aria-label="Delete"
           onclick={() => (confirming = true)}
         >
           <Trash2 aria-hidden="true" class="size-5" />
-        </button>
+        </Button>
       {:else}
         <span></span>
       {/if}
 
       <div class="flex gap-3">
-        <button type="button" bind:this={cancelButton} class="rounded-md bg-card px-4 py-1.5 text-sm" onclick={oncancel}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="btn-primary rounded-md px-4 py-1.5 text-sm disabled:opacity-50"
-          disabled={busy}
-          onclick={save}
-        >
-          Update
-        </button>
+        <Button bind:ref={cancelButton} variant="secondary" onclick={oncancel}>Cancel</Button>
+        <Button disabled={busy} onclick={save}>Update</Button>
       </div>
     </div>
   </div>

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import KeyRound from '@lucide/svelte/icons/key-round';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
   import { errorKind, errorMessage } from '../../lib/errors';
   import { addTask, completeTask, deleteTask, listTasks, updateTask, type Task } from './api';
@@ -114,17 +116,17 @@
     </div>
   {:else}
     <form class="flex w-full flex-wrap items-end gap-2" novalidate onsubmit={add}>
-      <input class="input min-w-48 flex-[2]" aria-label="Title" placeholder="New task" bind:value={draft.title} />
-      <input class="input min-w-40 flex-1" aria-label="Description" placeholder="Description" bind:value={draft.description} />
-      <input
+      <Input class="min-w-48 flex-[2]" aria-label="Title" placeholder="New task" bind:value={draft.title} />
+      <Input class="min-w-40 flex-1" aria-label="Description" placeholder="Description" bind:value={draft.description} />
+      <Input
         type="date"
-        class="input"
+        class="w-auto"
         aria-label="Date"
         value={draft.date}
         oninput={(event) => (draft = withDate(draft, event.currentTarget.value))}
       />
-      <input
-        class="input w-24"
+      <Input
+        class="w-24"
         aria-label="Time"
         placeholder="HH:MM"
         inputmode="numeric"
@@ -133,7 +135,7 @@
         disabled={!draft.date}
         bind:value={draft.time}
       />
-      <button type="submit" class="btn-primary rounded-md px-4 py-1.5 text-sm disabled:opacity-50" disabled={busy}>Add</button>
+      <Button type="submit" disabled={busy}>Add</Button>
     </form>
 
     {#if error}

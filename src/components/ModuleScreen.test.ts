@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import ListTodo from '@lucide/svelte/icons/list-todo';
-import ModuleScreen from './ModuleScreen.svelte';
+import ModuleScreen from '../test/ModuleScreenHarness.svelte';
 import type { ModuleInfo } from '../modules/types';
 
 function moduleThatFailsToLoad(): ModuleInfo {

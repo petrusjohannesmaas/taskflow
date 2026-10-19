@@ -23,7 +23,7 @@ The repository holds only this app. There is no root Cargo workspace.
 src/
   main.ts                    loads settings, then mounts App
   App.svelte                 shows the open area, Time or Settings, with the transition
-  app.css                    Tailwind, shared colour variables, focus ring, primary button
+  app.css                    Tailwind, shared colour variables and the focus ring
   lib/platform.ts            the only code that calls Tauri APIs
   lib/errors.ts              the error kinds the backend returns, and the text to show for an error
   lib/settings.svelte.ts     theme and accent state, saved through platform.ts
@@ -31,6 +31,7 @@ src/
   lib/keys.ts                turns key presses into navigation actions
   lib/motion.ts              the fade and slide between screens, and the reduced-motion check
   lib/accents.ts             the nine accent colours
+  lib/field.ts               the Input classes the native select and timer readout share
   lib/palette.ts             the colours worked out from the accent: due pills, JSON highlighting, pie slices
   lib/utils.ts               `cn`, used by the shadcn-svelte components
   lib/components/ui/         the shadcn-svelte components
@@ -121,9 +122,12 @@ The keydown handler only cancels keys the shell used, so the arrow keys don't sc
 
 ## Controls
 
-- Buttons, text fields, badges, cards, the confirmation dialog and tooltips are shadcn-svelte components from `src/lib/components/ui/`. `ConfirmDialog.svelte` wraps the Alert Dialog.
+- Buttons, text fields, badges, cards, the confirmation dialog and tooltips are shadcn-svelte components from `src/lib/components/ui/`. `ConfirmDialog.svelte` wraps the Alert Dialog, starts the focus on Cancel and keeps Escape inside the dialog.
 - Dropdowns stay native `<select>` elements with the Input styling. The end-to-end `choose()` helper sets a native select's value, and bits-ui's Select has no native element to set.
 - Date fields stay native `<input type="date">` through the Input component, because the end-to-end steps set their value directly.
+- The pill's tooltip is the shadcn Tooltip. `App.svelte` holds the one `Tooltip.Provider`, so every tooltip shares the same timing.
+- `src/lib/field.ts` holds the Input classes that the Reports `<select>` and the Tracker's timer readout use, so the two match the shadcn Input.
+- `app.css` has no hand-written button or field classes left. It holds the colour variables, the font and one unlayered `:focus-visible` rule, so a component's `outline-none` cannot hide the ring.
 - Every focusable control shows the `--ring` focus ring.
 - Every screen fits 1366 × 768 without scrolling sideways.
 
@@ -332,6 +336,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - WebdriverIO stays on 9.x, because `@wdio/tauri-service` 1.5.0 needs `webdriverio` ^9. Every `@wdio/*` package is pinned to ^9.32.0, and `@wdio/tauri-service` to ^1.5.0. The service uses the embedded driver, its default.
 - Each scenario starts by reloading the page from inside it (`location.reload()`), which resets the in-memory navigation state the way a fresh start does. WebDriver's own `refresh` command sometimes hangs in a relaunched app.
 - Layout checks call `settle()` from `helpers.ts`, which waits until `document.getAnimations()` is empty, so they don't measure a screen halfway through its slide.
+- The app-window scenarios set the window to 1366 × 768 and compare `document.documentElement.scrollWidth` with `clientWidth` on each screen. Another focuses every visible, enabled button, input and select on each screen and reads its computed outline or box-shadow, so a control without the focus ring fails the run.
 - The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. `restartApp()` serves the scenarios that check a restart, and `openScreen()` in `helpers.ts` serves the openers. `wdio.conf.ts` stops relaunched apps in `onComplete`. The date a scenario fakes with `today is` lives in the app's memory, so a restart drops it. A scenario that restarts the app and then reads a date screen sets the date again afterwards.
 - `openScreen(name)` opens a Time screen through its pill button and Settings through the header's Settings button. A screen that is already showing is left and reopened through another one, so its component loads again and picks up what the backend holds.
 - While a screen fades out over the incoming one both are in the page, so `thePill()` in `helpers.ts` waits until only one pill is left before a step reads or clicks it.
@@ -387,6 +392,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 19 October 2026. The theme stays a `data-theme` attribute on `<html>`, set by the settings code, and `@custom-variant dark` reads it. mode-watcher is not used, because it would keep a second copy of the theme in localStorage.
 - 19 October 2026. Dropdowns and date fields stay native elements, because the end-to-end steps set their values directly.
 - 19 October 2026. The accent-based colours are worked out in TypeScript, not in CSS, so a unit test can check their contrast for every accent in both themes.
+- 19 October 2026. The last controls moved to shadcn-svelte. `ConfirmDialog.svelte` wraps the Alert Dialog, and the pill's tooltip is the shadcn Tooltip with the one provider in `App.svelte`. The Reports select and the date fields stay native, because the end-to-end helpers set the element's value directly.
 - 19 October 2026. The gear left the Time pill. Settings opens from the header's Settings button, the only way in.
 - 19 October 2026. A task is overdue only when its date is before today, because Tasks reloads only when it opens and after a change, so a rule based on the time would go stale.
 - 18 October 2026. A failed copy stops the app. The alternative is a silent skip, and an app with an empty database in front of data the owner still has is the one outcome this rename exists to prevent.

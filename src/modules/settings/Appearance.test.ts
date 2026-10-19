@@ -46,8 +46,8 @@ describe('Appearance', () => {
   it('gives the chosen theme button the primary button style', () => {
     render(Appearance);
 
-    expect(screen.getByRole('button', { name: 'Dark' }).getAttribute('class')).toContain('btn-primary');
-    expect(screen.getByRole('button', { name: 'Light' }).getAttribute('class')).not.toContain('btn-primary');
+    expect(screen.getByRole('button', { name: 'Dark' }).getAttribute('class')).toContain('bg-primary');
+    expect(screen.getByRole('button', { name: 'Light' }).getAttribute('class')).not.toContain('bg-primary');
   });
 
   it('applies and saves a theme as soon as it is chosen', async () => {

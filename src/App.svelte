@@ -1,5 +1,6 @@
 <script lang="ts">
   import ModuleScreen from './components/ModuleScreen.svelte';
+  import { TooltipProvider } from './lib/components/ui/tooltip/index.js';
   import { navigation } from './lib/navigation.svelte';
   import { keyAction, type Action } from './lib/keys';
   import { screenTransition } from './lib/motion';
@@ -28,21 +29,25 @@
 
 <svelte:window {onkeydown} />
 
-<!-- Both screens are absolutely positioned, so the outgoing one can fade out
-     over the incoming one. -->
-<main class="relative h-screen w-screen overflow-hidden" data-testid="app-shell">
-  {#key navigation.area}
-    <div class="absolute inset-0" transition:screenTransition>
-      {#if navigation.area === 'time'}
-        <ModuleScreen
-          module={time}
-          active={navigation.activeIndex}
-          onselect={(index) => navigation.selectSubFeature(index)}
-          onsettings={() => navigation.openSettings()}
-        />
-      {:else}
-        <SettingsPage onback={() => navigation.back()} />
-      {/if}
-    </div>
-  {/key}
-</main>
+<!-- One provider carries the tooltip timing for the whole app. The pill's
+     tooltips show with no delay, as the hand-written one did. -->
+<TooltipProvider delayDuration={0}>
+  <!-- Both screens are absolutely positioned, so the outgoing one can fade out
+       over the incoming one. -->
+  <main class="relative h-screen w-screen overflow-hidden" data-testid="app-shell">
+    {#key navigation.area}
+      <div class="absolute inset-0" transition:screenTransition>
+        {#if navigation.area === 'time'}
+          <ModuleScreen
+            module={time}
+            active={navigation.activeIndex}
+            onselect={(index) => navigation.selectSubFeature(index)}
+            onsettings={() => navigation.openSettings()}
+          />
+        {:else}
+          <SettingsPage onback={() => navigation.back()} />
+        {/if}
+      </div>
+    {/key}
+  </main>
+</TooltipProvider>
