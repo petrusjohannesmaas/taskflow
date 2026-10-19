@@ -1,12 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Clipboard from '@lucide/svelte/icons/clipboard';
+  import { Button } from '$lib/components/ui/button/index.js';
   import { errorMessage } from '../../lib/errors';
+  import { settings } from '../../lib/settings.svelte';
   import { listClients, reportEntries, saveReportCsv, type Client } from './api';
   import { formatDuration, todayIso } from './format';
   import PieChart from './PieChart.svelte';
   import {
     colourFor,
     firstOfMonth,
+    highlightJson,
     shareLabel,
     toCsv,
     toJson,
@@ -14,6 +18,7 @@
     totalsByActivity,
     withMinutes,
     type Entry,
+    type JsonToken,
   } from './reports';
   import type { SubFeature } from '../types';
 
@@ -32,12 +37,23 @@
   let error = $state('');
   let copied = $state(false);
   let savedPath = $state('');
+  // The chart section's height, which caps the JSON block so the two columns
+  // start and end together.
+  let chartHeight = $state(0);
   // Counts requests, so a slow answer for an old window can't replace a newer one.
   let latest = 0;
 
   const totals = $derived(totalsByActivity(entries));
   const total = $derived(totalMinutes(entries));
   const json = $derived(shown ? toJson(shown.client.name, shown.from, shown.to, entries) : '');
+  const tokens = $derived(highlightJson(json));
+
+  function tokenStyle(kind: JsonToken['kind']): string {
+    if (kind === 'key') return 'color: var(--json-key)';
+    if (kind === 'number' || kind === 'string') return 'color: var(--json-value)';
+    if (kind === 'punctuation') return 'color: var(--json-punctuation)';
+    return '';
+  }
 
   async function refresh() {
     error = '';
@@ -137,37 +153,58 @@
       <span class="text-xs text-muted-foreground">End date</span>
       <input type="date" class="input" aria-label="End date" value={to} oninput={setEnd} disabled={clients.length === 0} />
     </div>
-    <button
-      type="button"
-      class="btn-primary ml-auto rounded-md px-4 py-1.5 text-sm disabled:opacity-50"
-      disabled={entries.length === 0 || !shown}
-      onclick={saveCsv}
-    >
-      Save CSV
-    </button>
   </div>
 
   {#if error}
-    <p role="alert" class="text-sm text-red-500">{error}</p>
-  {/if}
-  {#if savedPath}
-    <p class="text-sm text-muted-foreground">Saved to {savedPath}</p>
+    <p role="alert" class="text-sm text-destructive">{error}</p>
   {/if}
 
   <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-2">
     {#if loaded && clients.length === 0}
-      <p class="pt-6 text-center text-muted-foreground">No clients yet. Add one in Tracker.</p>
+      <div class="flex flex-col items-center gap-3">
+        <p class="pt-6 text-center text-muted-foreground">No clients yet. Add one in Tracker.</p>
+        <Button data-testid="save-csv" disabled>Save CSV</Button>
+      </div>
     {:else if shown && entries.length === 0}
-      <p class="pt-6 text-center text-muted-foreground">No timeblocks for this client in this window.</p>
+      <div class="flex flex-col items-center gap-3">
+        <p class="pt-6 text-center text-muted-foreground">No timeblocks for this client in this window.</p>
+        <Button data-testid="save-csv" disabled>Save CSV</Button>
+      </div>
     {:else if shown}
-      <div class="grid grid-cols-2 gap-6">
-        <section aria-label="Activity totals" class="flex items-start gap-5">
+      <div class="grid grid-cols-2 items-start gap-6">
+        <section aria-label="Report JSON section" class="flex min-w-0 flex-col">
+          <div class="relative">
+            <pre
+              aria-label="Report JSON"
+              class="max-h-56 overflow-auto rounded-lg bg-black p-3 pr-24 text-xs leading-relaxed"
+              style:max-height={chartHeight ? `${chartHeight}px` : undefined}
+            >{#each tokens as token, index (index)}<span style={tokenStyle(token.kind)}>{token.text}</span>{/each}</pre>
+            <div class="absolute top-2 right-2 flex items-center gap-2">
+              {#if copied}<span class="text-sm text-accent-text">Copied</span>{/if}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Copy JSON"
+                class="text-white hover:bg-white/10 hover:text-white"
+                onclick={copy}
+              >
+                <Clipboard aria-hidden="true" class="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Activity totals" bind:clientHeight={chartHeight} class="flex min-w-0 items-start gap-5">
           <PieChart {totals} />
           <div class="flex min-w-0 flex-1 flex-col gap-3 text-sm">
             <ul aria-label="Totals" class="flex flex-col gap-1.5">
               {#each totals as item, index (item.activity)}
                 <li class="flex items-center gap-2">
-                  <span aria-hidden="true" class="size-3 shrink-0 rounded-sm" style:background-color={colourFor(index)}></span>
+                  <span
+                    aria-hidden="true"
+                    class="size-3 shrink-0 rounded-sm"
+                    style:background-color={colourFor(index, settings.accent, settings.theme)}
+                  ></span>
                   <span class="min-w-0 flex-1 break-words">{item.activity}</span>
                   <span>{formatDuration(item.minutes)}</span>
                   <span class="w-10 text-right text-muted-foreground">{shareLabel(item.minutes / total)}</span>
@@ -175,18 +212,13 @@
               {/each}
             </ul>
             <p data-testid="overall-total" class="border-t border-border pt-2 font-medium">Total {formatDuration(total)}</p>
-          </div>
-        </section>
-
-        <section class="flex min-w-0 flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium text-muted-foreground">JSON</h3>
-            <div class="flex items-center gap-2">
-              {#if copied}<span class="text-sm text-accent-text">Copied</span>{/if}
-              <button type="button" class="rounded-md bg-card px-3 py-1 text-sm" onclick={copy}>Copy</button>
+            <div class="flex flex-col gap-1">
+              <Button data-testid="save-csv" class="self-start" disabled={entries.length === 0} onclick={saveCsv}>Save CSV</Button>
+              {#if savedPath}
+                <p class="text-sm text-muted-foreground">Saved to {savedPath}</p>
+              {/if}
             </div>
           </div>
-          <pre aria-label="Report JSON" class="max-h-56 overflow-auto rounded-lg border border-border bg-card p-3 text-xs">{json}</pre>
         </section>
       </div>
 

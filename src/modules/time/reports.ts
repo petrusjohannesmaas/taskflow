@@ -1,4 +1,6 @@
-import { accents } from '../../lib/accents';
+import type { AccentId } from '../../lib/accents';
+import { paletteFor } from '../../lib/palette';
+import { DEFAULT_THEME, type ThemeId } from '../../themes';
 import type { ReportEntry } from './api';
 import { minutesBetween } from './format';
 
@@ -48,8 +50,10 @@ export function pieSlices(totals: Total[]): Slice[] {
 
 export const shareLabel = (share: number) => `${Math.round(share * 100)}%`;
 
-// The accent colours in order, starting again after the last.
-export const colourFor = (index: number) => accents[index % accents.length].hex;
+// The accent's six pie colours, starting again after the sixth. The caller
+// passes the accent and theme the user chose.
+export const colourFor = (index: number, accent: AccentId, theme: ThemeId = DEFAULT_THEME) =>
+  paletteFor(accent, theme).pie[index % 6];
 
 const round = (n: number) => Number(n.toFixed(3));
 
@@ -87,6 +91,73 @@ export function toJson(client: string, from: string, to: string, entries: Entry[
     null,
     2,
   );
+}
+
+// One part of the highlighted JSON. Joining every token's text gives back the
+// exact string, so Copy still uses the plain JSON.
+export type JsonToken = { text: string; kind: 'key' | 'string' | 'number' | 'punctuation' | 'space' };
+
+// Splits what JSON.stringify writes into keys, string and number values, and
+// punctuation. It only has to understand that output, not a general JSON file.
+export function highlightJson(text: string): JsonToken[] {
+  const tokens: JsonToken[] = [];
+  const punctuation = new Set(['{', '}', '[', ']', ':', ',']);
+  let index = 0;
+
+  while (index < text.length) {
+    const char = text[index];
+
+    if (char === '"') {
+      let end = index + 1;
+      while (end < text.length) {
+        if (text[end] === '\\') {
+          end += 2;
+          continue;
+        }
+        end += 1;
+        if (text[end - 1] === '"') break;
+      }
+      const value = text.slice(index, end);
+      // A key is a string followed by optional spaces and a colon.
+      tokens.push({ text: value, kind: /^\s*:/.test(text.slice(end)) ? 'key' : 'string' });
+      index = end;
+      continue;
+    }
+
+    if (punctuation.has(char)) {
+      tokens.push({ text: char, kind: 'punctuation' });
+      index += 1;
+      continue;
+    }
+
+    if (/\s/.test(char)) {
+      let end = index + 1;
+      while (end < text.length && /\s/.test(text[end])) end += 1;
+      tokens.push({ text: text.slice(index, end), kind: 'space' });
+      index = end;
+      continue;
+    }
+
+    const number = text.slice(index).match(/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+    if (number) {
+      tokens.push({ text: number[0], kind: 'number' });
+      index += number[0].length;
+      continue;
+    }
+
+    // true, false and null, which this report never writes but JSON may hold.
+    const word = text.slice(index).match(/^[a-z]+/);
+    if (word) {
+      tokens.push({ text: word[0], kind: 'string' });
+      index += word[0].length;
+      continue;
+    }
+
+    tokens.push({ text: char, kind: 'punctuation' });
+    index += 1;
+  }
+
+  return tokens;
 }
 
 // A field with a comma, a quote or a line break is quoted, and its quotes are doubled.

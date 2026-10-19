@@ -8,8 +8,6 @@ const TITLE_XPATH = '//input[@aria-label="Title"]';
 const row = (title: string) => $(`//li[.//p[normalize-space(.)="${title}"]]`);
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
 
-const DAY = 86_400_000;
-
 // A due date worked out from the real day. Tokens keep the Todoist fixtures
 // relative, because `today is` sets only the Rust clock.
 export function dueDate(token: string): string {
