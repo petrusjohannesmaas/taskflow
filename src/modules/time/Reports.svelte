@@ -161,16 +161,20 @@
     <p role="alert" class="text-sm text-destructive">{error}</p>
   {/if}
 
+  {#snippet saveButton()}
+    <Button data-testid="save-csv" class="self-start" disabled={entries.length === 0 || !shown} onclick={saveCsv}>Save CSV</Button>
+  {/snippet}
+
   <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-2">
     {#if loaded && clients.length === 0}
       <div class="flex flex-col items-center gap-3">
         <p class="pt-6 text-center text-muted-foreground">No clients yet. Add one in Tracker.</p>
-        <Button data-testid="save-csv" disabled>Save CSV</Button>
+        {@render saveButton()}
       </div>
     {:else if shown && entries.length === 0}
       <div class="flex flex-col items-center gap-3">
         <p class="pt-6 text-center text-muted-foreground">No timeblocks for this client in this window.</p>
-        <Button data-testid="save-csv" disabled>Save CSV</Button>
+        {@render saveButton()}
       </div>
     {:else if shown}
       <div class="grid grid-cols-2 items-start gap-6">
@@ -182,7 +186,9 @@
               style:max-height={chartHeight ? `${chartHeight}px` : undefined}
             >{#each tokens as token, index (index)}<span style={tokenStyle(token.kind)}>{token.text}</span>{/each}</pre>
             <div class="absolute top-2 right-2 flex items-center gap-2">
-              {#if copied}<span class="text-sm text-accent-text">Copied</span>{/if}
+              <!-- The key colour is chosen against black, which the theme's accent
+                   text is not. -->
+              {#if copied}<span class="text-sm" style="color: var(--json-key)">Copied</span>{/if}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -215,7 +221,7 @@
             </ul>
             <p data-testid="overall-total" class="border-t border-border pt-2 font-medium">Total {formatDuration(total)}</p>
             <div class="flex flex-col gap-1">
-              <Button data-testid="save-csv" class="self-start" disabled={entries.length === 0} onclick={saveCsv}>Save CSV</Button>
+              {@render saveButton()}
               {#if savedPath}
                 <p class="text-sm text-muted-foreground">Saved to {savedPath}</p>
               {/if}

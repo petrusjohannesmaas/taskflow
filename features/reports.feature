@@ -73,7 +73,7 @@ Feature: Reports
     And I choose the "Purple" accent
     And I open Reports
     And I set the start date to 2026-09-01 and the end date to 2026-09-30
-    Then the first pie slice uses the accent palette
+    Then the first pie slice is the first "Purple" pie colour
 
   Scenario: Copying the JSON
     Given the client "Acme Ltd" and the activity "Design" exist

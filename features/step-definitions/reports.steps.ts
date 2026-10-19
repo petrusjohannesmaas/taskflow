@@ -1,7 +1,10 @@
 import { Then, When } from '@wdio/cucumber-framework';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openScreen, box, setValue } from './helpers';
+import { openScreen, box, resolveColour, setValue } from './helpers';
+import { accents } from '../../src/lib/accents';
+import { paletteFor } from '../../src/lib/palette';
+import type { ThemeId } from '../../src/themes';
 import { today } from './tracker.steps';
 
 const work = (...parts: string[]) => join(process.env.TASKFLOW_E2E_DIR ?? '', 'Work', ...parts);
@@ -178,14 +181,14 @@ Then('Save CSV is under the total', async () => {
   expect(save.top).toBeGreaterThanOrEqual(total.bottom);
 });
 
-Then('the first pie slice uses the accent palette', async () => {
+// Compares with palette.ts itself rather than with the legend swatch, because the
+// swatch comes from the same colourFor call and would match whatever the accent.
+Then('the first pie slice is the first {string} pie colour', async (accentName: string) => {
   await $('[data-testid="slice"]').waitForDisplayed({ timeout: 10_000 });
+  const accent = accents.find((item) => item.name === accentName)!.id;
+  const theme = (await browser.execute(() => document.documentElement.dataset.theme)) as ThemeId;
   const fill = await browser.execute(
     () => getComputedStyle(document.querySelector('[data-testid="slice"]')!).fill,
   );
-  // The first legend swatch is drawn from the same palette, so the two must match.
-  const swatch = await browser.execute(
-    () => getComputedStyle(document.querySelector('ul[aria-label="Totals"] li span[aria-hidden="true"]')!).backgroundColor,
-  );
-  expect(fill).toBe(swatch);
+  expect(fill).toBe(await resolveColour(paletteFor(accent, theme).pie[0]));
 });
