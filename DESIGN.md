@@ -2,13 +2,14 @@
 
 Taskflow is a desktop time tracker. It is a Tauri 2 app with a Svelte 5 frontend, and it targets Debian 13. The main machine runs Hyprland on Wayland at 1366 × 768.
 
-The app opens on Tasks. One pill of icon buttons moves through the four Time screens (Tasks, Routines, Tracker and Reports) and on to a gear, which opens Settings. Settings has a pill of its own (Appearance, API Keys and Update) and a Back button.
+The app opens on Tasks. A header across the top shows the logo and the wordmark on the left and a Settings button on the right. One pill of icon buttons moves through the four Time screens (Tasks, Routines, Tracker and Reports). Settings is one page, with a Back button in the header's right corner.
 
 ## Stack
 
 - Tauri 2.12 with a Rust backend in `src-tauri/`.
 - Svelte 5 in runes mode, with Vite and TypeScript, in `src/`. Event handlers use attributes such as `onclick`. No Svelte 4 syntax.
 - Tailwind 4 through `@tailwindcss/vite`. Tailwind scans `src/` only, so it ignores the imported project folders.
+- shadcn-svelte 1.x for the shared controls, with `bits-ui`, `tailwind-variants`, `cn` and `tw-animate-css`. The CLI copies each component into `src/lib/components/ui/<name>/`, where it belongs to the app and can be edited. `components.json` holds the CLI's settings, and `cn` in `src/lib/utils.ts` joins class names.
 - Lucide icons through `@lucide/svelte`.
 - Geist through `@fontsource-variable/geist`, bundled into the build, with `system-ui` as the fallback.
 - `tauri-plugin-store` for settings, and `tauri-plugin-dialog` (with `@tauri-apps/plugin-dialog`) for the file dialog. Reports copies with the browser's own `navigator.clipboard`, so the app needs no clipboard permission.
@@ -26,17 +27,21 @@ src/
   lib/platform.ts            the only code that calls Tauri APIs
   lib/errors.ts              the error kinds the backend returns, and the text to show for an error
   lib/settings.svelte.ts     theme and accent state, saved through platform.ts
-  lib/navigation.svelte.ts   the open area, the active sub-feature of each, and the gear's stop
+  lib/navigation.svelte.ts   the open area and the active Time sub-feature
   lib/keys.ts                turns key presses into navigation actions
   lib/motion.ts              the fade and slide between screens, and the reduced-motion check
   lib/accents.ts             the nine accent colours
+  lib/palette.ts             the colours worked out from the accent: due pills, JSON highlighting, pie slices
+  lib/utils.ts               `cn`, used by the shadcn-svelte components
+  lib/components/ui/         the shadcn-svelte components
   themes/                    one CSS file per theme, and index.ts listing them
   modules/registry.ts        the two modules the app shows
   modules/<id>/              one folder per module, with an api.ts of typed backend calls when the module has a backend
   modules/time/              Tracker.svelte with TopBar, Picker, WeekCalendar, WeekList and TimeblockModal, calendar.ts (week, grid and snapping maths) and api.ts
-  modules/settings/          Appearance, ApiKeys and Update
-  components/                ModuleScreen, SubFeaturePill, Tooltip, EmptyState, ConfirmDialog
-  assets/brand/              wordmark.svg
+  modules/time/tasks.ts      sorts tasks into Upcoming, Overdue and Unplanned, and picks each task's due pill
+  modules/settings/          SettingsPage, with the Appearance, ApiKeys and Update sections
+  components/                AppHeader, Logo, ModuleScreen, SubFeaturePill, EmptyState, ConfirmDialog
+  assets/brand/              wordmark.svg and mark.png
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
   test/fake-store.ts         a fake store for component tests
 features/                    Gherkin files, with step definitions in features/step-definitions/
@@ -74,28 +79,27 @@ src-tauri/
 
 ## Modules
 
-The app shows two modules. Each is a folder in `src/modules/<id>/`:
+The app shows two areas, Time and Settings. Time is a module in `src/modules/time/`:
 
 - `index.ts` exports the module's id, title, Lucide icon and its sub-features in pill order. Each sub-feature has an id, a name, an icon and a loader, `() => import('./<SubFeature>.svelte')`.
-- One `.svelte` file per sub-feature. It receives its sub-feature as the `subFeature` prop. A placeholder sub-feature renders `<EmptyState {subFeature} />`.
+- One `.svelte` file per sub-feature. It receives its sub-feature as the `subFeature` prop. A placeholder renders `<EmptyState {subFeature} />`.
 
-`src/modules/registry.ts` exports `time` and `settings`, the only two. Time (`src/modules/time/`) has the sub-features Tasks, Routines, Tracker and Reports. Settings (`src/modules/settings/`) has Appearance, API Keys and Update. A sub-feature's component loads the first time it is shown, so screen code stays out of the startup bundle.
+`src/modules/registry.ts` exports `time`. Its sub-features are Tasks, Routines, Tracker and Reports. A sub-feature's component loads the first time it is shown, so screen code stays out of the startup bundle. To add one, add its `.svelte` file and an entry in `index.ts`.
 
-To add a sub-feature, add its `.svelte` file and an entry in its module's `index.ts`.
+Settings (`src/modules/settings/`) has no sub-features and no pill. `SettingsPage.svelte` is one page headed "Settings" that shows its sections one under the other: Theme and Accent colour (`Appearance.svelte`), Todoist API key (`ApiKeys.svelte`) and Update (`Update.svelte`). Each section has a small subheading. `App.svelte` loads the page the first time Settings opens.
 
 ## Navigation
 
-`navigation.svelte.ts` holds three values in memory: the open area (`time` or `settings`), the active sub-feature of Time and the active sub-feature of Settings. Nothing here is saved, so a restart opens on Tasks again.
+`navigation.svelte.ts` holds two values in memory: the open area (`time` or `settings`) and the active Time sub-feature. Nothing here is saved, so a restart opens on Tasks again.
 
 1. `App.svelte` has one window `keydown` handler.
 2. `keys.ts` turns the key into an action: up, down, back or nothing. Enter is left to the focused control.
-3. The handler applies the action to the open area's pill. Up and Down move through it and wrap around at the ends.
-
-The Time pill has five stops: the four Time icons and then the gear. Up and Down onto the gear move the DOM focus onto it, so the button's own Enter and a click open Settings. The screen behind the gear does not change, and the next Up or Down moves the focus back to the active icon. The Settings pill has its three icons and no gear. Escape and Backspace leave Settings and do nothing on a Time screen.
+3. On a Time screen, Up and Down move through the four pill icons and wrap around at the ends. In Settings they do nothing.
+4. Escape and Backspace leave Settings and do nothing on a Time screen.
 
 `keys.ts` returns nothing for Escape and Backspace while focus is in an input, a textarea, a select or an editable element, so typing never leaves Settings.
 
-Leaving Settings keeps the Time screen the user left. The gear icon is the `settings` module's own icon.
+`AppHeader.svelte` is the header on both areas. `Logo.svelte` sits on its left: the mark (`assets/brand/mark.png`) and the wordmark (`assets/brand/wordmark.svg`). The logo is not a button. On a Time screen the right corner holds a "Settings" button with the gear icon, which opens Settings. In Settings it holds a "Back" button with an arrow icon, which returns to the Time screen the user left. Both are native buttons, so Tab reaches them and Enter presses them. There is no keyboard shortcut for Settings.
 
 Pill tooltips show on `mousemove`, as well as on `mouseenter` and keyboard focus. WebDriver only sends `mousemove`.
 
@@ -105,15 +109,23 @@ The keydown handler only cancels keys the shell used, so the arrow keys don't sc
 
 ## Theming
 
-- Each theme is a CSS file in `src/themes/` that sets the colour variables on `:root[data-theme="<id>"]`. `src/themes/index.ts` lists the themes for the Appearance selector. To add a theme, add a CSS file that sets the same variables, and add it to the list.
-- Light and Dark use the named colours from libadwaita 1.7 (`defaults-light.css` and `defaults-dark.css`, extracted from the installed library with `gresource`). The variables follow libadwaita's names, such as `--window-bg-color` and `--window-fg-color`. Variables shared by every theme (`--border-color`, `--dim-fg-color` and `--accent-fg-color`) live in `app.css`.
+- Each theme is a CSS file in `src/themes/` that sets shadcn-svelte's colour variables (`--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--muted-foreground`, `--accent`, `--destructive`, `--border`, `--input`, `--ring` and their `-foreground` pairs) on `:root[data-theme="<id>"]`. These are the app's only colour variables. `src/themes/index.ts` lists the themes for the Theme section. To add a theme, add a CSS file that sets the same variables, and add it to the list.
+- Dark's background is #1e1e1e. Light keeps a light background.
+- `app.css` imports Tailwind and `tw-animate-css`, and maps the variables to Tailwind colours in `@theme inline`, so `bg-background` and `text-muted-foreground` follow the theme. It declares `@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *))`, so `dark:` classes follow `data-theme` and no `.dark` class or mode-watcher is needed.
 - `src/themes/index.ts` imports the theme files, so adding a theme touches only `src/themes/`.
-- The settings code sets `--accent-bg-color` on `<html>` from the accent list. Each theme derives `--accent-color`, used for accent text and icons, the way libadwaita does. In Light that is `oklab(from var(--accent-bg-color) min(l, 0.5) a b)`, and in Dark it is `max(l, 0.85)`. `--accent-fg-color` is white, for text on accent backgrounds.
-- Tailwind's `@theme` block maps the variables to utility classes.
-- Focus rings and primary buttons use `--accent-bg-color`, the accent the user picked. `--accent-color` is the lightness-clamped variant, kept for accent text and icons so they stay readable on both backgrounds.
+- The settings code sets `--accent-bg` on `<html>` from the accent list. `--primary` and `--ring` take that value, so primary buttons and focus rings use the accent the user picked. `--accent-text` is the lightness-clamped variant for accent text and icons: `oklab(from var(--accent-bg) min(l, 0.5) a b)` in Light and `max(l, 0.85)` in Dark. shadcn's own `--accent` is a hover background and is not the user's accent.
+- `src/lib/palette.ts` works out the other colours from an accent and a theme, as hex strings: the Today, Tomorrow and weekday pill colours, the JSON key, value and punctuation colours, and six pie colours from dark to light. The Overdue pill is a fixed red in both themes. The settings code writes the pill and JSON colours to CSS variables on `<html>` next to `--accent-bg`, and Reports reads the pie colours from `palette.ts`. A unit test checks every text colour against its background for all nine accents in both themes, at a contrast ratio of at least 4.5:1.
 - `settings.json` in the app data folder holds `theme` (`light` or `dark`, default `dark`) and `accent` (default `blue`). An unknown value falls back to the default. `main.ts` loads the settings before mounting, so the first frame already has the right theme.
-- A change applies at once and is then saved. Saves run one after another, because two quick changes would otherwise interleave their store writes. The Appearance page (`src/modules/settings/Appearance.svelte`) logs a failed save rather than undoing the change.
-- The Appearance page lists the themes from `src/themes/index.ts`, so a new theme appears there without UI changes. The chosen theme's button uses `.btn-primary`.
+- A change applies at once and is then saved. Saves run one after another, because two quick changes would otherwise interleave their store writes. `Appearance.svelte` logs a failed save rather than undoing the change.
+- The Theme section lists the themes from `src/themes/index.ts`, so a new theme appears there without UI changes.
+
+## Controls
+
+- Buttons, text fields, badges, cards, the confirmation dialog and tooltips are shadcn-svelte components from `src/lib/components/ui/`. `ConfirmDialog.svelte` wraps the Alert Dialog.
+- Dropdowns stay native `<select>` elements with the Input styling. The end-to-end `choose()` helper sets a native select's value, and bits-ui's Select has no native element to set.
+- Date fields stay native `<input type="date">` through the Input component, because the end-to-end steps set their value directly.
+- Every focusable control shows the `--ring` focus ring.
+- Every screen fits 1366 × 768 without scrolling sideways.
 
 ## Platform boundary
 
@@ -203,6 +215,13 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - The live API puts the due value in `due.date`: `YYYY-MM-DD` for a date, or a full moment such as `2031-03-14T07:30:00Z` for a date and time. It sends no `datetime` key, so the client reads `datetime` when present and `date` otherwise. A moment with `Z` or an offset is converted to local time for display. One without is a floating time and is shown as it is.
 - `update_task` sends a due value only when the caller asks to change the date or time. A title or description edit leaves the due value alone, so a recurring task keeps its recurrence. The command takes this as the `keep_due` field of `TaskInput`. The Tasks screen sets `keep_due` when the edit form's date and time still match the task, and leaves it out when either changed.
 - Building the HTTP client returns an error when it fails. It never falls back to a client with no timeout.
+
+The Tasks screen shows the Add form across the top and the tasks in two columns under it. `tasks.ts` sorts them with plain functions that take today's date, which the screen reads from the browser clock with `todayIso()`:
+
+- Upcoming, on the left, holds the tasks due today or later, soonest date first. On one date, tasks with no time come first, then the timed ones by time.
+- Overdue, on the right, holds the tasks due before today, oldest first. Unplanned, under it, holds the tasks with no date, in the order Todoist returns them. A task due earlier today is not overdue.
+- A task due today shows a "Today" pill, tomorrow a "Tomorrow" pill, and 2 to 6 days from today its weekday name. The pill takes the place of the date, and a time still shows. A task due 7 or more days away shows its date and no pill. An overdue task shows a red "Overdue" pill.
+- An empty column or block shows a short line, such as "Nothing overdue." An empty Inbox shows "Your Inbox is empty." instead of the columns.
 - A request that Todoist rejects, or that cannot connect, becomes an error message with the HTTP status when there is one. A 401 or 403 becomes "Todoist rejected the API key.", and Tasks adds "Check the key in Settings, API Keys." after it.
 
 ## Tracker
@@ -216,6 +235,7 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - A timeblock needs an existing client and activity, a real calendar date, and two `HH:MM` times with the end after the start. Timeblocks may overlap, and one never crosses midnight. `list_timeblocks(from, to)` returns the timeblocks of those days, both included, oldest first by date and then start time, and refuses an end before the start.
 - Tracker is a top bar, a week navigator, and a calendar or list view of one week. `Tracker.svelte` owns the clients, the activities, the week's timeblocks and the timer state, and reloads them after every change, because deleting a client or an activity also deletes timeblocks. The other components take them as props.
 - The top bar holds the description, the Activity and Client pickers, the live counter, Start/Pause and Stop. A picker lists the existing names, adds the typed name when it is new, and deletes one after the confirmation with its timeblock count. Stop is available while the timer runs or is paused. There is no separate clients and activities panel.
+- Each time this week's calendar appears (Tracker opens, the user goes back to this week, or switches from the list view), it scrolls so the last whole hour before the current time is at the top, as far as the column can scroll. At 09:40 that is 09:00. A minute is a pixel, so the offset is the whole hours times 60. The time of day comes from the browser clock. Another week keeps its scroll position.
 - The calendar shows Monday to Friday, 00:00 to 24:00 in one scrolling column per day, on a 5-minute grid. `calendar.ts` holds the pure functions: the Monday of a week, the ISO week number, the label ("This week · W42", or the date range and week number), minutes to pixels and back, and snapping. Overlapping blocks draw in the same column, one over the other.
 - Dragging over an empty slot or clicking one makes an unsaved draft block, a click making 30 minutes, and opens `TimeblockModal`. Nothing is stored until Update. The modal has its own description, client and activity. A new block starts with the top bar's values, and nothing typed or chosen in the modal reaches the top bar or the running timer. The modal's pickers add but do not delete. Dragging a stored block's top or bottom edge saves the new time with `update_timeblock` when the pointer is let go, and a refusal shows the message and puts the block back. An edge stops at 23:59.
 - The list view shows the week's timeblocks grouped by day, Monday to Sunday, only for days that have any.
@@ -257,16 +277,19 @@ Routines is a daily checklist in five fixed windows. `routines.rs` holds every r
 - The JSON is `{ client, from, to, total_minutes, entries: [{ date, start, end, minutes, activity, description }] }`.
 - The CSV has the header `Date,Start,End,Minutes,Activity,Description`, then one row per entry. A field containing a comma, a quote or a line break is quoted, with quotes doubled.
 - `save_report_csv(client_id, from, to, contents)` builds the file name itself, `<from>_<to>.csv`, from the two validated dates. It recreates the client's `Time` folder when it is missing, replaces any file of that name, and returns the path. The screen never supplies a path or a file name.
-- The pie chart is drawn as SVG arcs by a small function, with the accent colours from `src/lib/accents.ts` cycling through the slices. There is no chart library.
-- The Copy button uses `navigator.clipboard.writeText`.
+- The JSON block is on the left and the pie chart with its totals on the right. The JSON block's maximum height is the chart section's measured height, and longer JSON scrolls inside it.
+- The JSON block is black in both themes. A plain function splits the JSON text into keys, values and punctuation, and each part takes its colour from `palette.ts`: keys in the accent, values in a lighter tint of it, punctuation in grey.
+- The pie chart is drawn as SVG arcs by a small function, with the six pie colours of the chosen accent from `palette.ts` repeating through the slices. The legend swatches use the same colours. There is no chart library.
+- The Copy button sits inside the JSON block's top right corner, with a clipboard icon. It uses `navigator.clipboard.writeText` and shows "Copied".
+- The Save CSV button sits under the chart's total.
 
 ## Settings
 
-Settings holds the theme and the Todoist key. Its sub-features are Appearance, API Keys and Update.
+Settings holds the theme, the accent and the Todoist key, on one page.
 
-- Appearance lists the themes from `src/themes/index.ts` and the nine accents from `src/lib/accents.ts`. A choice applies at once and is saved through `platform.ts`.
-- API Keys saves the Todoist API key in the system keyring through `SecretStore`. The key is never shown again once it is saved, and `todoist_key_status` returns only whether one is there.
-- Update is an empty placeholder that renders `<EmptyState />`. Packaging and releases are out of scope for now.
+- Theme lists the themes from `src/themes/index.ts`, and Accent colour lists the nine accents from `src/lib/accents.ts`. A choice applies at once and is saved through `platform.ts`.
+- Todoist API key saves the key in the system keyring through `SecretStore`. The key is never shown again once it is saved, and `todoist_key_status` returns only whether one is there.
+- Update is an empty placeholder. Packaging and releases are out of scope for now.
 
 ## End-to-end overrides
 
@@ -310,7 +333,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - Each scenario starts by reloading the page from inside it (`location.reload()`), which resets the in-memory navigation state the way a fresh start does. WebDriver's own `refresh` command sometimes hangs in a relaunched app.
 - Layout checks call `settle()` from `helpers.ts`, which waits until `document.getAnimations()` is empty, so they don't measure a screen halfway through its slide.
 - The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. `restartApp()` serves the scenarios that check a restart, and `openScreen()` in `helpers.ts` serves the openers. `wdio.conf.ts` stops relaunched apps in `onComplete`. The date a scenario fakes with `today is` lives in the app's memory, so a restart drops it. A scenario that restarts the app and then reads a date screen sets the date again afterwards.
-- `openScreen(name)` opens a Time screen through its pill button and Settings through the gear. A screen that is already showing is left and reopened through another one, so its component loads again and picks up what the backend holds.
+- `openScreen(name)` opens a Time screen through its pill button and Settings through the header's Settings button. A screen that is already showing is left and reopened through another one, so its component loads again and picks up what the backend holds.
 - While a screen fades out over the incoming one both are in the page, so `thePill()` in `helpers.ts` waits until only one pill is left before a step reads or clicks it.
 - The `@made-up-database` scenario starts the app on a copy of `features/fixtures/time-v3.db` and an `After` hook removes the fixture's rows, so the scenarios that follow start clean.
 - Appearance scenarios start with "no settings are saved", which clears `settings.e2e.json` through the real store plugin. The plugin keeps a loaded store in memory, so deleting the file isn't enough. Choosing a theme or accent waits until the backend store holds the value before the scenario moves on.
@@ -352,7 +375,6 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 15 October 2026. The timeblock modal owns its description, client and activity. It copies the top bar's values once when it opens on a new block and never writes them back, so editing a block cannot rename the running timer.
 - 16 October 2026. The app opens on Tasks, with no screen before it. The other modules were not wanted, and a start screen with one real choice added a keypress to every launch.
 - 16 October 2026. The work branches from #39 rather than `main`, because a build from `main` cannot open a version-3 database and would break the daily app.
-- 16 October 2026. The gear is a real button and Up and Down move the DOM focus onto it, so Enter and a click reach it without the shell handling Enter. This keeps one rule for every control in the app.
 - 16 October 2026. A migration guard pins the hash of each existing migration, because the app runs against a live database and an edit to one would make the file unreadable. A test hashes each string with FNV-1a, so the guard needs no new dependency.
 - 16 October 2026. The dialog plugin stays for the import and export issue, and only the `.kdbx` code went. The clipboard plugin went with it, because Reports copies with the browser's own clipboard.
 - 16 October 2026. A test pins a hash of the migrations and a committed made-up database checks that a version-3 file opens with every row. Real data is never committed.
@@ -361,4 +383,10 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 18 October 2026. The old data folder and the old keyring entry are left alone. Nothing in the app deletes them, and the install script only removes the launcher files it wrote itself.
 - 18 October 2026. A `wdio` build points the copy at `<dir>/legacy/`, so an end-to-end run can never copy the owner's real Knipmes data into its temporary folder. No scenario seeds that folder, so the copy is proved by Rust tests and by a by-hand check on the real data instead.
 - 18 October 2026. The keyring service, `KEYRING_SERVICE` in `secrets.rs`, is the app's identifier, and a test in `paths.rs` checks it against `tauri.conf.json`. Tauri resolves the data folder from that file, so nothing at build time would otherwise notice the two drifting apart.
+- 19 October 2026. The shared controls are shadcn-svelte components, copied into `src/lib/components/ui/`. shadcn's colour variables replace the libadwaita ones, so the app has one set of colour names and no clash between the two meanings of `card`, `border` and `accent`.
+- 19 October 2026. The theme stays a `data-theme` attribute on `<html>`, set by the settings code, and `@custom-variant dark` reads it. mode-watcher is not used, because it would keep a second copy of the theme in localStorage.
+- 19 October 2026. Dropdowns and date fields stay native elements, because the end-to-end steps set their values directly.
+- 19 October 2026. The accent-based colours are worked out in TypeScript, not in CSS, so a unit test can check their contrast for every accent in both themes.
+- 19 October 2026. The gear left the Time pill. Settings opens from the header's Settings button, the only way in.
+- 19 October 2026. A task is overdue only when its date is before today, because Tasks reloads only when it opens and after a change, so a rule based on the time would go stale.
 - 18 October 2026. A failed copy stops the app. The alternative is a silent skip, and an app with an empty database in front of data the owner still has is the one outcome this rename exists to prevent.
