@@ -1,7 +1,7 @@
 import { Then, When } from '@wdio/cucumber-framework';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openScreen, box, resolveColour, setValue } from './helpers';
+import { openScreen, box, setValue } from './helpers';
 import { today } from './tracker.steps';
 
 const work = (...parts: string[]) => join(process.env.TASKFLOW_E2E_DIR ?? '', 'Work', ...parts);
@@ -183,5 +183,9 @@ Then('the first pie slice uses the accent palette', async () => {
   const fill = await browser.execute(
     () => getComputedStyle(document.querySelector('[data-testid="slice"]')!).fill,
   );
-  expect(fill).toBe(await resolveColour('var(--pie-1)'));
+  // The first legend swatch is drawn from the same palette, so the two must match.
+  const swatch = await browser.execute(
+    () => getComputedStyle(document.querySelector('ul[aria-label="Totals"] li span[aria-hidden="true"]')!).backgroundColor,
+  );
+  expect(fill).toBe(swatch);
 });

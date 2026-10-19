@@ -68,8 +68,7 @@ describe('settings', () => {
     expect(styleVar('--json-key')).toBe(palette.json.key);
     expect(styleVar('--json-value')).toBe(palette.json.value);
     expect(styleVar('--json-punctuation')).toBe(palette.json.punctuation);
-    expect(styleVar('--pie-1')).toBe(palette.pie[0]);
-    expect(styleVar('--pie-6')).toBe(palette.pie[5]);
+    expect(styleVar('--pie-1')).toBe('');
   });
 
   it('rewrites the palette when the theme changes', async () => {

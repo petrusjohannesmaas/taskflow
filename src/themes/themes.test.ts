@@ -106,6 +106,16 @@ describe('themes', () => {
       }
     }
   });
+
+  it('keeps the chart legend text at 4.5:1 or better in both themes', () => {
+    // The legend uses the foreground for names and durations and the muted
+    // foreground for the percentages, both on the page background.
+    for (const [theme, css] of [['light', lightCss], ['dark', darkCss]]) {
+      for (const text of ['--foreground', '--muted-foreground']) {
+        expect(contrast(variable(css, text), variable(css, '--background')), `${theme} ${text}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });
 
 describe('app.css', () => {

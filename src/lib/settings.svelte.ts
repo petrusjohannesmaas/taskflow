@@ -31,7 +31,6 @@ function apply() {
   set('--json-key', palette.json.key);
   set('--json-value', palette.json.value);
   set('--json-punctuation', palette.json.punctuation);
-  palette.pie.forEach((colour, index) => set(`--pie-${index + 1}`, colour));
 }
 
 // Saves run one after another. Otherwise two quick changes interleave their
