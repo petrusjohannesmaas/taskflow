@@ -1,18 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Check from '@lucide/svelte/icons/check';
   import KeyRound from '@lucide/svelte/icons/key-round';
-  import Pencil from '@lucide/svelte/icons/pencil';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
   import { errorKind, errorMessage } from '../../lib/errors';
-  import { addTask, completeTask, deleteTask, listTasks, updateTask, type Task, type TaskInput } from './api';
+  import { addTask, completeTask, deleteTask, listTasks, updateTask, type Task } from './api';
+  import { todayIso } from './format';
+  import TaskItem from './TaskItem.svelte';
+  import { blankDraft, draftToInput, groupTasks, withDate, type TaskDraft } from './tasks';
   import type { SubFeature } from '../types';
 
   let { subFeature }: { subFeature: SubFeature } = $props();
-
-  type Draft = { title: string; description: string; date: string; time: string };
-  const blank = (): Draft => ({ title: '', description: '', date: '', time: '' });
 
   let tasks = $state<Task[]>([]);
   // True once the Inbox has loaded, so an empty list is only called empty when it is.
@@ -20,11 +17,16 @@
   let noKey = $state(false);
   let error = $state('');
   let busy = $state(false);
+  // The date the columns sort against. It is read when the list loads, which is
+  // the only time the screen can notice a new day.
+  let today = $state(todayIso());
 
-  let draft = $state<Draft>(blank());
+  let draft = $state<TaskDraft>(blankDraft());
   let editingId = $state<string | null>(null);
-  let edit = $state<Draft>(blank());
+  let edit = $state<TaskDraft>(blankDraft());
   let deleting = $state<Task | null>(null);
+
+  const columns = $derived(groupTasks(tasks, today));
 
   // A missing key swaps the screen for the prompt. Any other failure shows its
   // message and leaves the list as it was.
@@ -37,6 +39,7 @@
   }
 
   async function reload() {
+    today = todayIso();
     try {
       tasks = await listTasks();
       loaded = true;
@@ -47,13 +50,6 @@
   }
 
   onMount(reload);
-
-  const toInput = (d: Draft): TaskInput => ({
-    title: d.title.trim(),
-    description: d.description.trim() || null,
-    date: d.date || null,
-    time: d.date && d.time.trim() ? d.time.trim() : null,
-  });
 
   // Runs one change against Todoist, then reloads the list. A failed change
   // reloads nothing, so the list stays as it was.
@@ -79,8 +75,8 @@
       error = 'Enter a title for the task.';
       return;
     }
-    const input = toInput(draft);
-    if (await change(() => addTask(input))) draft = blank();
+    const input = draftToInput(draft);
+    if (await change(() => addTask(input))) draft = blankDraft();
   }
 
   function startEdit(task: Task) {
@@ -94,7 +90,7 @@
       error = 'Enter a title for the task.';
       return;
     }
-    const input = toInput(edit);
+    const input = draftToInput(edit);
     const task = tasks.find((t) => t.id === id);
     // Sending the date back would turn a recurring task into a one-off.
     if (task && edit.date === (task.date ?? '') && edit.time === (task.time ?? '')) input.keep_due = true;
@@ -106,15 +102,9 @@
     deleting = null;
     if (task) await change(() => deleteTask(task.id));
   }
-
-  // The time only makes sense with a date, so clearing the date clears it.
-  function setDate(target: Draft, value: string) {
-    target.date = value;
-    if (!value) target.time = '';
-  }
 </script>
 
-<div class="mx-auto flex h-full max-w-3xl flex-col gap-5 pt-6">
+<div class="mx-auto flex h-full max-w-5xl flex-col gap-4 pt-6">
   <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
   {#if noKey}
@@ -123,7 +113,7 @@
       <p>Add your Todoist API key in Settings, API Keys to see and manage your Inbox here.</p>
     </div>
   {:else}
-    <form class="flex flex-wrap items-end gap-2" onsubmit={add}>
+    <form class="flex w-full flex-wrap items-end gap-2" novalidate onsubmit={add}>
       <input class="input min-w-48 flex-[2]" aria-label="Title" placeholder="New task" bind:value={draft.title} />
       <input class="input min-w-40 flex-1" aria-label="Description" placeholder="Description" bind:value={draft.description} />
       <input
@@ -131,7 +121,7 @@
         class="input"
         aria-label="Date"
         value={draft.date}
-        oninput={(e) => setDate(draft, e.currentTarget.value)}
+        oninput={(event) => (draft = withDate(draft, event.currentTarget.value))}
       />
       <input
         class="input w-24"
@@ -147,89 +137,91 @@
     </form>
 
     {#if error}
-      <p role="alert" class="text-sm text-red-500">{error}</p>
+      <p role="alert" class="text-sm text-destructive">{error}</p>
     {/if}
 
     {#if loaded && tasks.length === 0}
       <p class="pt-6 text-center text-muted-foreground">Your Inbox is empty.</p>
-    {/if}
-
-    <ul class="flex min-h-0 flex-col gap-2 overflow-y-auto pb-2">
-      {#each tasks as task (task.id)}
-        <li class="rounded-lg border border-border bg-card p-3">
-          {#if editingId === task.id}
-            <form class="flex flex-wrap items-end gap-2" onsubmit={(e) => save(e, task.id)}>
-              <input class="input min-w-48 flex-[2]" aria-label="Edit title" bind:value={edit.title} />
-              <input class="input min-w-40 flex-1" aria-label="Edit description" bind:value={edit.description} />
-              <input
-                type="date"
-                class="input"
-                aria-label="Edit date"
-                value={edit.date}
-                oninput={(e) => setDate(edit, e.currentTarget.value)}
-              />
-              <input
-                class="input w-24"
-                aria-label="Edit time"
-                placeholder="HH:MM"
-                inputmode="numeric"
-                maxlength="5"
-                pattern="[0-2][0-9]:[0-5][0-9]"
-                disabled={!edit.date}
-                bind:value={edit.time}
-              />
-              <button type="submit" class="btn-primary rounded-md px-4 py-1.5 text-sm disabled:opacity-50" disabled={busy}>Save</button>
-              <button type="button" class="rounded-md bg-background px-4 py-1.5 text-sm" onclick={() => (editingId = null)}>Cancel</button>
-            </form>
+    {:else}
+      <div class="grid min-h-0 flex-1 grid-cols-2 gap-5 pb-2">
+        <section aria-label="Upcoming" class="flex min-h-0 flex-col gap-2">
+          <h3 class="text-sm font-medium text-muted-foreground">Upcoming</h3>
+          {#if columns.upcoming.length === 0}
+            <p class="text-sm text-muted-foreground">Nothing upcoming.</p>
           {:else}
-            <div class="flex items-start gap-3">
-              <button
-                type="button"
-                aria-label="Mark {task.title} done"
-                title="Mark done"
-                class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border hover:bg-background"
-                disabled={busy}
-                onclick={() => change(() => completeTask(task.id))}
-              >
-                <Check aria-hidden="true" class="size-4 text-muted-foreground" />
-              </button>
-              <div class="min-w-0 flex-1">
-                <p class="font-medium break-words">{task.title}</p>
-                {#if task.description}
-                  <p class="text-sm text-muted-foreground break-words">{task.description}</p>
-                {/if}
-                {#if task.date}
-                  <p class="text-xs text-accent-text">
-                    <span>{task.date}</span>
-                    {#if task.time}<span>{task.time}</span>{/if}
-                  </p>
-                {/if}
-              </div>
-              <button
-                type="button"
-                aria-label="Edit {task.title}"
-                title="Edit"
-                class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-foreground"
-                disabled={busy}
-                onclick={() => startEdit(task)}
-              >
-                <Pencil aria-hidden="true" class="size-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Delete {task.title}"
-                title="Delete"
-                class="rounded-md p-1.5 text-muted-foreground hover:bg-background hover:text-red-500"
-                disabled={busy}
-                onclick={() => (deleting = task)}
-              >
-                <Trash2 aria-hidden="true" class="size-4" />
-              </button>
-            </div>
+            <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-2">
+              {#each columns.upcoming as task (task.id)}
+                <TaskItem
+                  {task}
+                  {today}
+                  {busy}
+                  editing={editingId === task.id}
+                  draft={edit}
+                  onstartedit={() => startEdit(task)}
+                  oncancel={() => (editingId = null)}
+                  onedit={(next) => (edit = next)}
+                  onsave={(event) => save(event, task.id)}
+                  oncomplete={() => change(() => completeTask(task.id))}
+                  ondelete={() => (deleting = task)}
+                />
+              {/each}
+            </ul>
           {/if}
-        </li>
-      {/each}
-    </ul>
+        </section>
+
+        <div class="grid min-h-0 grid-rows-2 gap-5">
+          <section aria-label="Overdue" class="flex min-h-0 flex-col gap-2">
+            <h3 class="text-sm font-medium text-muted-foreground">Overdue</h3>
+            {#if columns.overdue.length === 0}
+              <p class="text-sm text-muted-foreground">Nothing overdue.</p>
+            {:else}
+              <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-2">
+                {#each columns.overdue as task (task.id)}
+                  <TaskItem
+                    {task}
+                    {today}
+                    {busy}
+                    editing={editingId === task.id}
+                    draft={edit}
+                    onstartedit={() => startEdit(task)}
+                    oncancel={() => (editingId = null)}
+                    onedit={(next) => (edit = next)}
+                    onsave={(event) => save(event, task.id)}
+                    oncomplete={() => change(() => completeTask(task.id))}
+                    ondelete={() => (deleting = task)}
+                  />
+                {/each}
+              </ul>
+            {/if}
+          </section>
+
+          <section aria-label="Unplanned" class="flex min-h-0 flex-col gap-2">
+            <h3 class="text-sm font-medium text-muted-foreground">Unplanned</h3>
+            {#if columns.unplanned.length === 0}
+              <p class="text-sm text-muted-foreground">No unplanned tasks.</p>
+            {:else}
+              <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-2">
+                {#each columns.unplanned as task (task.id)}
+                  <TaskItem
+                    {task}
+                    {today}
+                    {busy}
+                    editing={editingId === task.id}
+                    draft={edit}
+                    onstartedit={() => startEdit(task)}
+                    oncancel={() => (editingId = null)}
+                    onedit={(next) => (edit = next)}
+                    onsave={(event) => save(event, task.id)}
+                    oncomplete={() => change(() => completeTask(task.id))}
+                    ondelete={() => (deleting = task)}
+                  />
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        </div>
+      </div>
+    {/if}
   {/if}
 </div>
 

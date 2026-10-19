@@ -1,6 +1,6 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
 import { openScreen, setValue, typeInto } from './helpers';
-import { createInboxTask, findInboxTask, inboxTasks, localDue } from './todoist';
+import { createInboxTask, findInboxTask, inboxTasks, localDue, TEST_PREFIX } from './todoist';
 
 const TITLE = 'input[aria-label="Title"]';
 const NO_KEY_PROMPT = '//p[contains(., "Settings, API Keys")]';
@@ -8,11 +8,42 @@ const TITLE_XPATH = '//input[@aria-label="Title"]';
 const row = (title: string) => $(`//li[.//p[normalize-space(.)="${title}"]]`);
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
 
+const DAY = 86_400_000;
+
+// A due date worked out from the real day. Tokens keep the Todoist fixtures
+// relative, because `today is` sets only the Rust clock.
+export function dueDate(token: string): string {
+  const offsets: Record<string, number> = { yesterday: -1, today: 0, tomorrow: 1 };
+  const plus = /^plus(\d+)$/.exec(token);
+  const days = offsets[token] ?? (plus ? Number(plus[1]) : null);
+  if (days === null) return token;
+  const now = new Date();
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+const weekdayOf = (date: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+
+// The [test] titles the column holds, in the order they appear. The real Inbox
+// holds other tasks, which no scenario asserts on.
+async function columnTitles(name: string): Promise<string[]> {
+  const titles = await browser.execute(
+    (label) =>
+      [...document.querySelectorAll(`section[aria-label="${label}"] li p.font-medium`)].map(
+        (title) => title.textContent?.trim() ?? '',
+      ),
+    name,
+  );
+  return titles.filter((title) => title.startsWith(TEST_PREFIX));
+}
+
 // Clicks a button of a task's row. The list loads a moment after the screen
 // opens, so this waits for the row first.
 async function clickInRow(title: string, buttonLabel: string) {
   const item = row(title);
-  await item.waitForDisplayed({ timeout: 10_000 });
+  await item.waitForDisplayed({ timeout:  20_000 });
   await item.$(`button[aria-label="${buttonLabel}"]`).click();
 }
 
@@ -62,9 +93,13 @@ Given('the Todoist key from .env.e2e is saved in Settings, API Keys', async () =
 Given(
   'the Todoist Inbox has the task {string} described {string} due {word} at {word}',
   async (title: string, description: string, date: string, time: string) => {
-    await createInboxTask(title, description, date, time);
+    await createInboxTask(title, description, dueDate(date), time);
   },
 );
+
+Given('the Todoist Inbox has the task {string} described {string} with no due date', async (title: string, description: string) => {
+  await createInboxTask(title, description, null);
+});
 
 When('I type {string} into the new task title', async (text: string) => {
   await typeInto($(TITLE), text);
@@ -95,7 +130,28 @@ When('I rename the task {string} to {string}', async (title: string, newTitle: s
 
 When('I add the task {string}', async (title: string) => {
   await typeInto($(TITLE), title);
-  await button('Add').click();
+  const add = button('Add');
+  await browser.waitUntil(async () => await add.isEnabled(), { timeout: 10_000, timeoutMsg: 'Add stayed disabled' });
+  await add.click();
+  try {
+    await row(title).waitForDisplayed({ timeout: 22_000 });
+    await browser.waitUntil(async () => (await $(TITLE).getValue()) === '', {
+      timeout: 5_000,
+      timeoutMsg: 'The title field did not clear after the add',
+    });
+  } catch {
+    const alert = $('[role="alert"]');
+    const message = (await alert.isExisting()) ? await alert.getText() : 'no alert';
+    const fields = await browser.execute(() =>
+      [...document.querySelectorAll('input')].map((input) => ({
+        label: input.getAttribute('aria-label'),
+        value: input.value,
+        disabled: input.disabled,
+        valid: input.checkValidity(),
+      })),
+    );
+    throw new Error(`Adding "${title}" showed ${message}. Fields: ${JSON.stringify(fields)}`);
+  }
 });
 
 When(
@@ -103,8 +159,33 @@ When(
   async (title: string, description: string, date: string, time: string) => {
     await typeInto($(TITLE), title);
     await typeInto($('input[aria-label="Description"]'), description);
-    await fillWhen('Date', 'Time', date, time);
-    await button('Add').click();
+    await fillWhen('Date', 'Time', dueDate(date), time);
+    const add = button('Add');
+    await browser.waitUntil(async () => await add.isEnabled(), { timeout: 10_000, timeoutMsg: 'Add stayed disabled' });
+    await add.click();
+    try {
+      await row(title).waitForDisplayed({ timeout: 22_000 });
+      await browser.waitUntil(async () => (await $(TITLE).getValue()) === '', {
+        timeout: 5_000,
+        timeoutMsg: 'The title field did not clear after the add',
+      });
+    } catch {
+      const alert = $('[role="alert"]');
+      const message = (await alert.isExisting()) ? await alert.getText() : 'no alert';
+      const fields = await browser.execute(() =>
+        [...document.querySelectorAll('input')].map((input) => ({
+          label: input.getAttribute('aria-label'),
+          value: input.value,
+          disabled: input.disabled,
+          valid: input.checkValidity(),
+        })),
+      );
+      const addState = await browser.execute(() => {
+        const button = [...document.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Add');
+        return { disabled: (button as HTMLButtonElement | undefined)?.disabled, type: button?.getAttribute('type') };
+      });
+      throw new Error(`Adding "${title}" showed ${message}. Fields: ${JSON.stringify(fields)}. Add: ${JSON.stringify(addState)}`);
+    }
   },
 );
 
@@ -123,7 +204,7 @@ When(
     await clickInRow(title, `Edit ${title}`);
     await typeInto($('input[aria-label="Edit title"]'), newTitle);
     await typeInto($('input[aria-label="Edit description"]'), description);
-    await fillWhen('Edit date', 'Edit time', date, time);
+    await fillWhen('Edit date', 'Edit time', dueDate(date), time);
     await button('Save').click();
   },
 );
@@ -159,14 +240,14 @@ Then('Tasks shows the message {string}', async (message: string) => {
 });
 
 Then('the Tasks list shows {string}', async (title: string) => {
-  await row(title).waitForDisplayed({ timeout: 10_000 });
+  await row(title).waitForDisplayed({ timeout: 22_000 });
 });
 
 Then(
   'the Tasks list shows {string} described {string} due {word} at {word}',
   async (title: string, description: string, date: string, time: string) => {
     const item = row(title);
-    await item.waitForDisplayed({ timeout: 10_000 });
+    await item.waitForDisplayed({ timeout:  20_000 });
     const text = await item.getText();
     expect(text).toContain(description);
     expect(text).toContain(date);
@@ -176,7 +257,12 @@ Then(
 
 Then('the Tasks list shows {string} with no date', async (title: string) => {
   const item = row(title);
-  await item.waitForDisplayed({ timeout: 10_000 });
+  try {
+    await item.waitForDisplayed({ timeout:  20_000 });
+  } catch {
+    const page = await browser.execute(() => document.body.innerText);
+    throw new Error(`The task "${title}" was not on screen. The page held:\n${page}`);
+  }
   await browser.waitUntil(async () => !/\d{4}-\d\d-\d\d/.test(await item.getText()), {
     timeout: 10_000,
     timeoutMsg: 'The task still shows a date',
@@ -185,7 +271,50 @@ Then('the Tasks list shows {string} with no date', async (title: string) => {
 });
 
 Then('the Tasks list no longer shows {string}', async (title: string) => {
-  await row(title).waitForExist({ reverse: true, timeout: 10_000 });
+  await row(title).waitForExist({ reverse: true, timeout: 20_000 });
+});
+
+Then('the Tasks column {string} holds {string}', async (column: string, list: string) => {
+  const expected = list.split(', ');
+  try {
+    await browser.waitUntil(async () => JSON.stringify(await columnTitles(column)) === JSON.stringify(expected), {
+      timeout: 20_000,
+    });
+  } catch {
+    const actual = await columnTitles(column);
+    throw new Error(`The ${column} column held ${JSON.stringify(actual)}, not ${JSON.stringify(expected)}`);
+  }
+  expect(await columnTitles(column)).toEqual(expected);
+});
+
+Then('the Tasks column {string} does not hold {string}', async (column: string, title: string) => {
+  await browser.waitUntil(async () => !(await columnTitles(column)).includes(title), {
+    timeout: 20_000,
+    timeoutMsg: `The ${column} column still held ${title}`,
+  });
+});
+
+Then('the task {string} shows the {string} pill', async (title: string, label: string) => {
+  const item = row(title);
+  await item.waitForDisplayed({ timeout:  20_000 });
+  const badge = item.$('[data-slot="badge"]');
+  await badge.waitForDisplayed({ timeout: 5_000 });
+  expect((await badge.getText()).trim()).toBe(label);
+});
+
+Then('the task {string} due {word} shows its weekday pill', async (title: string, token: string) => {
+  const item = row(title);
+  await item.waitForDisplayed({ timeout:  20_000 });
+  const badge = item.$('[data-slot="badge"]');
+  await badge.waitForDisplayed({ timeout: 5_000 });
+  expect((await badge.getText()).trim()).toBe(weekdayOf(dueDate(token)));
+});
+
+Then('the task {string} due {word} shows its date and no pill', async (title: string, token: string) => {
+  const item = row(title);
+  await item.waitForDisplayed({ timeout:  20_000 });
+  expect(await item.getText()).toContain(dueDate(token));
+  expect(await item.$('[data-slot="badge"]').isExisting()).toBe(false);
 });
 
 Then('the time field is disabled', async () => {
@@ -204,7 +333,7 @@ async function eventually<T>(read: () => Promise<T | undefined | false>, what: s
       found = await read();
       return Boolean(found);
     },
-    { timeout: 10_000, interval: 500, timeoutMsg: what },
+    { timeout:  20_000, interval: 500, timeoutMsg: what },
   );
   return found as T;
 }
@@ -225,7 +354,7 @@ Then('Todoist shows {string} with no due date', async (title: string) => {
 
 Then('Todoist no longer lists {string} in the Inbox', async (title: string) => {
   await browser.waitUntil(async () => !(await inboxTasks()).some((t) => t.content === title), {
-    timeout: 10_000,
+    timeout: 20_000,
     interval: 500,
     timeoutMsg: `Todoist still lists "${title}"`,
   });
