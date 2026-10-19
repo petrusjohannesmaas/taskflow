@@ -39,20 +39,10 @@ export function withDate(draft: TaskDraft, date: string): TaskDraft {
 
 const timeOf = (task: Task) => task.time ?? '';
 
-// Soonest first. On one date, a task with no time comes before the timed ones,
-// and the timed ones run in time order. The sort is stable, so equal tasks keep
-// Todoist's order.
-function upcomingOrder(a: Task, b: Task): number {
-  const byDate = (a.date ?? '').localeCompare(b.date ?? '');
-  if (byDate !== 0) return byDate;
-  const byTimePresence = Number(timeOf(a) !== '') - Number(timeOf(b) !== '');
-  if (byTimePresence !== 0) return byTimePresence;
-  return timeOf(a).localeCompare(timeOf(b));
-}
-
-// Oldest first. On one date, the untimed tasks come before the timed ones, as
-// they do in Upcoming.
-function overdueOrder(a: Task, b: Task): number {
+// Soonest first, and the oldest first for overdue tasks. On one date, a task
+// with no time comes before the timed ones, and the timed ones run in time
+// order. The sort is stable, so equal tasks keep Todoist's order.
+function byDueDate(a: Task, b: Task): number {
   const byDate = (a.date ?? '').localeCompare(b.date ?? '');
   if (byDate !== 0) return byDate;
   const byTimePresence = Number(timeOf(a) !== '') - Number(timeOf(b) !== '');
@@ -65,8 +55,8 @@ function overdueOrder(a: Task, b: Task): number {
 export function groupTasks(tasks: Task[], today: string): TaskColumns {
   const dated = tasks.filter((task): task is Task & { date: string } => task.date !== null);
   return {
-    upcoming: dated.filter((task) => task.date >= today).sort(upcomingOrder),
-    overdue: dated.filter((task) => task.date < today).sort(overdueOrder),
+    upcoming: dated.filter((task) => task.date >= today).sort(byDueDate),
+    overdue: dated.filter((task) => task.date < today).sort(byDueDate),
     unplanned: tasks.filter((task) => task.date === null),
   };
 }

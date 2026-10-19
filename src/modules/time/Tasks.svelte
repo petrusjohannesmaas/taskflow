@@ -106,6 +106,22 @@
   }
 </script>
 
+{#snippet taskItem(task: Task)}
+  <TaskItem
+    {task}
+    {today}
+    {busy}
+    editing={editingId === task.id}
+    draft={edit}
+    onstartedit={() => startEdit(task)}
+    oncancel={() => (editingId = null)}
+    onedit={(next) => (edit = next)}
+    onsave={(event) => save(event, task.id)}
+    oncomplete={() => change(() => completeTask(task.id))}
+    ondelete={() => (deleting = task)}
+  />
+{/snippet}
+
 <div class="mx-auto flex h-full max-w-5xl flex-col gap-4 pt-6">
   <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
@@ -153,19 +169,7 @@
           {:else}
             <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-2">
               {#each columns.upcoming as task (task.id)}
-                <TaskItem
-                  {task}
-                  {today}
-                  {busy}
-                  editing={editingId === task.id}
-                  draft={edit}
-                  onstartedit={() => startEdit(task)}
-                  oncancel={() => (editingId = null)}
-                  onedit={(next) => (edit = next)}
-                  onsave={(event) => save(event, task.id)}
-                  oncomplete={() => change(() => completeTask(task.id))}
-                  ondelete={() => (deleting = task)}
-                />
+                {@render taskItem(task)}
               {/each}
             </ul>
           {/if}
@@ -179,19 +183,7 @@
             {:else}
               <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-2">
                 {#each columns.overdue as task (task.id)}
-                  <TaskItem
-                    {task}
-                    {today}
-                    {busy}
-                    editing={editingId === task.id}
-                    draft={edit}
-                    onstartedit={() => startEdit(task)}
-                    oncancel={() => (editingId = null)}
-                    onedit={(next) => (edit = next)}
-                    onsave={(event) => save(event, task.id)}
-                    oncomplete={() => change(() => completeTask(task.id))}
-                    ondelete={() => (deleting = task)}
-                  />
+                  {@render taskItem(task)}
                 {/each}
               </ul>
             {/if}
@@ -204,19 +196,7 @@
             {:else}
               <ul class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-2">
                 {#each columns.unplanned as task (task.id)}
-                  <TaskItem
-                    {task}
-                    {today}
-                    {busy}
-                    editing={editingId === task.id}
-                    draft={edit}
-                    onstartedit={() => startEdit(task)}
-                    oncancel={() => (editingId = null)}
-                    onedit={(next) => (edit = next)}
-                    onsave={(event) => save(event, task.id)}
-                    oncomplete={() => change(() => completeTask(task.id))}
-                    ondelete={() => (deleting = task)}
-                  />
+                  {@render taskItem(task)}
                 {/each}
               </ul>
             {/if}
