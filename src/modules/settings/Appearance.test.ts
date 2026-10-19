@@ -3,9 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import Appearance from './Appearance.svelte';
 import { settings } from '../../lib/settings.svelte';
 import { fakeStore } from '../../test/fake-store';
-import { settings as settingsModule } from './index';
 
-const appearance = settingsModule.subFeatures[0];
 let store: ReturnType<typeof fakeStore>;
 
 beforeEach(async () => {
@@ -22,14 +20,14 @@ const pressed = (name: string) =>
 
 describe('Appearance', () => {
   it('offers the themes from the theme list, with the current one chosen', () => {
-    render(Appearance, { subFeature: appearance });
+    render(Appearance);
 
     expect(within(group('Theme')).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Light', 'Dark']);
     expect(pressed('Theme')).toEqual(['Dark']);
   });
 
   it('shows the nine accent swatches by name, with the current one chosen', () => {
-    render(Appearance, { subFeature: appearance });
+    render(Appearance);
 
     expect(within(group('Accent colour')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       'Blue',
@@ -46,14 +44,14 @@ describe('Appearance', () => {
   });
 
   it('gives the chosen theme button the primary button style', () => {
-    render(Appearance, { subFeature: appearance });
+    render(Appearance);
 
     expect(screen.getByRole('button', { name: 'Dark' }).getAttribute('class')).toContain('btn-primary');
     expect(screen.getByRole('button', { name: 'Light' }).getAttribute('class')).not.toContain('btn-primary');
   });
 
   it('applies and saves a theme as soon as it is chosen', async () => {
-    render(Appearance, { subFeature: appearance });
+    render(Appearance);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Light' }));
     expect(document.documentElement.dataset.theme).toBe('light');
@@ -62,7 +60,7 @@ describe('Appearance', () => {
   });
 
   it('applies and saves an accent as soon as it is chosen', async () => {
-    render(Appearance, { subFeature: appearance });
+    render(Appearance);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Purple' }));
     expect(document.documentElement.style.getPropertyValue('--accent-bg')).toBe('#9141ac');

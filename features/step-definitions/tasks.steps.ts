@@ -53,7 +53,7 @@ When('I open Tasks again', async () => {
 
 Given('the Todoist key from .env.e2e is saved in Settings, API Keys', async () => {
   await openScreen('Settings');
-  await $('nav[aria-label="Sub-features"] button[aria-label="API Keys"]').click();
+  await $('//h3[.="Todoist API key"]').waitForDisplayed({ timeout: 5_000 });
   await typeInto($('input[aria-label="Todoist API key"]'), process.env.TODOIST_API_KEY ?? '');
   await button('Save').click();
   await $('//p[.="Key saved"]').waitForDisplayed({ timeout: 5_000 });

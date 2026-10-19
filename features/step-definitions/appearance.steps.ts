@@ -3,7 +3,6 @@ import { openScreen, resolveColour, settle } from './helpers';
 
 const THEMES = '[role="group"][aria-labelledby="theme-label"]';
 const ACCENTS = '[role="group"][aria-labelledby="accent-label"]';
-const PILL_ACTIVE = 'nav[aria-label="Sub-features"] button[aria-current="true"]';
 
 // The store plugin keeps a loaded store in memory, so deleting the file isn't
 // enough. Clear it through the real backend, as the app would.
@@ -91,19 +90,14 @@ Then('the accent swatches are {string} with {string} chosen', async (list: strin
   expect(swatches.filter(([, pressed]) => pressed === 'true').map(([name]) => name)).toEqual([chosen]);
 });
 
-Then('the active pill button and the chosen theme button use the accent colour', async () => {
+Then('the chosen theme button uses the accent colour', async () => {
   // The pill button fades between colours over 150 ms.
   await settle();
   const accent = await resolveColour('var(--accent-bg)');
-  const [pill, theme] = await browser.execute(
-    (pillSel, themeSel) => [
-      getComputedStyle(document.querySelector(pillSel)!).backgroundColor,
-      getComputedStyle(document.querySelector(`${themeSel} button[aria-pressed="true"]`)!).backgroundColor,
-    ],
-    PILL_ACTIVE,
+  const theme = await browser.execute(
+    (themeSel) => getComputedStyle(document.querySelector(`${themeSel} button[aria-pressed="true"]`)!).backgroundColor,
     THEMES,
   );
-  expect(pill).toBe(accent);
   expect(theme).toBe(accent);
 });
 

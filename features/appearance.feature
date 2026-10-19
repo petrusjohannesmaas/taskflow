@@ -32,10 +32,11 @@ Feature: Appearance settings
     When I open Settings, Appearance
     And I choose the "Purple" accent
     Then the accent colour is "#9141ac"
-    And the active pill button and the chosen theme button use the accent colour
+    And the chosen theme button uses the accent colour
     And a focus ring uses the accent colour
     When I press "Escape" 1 time
     Then the "Time" screen is open on "Tasks"
+    And the active pill button is in the accent colour
 
   Scenario: Theme and accent survive a restart
     When I open Settings, Appearance

@@ -37,17 +37,16 @@ When(/^I press "([^"]+)" (\d+) times?$/, async (key: string, times: string) => {
 const screenSnapshot = () =>
   browser.execute(() => ({
     title: document.querySelector('section h1')?.textContent,
-    subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
+    page: document.querySelector('[data-testid="settings-page"]') ? 'settings' : 'time',
+    subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label') ?? null,
     field: `${document.activeElement?.tagName} ${document.activeElement?.getAttribute('aria-label') ?? ''}`,
   }));
 
 Then('Backspace and Escape in the focused field keep the module on the same screen', async () => {
   const before = await screenSnapshot();
   expect(before.title).toBeTruthy();
-  expect(before.subFeature).toBeTruthy();
+  expect(before.page === 'settings' || before.subFeature).toBeTruthy();
   for (const key of ['Backspace', 'Escape']) await browser.keys(key);
   const after = await screenSnapshot();
-  expect(after.title).toBe(before.title);
-  expect(after.subFeature).toBe(before.subFeature);
-  expect(after.field).toBe(before.field);
+  expect(after).toEqual(before);
 });

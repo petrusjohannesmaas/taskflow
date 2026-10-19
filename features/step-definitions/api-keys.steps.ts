@@ -2,7 +2,6 @@ import { Given, Then, When } from '@wdio/cucumber-framework';
 import { backend, openScreen } from './helpers';
 
 const FIELD = 'input[aria-label="Todoist API key"]';
-const pillButton = (name: string) => $(`nav[aria-label="Sub-features"] button[aria-label="${name}"]`);
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
 
 Given('no Todoist key is saved', async () => {
@@ -11,8 +10,7 @@ Given('no Todoist key is saved', async () => {
 
 When('I open Settings, API Keys', async () => {
   await openScreen('Settings');
-  await (await pillButton('API Keys')).click();
-  await $('//h3[.="Todoist"]').waitForDisplayed({ timeout: 5_000 });
+  await $('//h3[.="Todoist API key"]').waitForDisplayed({ timeout: 5_000 });
 });
 
 When('I type the dummy key {string} into the Todoist key field', async (key: string) => {

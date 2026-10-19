@@ -11,9 +11,7 @@ beforeEach(async () => {
 describe('the Time area', () => {
   it('opens on Tasks', () => {
     expect(navigation.area).toBe('time');
-    expect(navigation.openModule.title).toBe('Time');
     expect(navigation.activeSubFeature?.name).toBe('Tasks');
-    expect(navigation.gearActive).toBe(false);
   });
 
   it('moves to the next and previous sub-feature, wrapping at the ends', () => {
@@ -27,97 +25,44 @@ describe('the Time area', () => {
     expect(navigation.activeSubFeature?.name).toBe('Tracker');
   });
 
+  it('wraps from Reports to Tasks and from Tasks to Reports', () => {
+    navigation.selectSubFeature(3);
+    navigation.next();
+    expect(navigation.activeSubFeature?.name).toBe('Tasks');
+
+    navigation.previous();
+    expect(navigation.activeSubFeature?.name).toBe('Reports');
+  });
+
   it('selects a sub-feature directly, as a click does', () => {
     navigation.selectSubFeature(2);
     expect(navigation.activeSubFeature?.name).toBe('Tracker');
-    expect(navigation.gearActive).toBe(false);
-  });
-});
-
-describe('the gear on the Time pill', () => {
-  it('is the stop after Reports, and the Time screen does not change there', () => {
-    navigation.selectSubFeature(3);
-    navigation.next();
-
-    expect(navigation.gearActive).toBe(true);
-    expect(navigation.activeSubFeature?.name).toBe('Reports');
-  });
-
-  it('is the stop above Tasks, and the Time screen does not change there', () => {
-    navigation.previous();
-
-    expect(navigation.gearActive).toBe(true);
-    expect(navigation.activeSubFeature?.name).toBe('Tasks');
-  });
-
-  it('comes back to Tasks on the next Down', () => {
-    navigation.next();
-    navigation.next();
-    navigation.next();
-    navigation.next();
-    expect(navigation.gearActive).toBe(true);
-
-    navigation.next();
-    expect(navigation.gearActive).toBe(false);
-    expect(navigation.activeSubFeature?.name).toBe('Tasks');
-  });
-
-  it('comes back to Reports on the next Up', () => {
-    navigation.previous();
-    expect(navigation.gearActive).toBe(true);
-
-    navigation.previous();
-    expect(navigation.gearActive).toBe(false);
-    expect(navigation.activeSubFeature?.name).toBe('Reports');
-  });
-
-  it('is left when a sub-feature is chosen', () => {
-    navigation.previous();
-    navigation.selectSubFeature(1);
-
-    expect(navigation.gearActive).toBe(false);
-    expect(navigation.activeSubFeature?.name).toBe('Routines');
   });
 });
 
 describe('Settings', () => {
-  it('opens on Appearance', () => {
+  it('opens without changing the Time screen underneath', () => {
+    navigation.selectSubFeature(2);
     navigation.openSettings();
 
     expect(navigation.area).toBe('settings');
-    expect(navigation.openModule.title).toBe('Settings');
-    expect(navigation.activeSubFeature?.name).toBe('Appearance');
+    expect(navigation.activeSubFeature?.name).toBe('Tracker');
   });
 
-  it('moves through its three sub-features and wraps at the ends', () => {
+  it('leaves Up and Down alone, and reports that they did nothing', () => {
     navigation.openSettings();
-    navigation.next();
-    expect(navigation.activeSubFeature?.name).toBe('API Keys');
-    navigation.next();
-    expect(navigation.activeSubFeature?.name).toBe('Update');
-    navigation.next();
-    expect(navigation.activeSubFeature?.name).toBe('Appearance');
-    navigation.previous();
-    expect(navigation.activeSubFeature?.name).toBe('Update');
+
+    expect(navigation.next()).toBe(false);
+    expect(navigation.previous()).toBe(false);
+    expect(navigation.area).toBe('settings');
   });
 
-  it('has no gear', () => {
+  it('ignores a click on a Time sub-feature', () => {
     navigation.openSettings();
-    navigation.next();
-    navigation.next();
-    navigation.next();
+    navigation.selectSubFeature(1);
 
-    expect(navigation.gearActive).toBe(false);
-    expect(navigation.activeSubFeature?.name).toBe('Appearance');
-  });
-
-  it('opens on Appearance again after a restart of the walk', () => {
-    navigation.openSettings();
-    navigation.next();
-    navigation.back();
-    navigation.openSettings();
-
-    expect(navigation.activeSubFeature?.name).toBe('Appearance');
+    expect(navigation.area).toBe('settings');
+    expect(navigation.activeSubFeature?.name).toBe('Tasks');
   });
 });
 
