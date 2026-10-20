@@ -136,8 +136,6 @@
 </script>
 
 <div class="mx-auto flex h-full max-w-5xl flex-col gap-4 pt-6">
-  <h2 class="text-xl font-semibold">{subFeature.name}</h2>
-
   <div class="flex flex-wrap items-end gap-3">
     <div class="flex min-w-48 flex-col gap-1">
       <span class="text-xs text-muted-foreground">Client</span>

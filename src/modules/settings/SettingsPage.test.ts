@@ -11,10 +11,10 @@ beforeEach(() => {
 });
 
 describe('SettingsPage', () => {
-  it('shows one page headed Settings, with no pill', () => {
+  it('shows one page with one level-1 heading, Settings, and no pill', () => {
     render(SettingsPage, { onback: vi.fn() });
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent?.trim()).toBe('Settings');
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim())).toEqual(['Settings']);
     expect(screen.queryByRole('navigation', { name: 'Sub-features' })).toBeNull();
   });
 

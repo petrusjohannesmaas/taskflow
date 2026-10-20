@@ -123,8 +123,6 @@
 {/snippet}
 
 <div class="mx-auto flex h-full max-w-5xl flex-col gap-4 pt-6">
-  <h2 class="text-xl font-semibold">{subFeature.name}</h2>
-
   {#if noKey}
     <div class="flex flex-col items-center gap-3 pt-10 text-center">
       <KeyRound aria-hidden="true" class="size-10 text-muted-foreground" />

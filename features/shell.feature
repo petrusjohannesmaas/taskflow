@@ -15,6 +15,24 @@ Feature: App shell
     Then the logo is in the top left
     And the Settings button is in the top right
 
+  Scenario Outline: The title sits in the middle of the top bar on <screen>
+    When I open <screen>
+    Then the title is centred in the top bar
+    And the title is 20px and weight 600
+
+    Examples:
+      | screen   |
+      | Tasks    |
+      | Routines |
+      | Tracker  |
+      | Reports  |
+      | Settings |
+
+  Scenario: The title shows once
+    When I open Tracker
+    Then the page has one level-1 heading "Tracker"
+    And no other heading reads "Tracker"
+
   Scenario: The pill lists the four Time icons
     Then the pill lists "Tasks, Routines, Tracker, Reports"
 

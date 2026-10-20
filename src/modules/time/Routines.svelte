@@ -63,8 +63,6 @@
 </script>
 
 <div class="mx-auto flex h-full max-w-3xl flex-col gap-5 pt-6">
-  <h2 class="text-xl font-semibold">{subFeature.name}</h2>
-
   {#if error}
     <p role="alert" class="text-sm text-destructive">{error}</p>
   {/if}
