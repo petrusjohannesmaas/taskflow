@@ -303,7 +303,7 @@ A `wdio` build also lets a scenario set today's date and empty the routine table
 
 The `wdio` capability adds `core:app:allow-exit`, because `restartApp()` exits the app to launch it again. The default capability has no exit permission, so a release build cannot call it.
 
-The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a file `.gitignore` excludes. They are tagged `@todoist`, and `wdio.conf.ts` skips them when the file or the key is missing. Every task a scenario creates has a title that starts with `[test]`, and an `After` hook deletes those tasks.
+The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a file `.gitignore` excludes. They are tagged `@todoist`, and `wdio.conf.ts` skips them when the file or the key is missing. Every task a scenario creates has a title that starts with `[test]`, and an `After` hook deletes those tasks. The steps wait 20 seconds for the list to change. When Todoist is slow (a `GET /projects` took 11 to 12 seconds against about 2 seconds normally), `tasks.feature` can fail on a task that does not appear, so rerun it before suspecting the app.
 
 ## Window and app identity
 
