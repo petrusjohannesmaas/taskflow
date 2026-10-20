@@ -13,6 +13,20 @@ Feature: The Tracker week views
     When I open Tracker
     Then the week navigator shows "This week · W42"
     And the calendar shows the days from 2026-10-12 to 2026-10-16
+    And the calendar is scrolled to the last whole hour
+
+  Scenario: Going back to this week scrolls to the last whole hour
+    When I open Tracker
+    And I move to the next week
+    And I go to this week
+    Then the week navigator shows "This week · W42"
+    And the calendar is scrolled to the last whole hour
+
+  Scenario: Switching from the list view scrolls this week to the last whole hour
+    When I open Tracker
+    And I show the list view
+    And I show the calendar view
+    Then the calendar is scrolled to the last whole hour
 
   Scenario: Moving to the next and previous week
     When I open Tracker

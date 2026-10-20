@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import { Button } from '$lib/components/ui/button/index.js';
   import { errorMessage } from '../../lib/errors';
   import RoutineWindow from './RoutineWindow.svelte';
   import {
@@ -65,7 +66,7 @@
   <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
   {#if error}
-    <p role="alert" class="text-sm text-red-500">{error}</p>
+    <p role="alert" class="text-sm text-destructive">{error}</p>
   {/if}
 
   {#if day}
@@ -73,33 +74,35 @@
     <!-- A change made on a past day would start today and not show there. -->
     {@const editable = shown.date >= shown.today}
     <div class="flex items-center gap-2">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-sm"
         aria-label="Previous day"
         title="Previous day"
-        class="rounded-md p-1.5 text-dim hover:bg-card hover:text-window-fg"
+        class="text-muted-foreground hover:text-foreground"
         onclick={() => show(addDays(shown.date, -1))}
       >
         <ChevronLeft aria-hidden="true" class="size-5" />
-      </button>
+      </Button>
       <p data-testid="routine-date" class="min-w-0 flex-1 text-center font-medium">{longDate(shown.date)}</p>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-sm"
         aria-label="Next day"
         title="Next day"
-        class="rounded-md p-1.5 text-dim hover:bg-card hover:text-window-fg"
+        class="text-muted-foreground hover:text-foreground"
         onclick={() => show(addDays(shown.date, 1))}
       >
         <ChevronRight aria-hidden="true" class="size-5" />
-      </button>
-      <button type="button" class="rounded-md bg-card px-3 py-1.5 text-sm" onclick={() => show(null)}>Today</button>
+      </Button>
+      <Button variant="secondary" size="sm" onclick={() => show(null)}>Today</Button>
     </div>
 
     {#if shown.weekend}
-      <p class="pt-6 text-center text-dim">It's weekend, enjoy your family time.</p>
+      <p class="pt-6 text-center text-muted-foreground">It's weekend, enjoy your family time.</p>
     {:else}
       {#if !editable}
-        <p class="text-center text-sm text-dim">Checklist changes start today. Go to today to change them.</p>
+        <p class="text-center text-sm text-muted-foreground">Checklist changes start today. Go to today to change them.</p>
       {/if}
       <div class="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
         {#each shown.windows as window (window.key)}

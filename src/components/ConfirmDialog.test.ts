@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRawSnippet } from 'svelte';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
 
 const body = createRawSnippet(() => ({ render: () => '<p>This cannot be undone.</p>' }));
@@ -13,10 +13,11 @@ function open(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ConfirmDialog', () => {
-  it('shows the title and the message in a modal dialog', () => {
+  it('shows the title and the message in a modal alert dialog', () => {
     open();
 
     const dialog = screen.getByRole('alertdialog', { name: 'Delete "Buy milk"?' });
+    expect(dialog.getAttribute('data-slot')).toBe('alert-dialog-content');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.textContent).toContain('This cannot be undone.');
   });
@@ -39,10 +40,10 @@ describe('ConfirmDialog', () => {
     expect(onconfirm).not.toHaveBeenCalled();
   });
 
-  it('puts the focus on Cancel, so Enter never deletes by accident', () => {
+  it('puts the focus on Cancel, so Enter never deletes by accident', async () => {
     open();
 
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' })));
   });
 
   it('cancels on Escape and keeps the key from reaching the shell', async () => {

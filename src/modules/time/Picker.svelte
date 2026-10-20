@@ -2,6 +2,8 @@
   import type { Snippet } from 'svelte';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
   import { errorMessage } from '../../lib/errors';
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
 
@@ -39,7 +41,7 @@
   } = $props();
 
   const panelId = $props.id();
-  let button: HTMLButtonElement | undefined = $state();
+  let button = $state<HTMLButtonElement | null>(null);
 
   let open = $state(false);
   let name = $state('');
@@ -131,19 +133,19 @@
 </script>
 
 <div class="relative min-w-0">
-  <button
-    type="button"
-    bind:this={button}
+  <Button
+    bind:ref={button}
+    variant="outline"
     aria-label={label}
     aria-expanded={open}
     aria-haspopup="dialog"
     aria-controls={open ? panelId : undefined}
-    class="input flex w-full items-center justify-between gap-1 text-left {chosen ? '' : 'text-dim'}"
+    class="w-full justify-between text-left font-normal {chosen ? '' : 'text-muted-foreground'}"
     onclick={toggle}
   >
     <span class="truncate">{chosen?.name ?? `Choose a ${label.toLowerCase()}`}</span>
     <ChevronDown aria-hidden="true" class="size-4 shrink-0" />
-  </button>
+  </Button>
 
   {#if open}
     <div
@@ -151,11 +153,11 @@
       role="dialog"
       aria-label={label}
       tabindex="-1"
-      class="absolute top-full right-0 left-0 z-40 mt-1 flex flex-col gap-2 rounded-lg border border-border bg-popover p-3 text-popover-fg shadow-lg"
+      class="absolute top-full right-0 left-0 z-40 mt-1 flex flex-col gap-2 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg"
       {onkeydown}
     >
-      <input
-        class="input w-full"
+      <Input
+        class="w-full"
         aria-label={fieldLabel}
         placeholder={fieldLabel}
         bind:value={name}
@@ -169,22 +171,17 @@
       />
 
       {#if isNew}
-        <button
-          type="button"
-          class="btn-primary rounded-md px-3 py-1 text-sm disabled:opacity-50"
-          disabled={busy}
-          onclick={add}
-        >
+        <Button size="sm" class="self-start" disabled={busy} onclick={add}>
           {addLabel}
-        </button>
+        </Button>
       {/if}
 
       {#if error}
-        <p role="alert" class="text-sm text-red-500">{error}</p>
+        <p role="alert" class="text-sm text-destructive">{error}</p>
       {/if}
 
       {#if matches.length === 0}
-        <p class="text-sm text-dim">{emptyLabel}</p>
+        <p class="text-sm text-muted-foreground">{emptyLabel}</p>
       {:else}
         <ul aria-label={listLabel} class="flex max-h-56 flex-col gap-1 overflow-y-auto">
           {#each matches as item, index (item.id)}
@@ -192,19 +189,24 @@
               class="flex items-center justify-between gap-1 rounded-md px-1 {index === highlighted ? 'bg-card' : ''}"
               onmouseenter={() => (highlighted = index)}
             >
-              <button type="button" class="min-w-0 flex-1 truncate py-1 text-left text-sm" onclick={() => choose(item)}>
+              <Button
+                variant="ghost"
+                class="h-auto min-w-0 flex-1 justify-start truncate px-1 py-1 text-left text-sm font-normal"
+                onclick={() => choose(item)}
+              >
                 {item.name}
-              </button>
+              </Button>
               {#if ondelete}
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
                   aria-label="Delete {label.toLowerCase()} {item.name}"
                   title="Delete"
-                  class="rounded-md p-1 text-dim hover:bg-window hover:text-red-500"
+                  class="text-muted-foreground hover:text-destructive"
                   onclick={() => (deleting = item)}
                 >
                   <Trash2 aria-hidden="true" class="size-4" />
-                </button>
+                </Button>
               {/if}
             </li>
           {/each}

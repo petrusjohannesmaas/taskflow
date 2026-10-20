@@ -6,13 +6,14 @@ import {
   pieSlices,
   shareLabel,
   toCsv,
+  highlightJson,
   toJson,
   totalMinutes,
   totalsByActivity,
   withMinutes,
   type Entry,
 } from './reports';
-import { accents } from '../../lib/accents';
+import { paletteFor } from '../../lib/palette';
 
 const entry = (over: Partial<Entry> = {}): Entry => ({
   date: '2026-10-05',
@@ -119,10 +120,17 @@ describe('shareLabel', () => {
 });
 
 describe('colourFor', () => {
-  it('takes the accent colours in order and starts again after the ninth', () => {
-    expect(colourFor(0)).toBe(accents[0].hex);
-    expect(colourFor(8)).toBe(accents[8].hex);
-    expect(colourFor(9)).toBe(accents[0].hex);
+  it('takes the six pie colours of the accent and starts again after six', () => {
+    const pie = paletteFor('blue', 'dark').pie;
+    expect(pie).toHaveLength(6);
+    for (let index = 0; index < 6; index += 1) expect(colourFor(index, 'blue', 'dark')).toBe(pie[index]);
+    expect(colourFor(6, 'blue', 'dark')).toBe(pie[0]);
+    expect(colourFor(13, 'blue', 'dark')).toBe(pie[1]);
+  });
+
+  it('changes with the accent and the theme', () => {
+    expect(colourFor(0, 'red', 'dark')).not.toBe(colourFor(0, 'blue', 'dark'));
+    expect(colourFor(0, 'blue', 'light')).not.toBe(colourFor(0, 'blue', 'dark'));
   });
 });
 
@@ -164,6 +172,29 @@ describe('toJson', () => {
 
   it('has an empty list and a zero total for no entries', () => {
     expect(JSON.parse(toJson('A', '2026-10-01', '2026-10-01', []))).toMatchObject({ total_minutes: 0, entries: [] });
+  });
+});
+
+describe('highlightJson', () => {
+  const text = toJson('Acme Ltd', '2026-10-01', '2026-10-10', [
+    entry({ date: '2026-10-05', start: '09:00', end: '10:30', minutes: 90, activity: 'Design', description: 'Brief' }),
+  ]);
+
+  it('joins back into the exact JSON it was given', () => {
+    expect(highlightJson(text).map((token) => token.text).join('')).toBe(text);
+  });
+
+  it('marks keys, string values, numbers and punctuation', () => {
+    const tokens = highlightJson(text);
+    expect(tokens).toContainEqual({ text: '"client"', kind: 'key' });
+    expect(tokens).toContainEqual({ text: '"Acme Ltd"', kind: 'string' });
+    expect(tokens).toContainEqual({ text: '90', kind: 'number' });
+    expect(tokens).toContainEqual({ text: ':', kind: 'punctuation' });
+  });
+
+  it('keeps a string containing a quote or a backslash whole', () => {
+    const tricky = JSON.stringify({ note: 'say "hi"', path: 'a\\b' }, null, 2);
+    expect(highlightJson(tricky).map((token) => token.text).join('')).toBe(tricky);
   });
 });
 

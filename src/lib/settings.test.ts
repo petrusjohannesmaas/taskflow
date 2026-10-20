@@ -1,18 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import { fakeStore } from '../test/fake-store';
+import { paletteFor } from './palette';
 
 // Fresh modules per test, so each test gets its own LazyStore.
 let settings: typeof import('./settings.svelte').settings;
 
 const root = document.documentElement;
-const accentVar = () => root.style.getPropertyValue('--accent-bg-color');
+const accentVar = () => root.style.getPropertyValue('--accent-bg');
+const styleVar = (name: string) => root.style.getPropertyValue(name);
 
 beforeEach(async () => {
   vi.resetModules();
   ({ settings } = await import('./settings.svelte'));
   root.removeAttribute('data-theme');
-  root.style.removeProperty('--accent-bg-color');
+  for (const name of [
+    '--accent-bg',
+    '--primary-foreground',
+    '--pill-today-bg',
+    '--pill-today-fg',
+    '--pill-tomorrow-bg',
+    '--pill-tomorrow-fg',
+    '--pill-weekday-bg',
+    '--pill-weekday-fg',
+    '--pill-overdue-bg',
+    '--pill-overdue-fg',
+    '--json-key',
+    '--json-value',
+    '--json-punctuation',
+    ...Array.from({ length: 6 }, (_, index) => `--pie-${index + 1}`),
+  ]) {
+    root.style.removeProperty(name);
+  }
 });
 
 describe('settings', () => {
@@ -34,6 +53,34 @@ describe('settings', () => {
     expect(settings.accent).toBe('green');
     expect(root.dataset.theme).toBe('light');
     expect(accentVar()).toBe('#3a944a');
+  });
+
+  it('writes the palette colours for the saved accent and theme', async () => {
+    fakeStore({ theme: 'dark', accent: 'purple' });
+    await settings.load();
+
+    const palette = paletteFor('purple', 'dark');
+    expect(styleVar('--pill-today-bg')).toBe(palette.today.background);
+    expect(styleVar('--pill-today-fg')).toBe(palette.today.foreground);
+    expect(styleVar('--pill-tomorrow-bg')).toBe(palette.tomorrow.background);
+    expect(styleVar('--pill-weekday-fg')).toBe(palette.weekday.foreground);
+    expect(styleVar('--pill-overdue-bg')).toBe('#b91c1c');
+    expect(styleVar('--json-key')).toBe(palette.json.key);
+    expect(styleVar('--json-value')).toBe(palette.json.value);
+    expect(styleVar('--json-punctuation')).toBe(palette.json.punctuation);
+    expect(styleVar('--pie-1')).toBe('');
+  });
+
+  it('rewrites the palette when the theme changes', async () => {
+    fakeStore({ theme: 'dark', accent: 'blue' });
+    await settings.load();
+    const dark = paletteFor('blue', 'dark');
+
+    await settings.setTheme('light');
+
+    expect(styleVar('--pill-weekday-bg')).toBe('#fafafb');
+    expect(styleVar('--pill-weekday-fg')).not.toBe(dark.weekday.foreground);
+    expect(styleVar('--primary-foreground')).toBe(paletteFor('blue', 'light').today.foreground);
   });
 
   it('falls back to Dark and Blue for unknown saved values', async () => {

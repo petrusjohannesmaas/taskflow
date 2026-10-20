@@ -16,14 +16,35 @@ export type ApiTask = {
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const key = process.env.TODOIST_API_KEY;
   if (!key) throw new Error('TODOIST_API_KEY is missing from .env.e2e');
-  const response = await fetch(`${API}${path}`, {
-    ...init,
-    // A stalled call fails here, before the 30 s step timeout hides which call it was.
-    signal: AbortSignal.timeout(15_000),
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...init.headers },
-  });
-  if (!response.ok) throw new Error(`Todoist ${init.method ?? 'GET'} ${path} answered ${response.status}`);
-  return response;
+  const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...init.headers };
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 1_000));
+
+  // One retry covers a dropped connection or a rate-limit answer. The real API
+  // is the only backend these scenarios use, and a single lost request would
+  // otherwise fail a scenario for a reason the app cannot fix.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(`${API}${path}`, {
+        ...init,
+        // A stalled call fails here, before the 30 s step timeout hides which call it was.
+        signal: AbortSignal.timeout(15_000),
+        headers,
+      });
+      if (response.ok) return response;
+      if (attempt === 0 && (response.status === 429 || response.status >= 500)) {
+        await pause();
+        continue;
+      }
+      throw new Error(`Todoist ${init.method ?? 'GET'} ${path} answered ${response.status}`);
+    } catch (error) {
+      if (attempt === 0) {
+        await pause();
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error(`Todoist ${init.method ?? 'GET'} ${path} failed`);
 }
 
 async function pages<T>(path: string): Promise<T[]> {
@@ -57,12 +78,15 @@ export async function findInboxTask(title: string): Promise<ApiTask | undefined>
 }
 
 // Creates a task straight through the API, with a due moment in this
-// computer's time zone, the way the app's own tasks are shown.
-export async function createInboxTask(title: string, description: string, date: string, time: string) {
-  const due = new Date(`${date}T${time}:00`).toISOString().replace('.000Z', 'Z');
+// computer's time zone, the way the app's own tasks are shown. With no date the
+// task has no due value.
+export async function createInboxTask(title: string, description: string, date: string | null, time = '') {
+  const body: Record<string, string> = { content: title, description };
+  if (date && time) body.due_datetime = new Date(`${date}T${time}:00`).toISOString().replace('.000Z', 'Z');
+  else if (date) body.due_date = date;
   await request('/tasks', {
     method: 'POST',
-    body: JSON.stringify({ content: title, description, due_datetime: due }),
+    body: JSON.stringify(body),
   });
 }
 

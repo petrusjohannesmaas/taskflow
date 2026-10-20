@@ -3,9 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import ApiKeys from './ApiKeys.svelte';
 import { keyAction } from '../../lib/keys';
-import { settings } from './index';
-
-const apiKeys = settings.subFeatures[1];
 
 type Call = { cmd: string; args: unknown };
 
@@ -30,7 +27,7 @@ const save = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonEle
 describe('ApiKeys', () => {
   it('shows an empty key field and a Save button when no key is saved', async () => {
     backend();
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
 
     expect(await screen.findByLabelText('Todoist API key')).toBeTruthy();
     expect(field().value).toBe('');
@@ -40,7 +37,7 @@ describe('ApiKeys', () => {
 
   it('keeps Save disabled while the field is empty or only spaces', async () => {
     backend();
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
     await screen.findByLabelText('Todoist API key');
 
     expect(save().disabled).toBe(true);
@@ -52,7 +49,7 @@ describe('ApiKeys', () => {
 
   it('hides what is typed', async () => {
     backend();
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
     await screen.findByLabelText('Todoist API key');
 
     expect(field().type).toBe('password');
@@ -60,7 +57,7 @@ describe('ApiKeys', () => {
 
   it('sends the trimmed key, then shows "Key saved" with a Remove button and no key', async () => {
     const calls = backend();
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
     await screen.findByLabelText('Todoist API key');
 
     await fireEvent.input(field(), { target: { value: '  secret-key-123 ' } });
@@ -75,7 +72,7 @@ describe('ApiKeys', () => {
 
   it('shows "Key saved" when the backend already holds a key, without asking for it', async () => {
     const calls = backend({ saved: true });
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
 
     expect(await screen.findByText('Key saved')).toBeTruthy();
     expect(calls.map((c) => c.cmd)).toEqual(['todoist_key_status']);
@@ -83,7 +80,7 @@ describe('ApiKeys', () => {
 
   it('removes the key and shows the empty field again', async () => {
     const calls = backend({ saved: true });
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 
@@ -100,7 +97,7 @@ describe('ApiKeys', () => {
       failing = true;
       throw { kind: 'storage', message: 'The system keyring failed: locked' };
     });
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
     await screen.findByLabelText('Todoist API key');
 
     await fireEvent.input(field(), { target: { value: 'abc' } });
@@ -114,7 +111,7 @@ describe('ApiKeys', () => {
 
   it('shows the error when the status cannot be read', async () => {
     backend({ fail: { kind: 'storage', message: 'Could not reach the system keyring' } });
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
 
     expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the system keyring');
   });
@@ -126,7 +123,7 @@ describe('ApiKeys', () => {
       if (failing) throw { kind: 'storage', message: 'Could not reach the system keyring' };
       return { saved: false };
     });
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
 
     await screen.findByRole('alert');
     expect(screen.queryByLabelText('Todoist API key')).toBeNull();
@@ -144,7 +141,7 @@ describe('ApiKeys', () => {
       if (cmd === 'todoist_key_status') return { saved: true };
       throw { kind: 'storage', message: 'Keyring locked' };
     });
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 
@@ -154,7 +151,7 @@ describe('ApiKeys', () => {
 
   it('lets Backspace and Escape edit the field without leaving the module', async () => {
     backend();
-    render(ApiKeys, { subFeature: apiKeys });
+    render(ApiKeys);
     await screen.findByLabelText('Todoist API key');
 
     for (const key of ['Backspace', 'Escape']) {

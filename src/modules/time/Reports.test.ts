@@ -171,6 +171,35 @@ describe('Reports', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('puts the JSON on the left of the chart, with Copy inside the block', async () => {
+    backend();
+    await open();
+
+    const json = await screen.findByLabelText('Report JSON');
+    const jsonSection = json.closest('section')!;
+    const chart = screen.getByRole('region', { name: 'Activity totals' });
+    expect(jsonSection.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(jsonSection.contains(screen.getByRole('button', { name: 'Copy JSON' }))).toBe(true);
+  });
+
+  it('puts Save CSV under the chart total', async () => {
+    backend();
+    await open();
+    await screen.findByLabelText('Report JSON');
+
+    const total = screen.getByTestId('overall-total');
+    expect(total.compareDocumentPosition(saveButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows the JSON with tokens coloured from the accent palette', async () => {
+    backend();
+    await open();
+
+    const json = await screen.findByLabelText('Report JSON');
+    expect(json.querySelectorAll('span').length).toBeGreaterThan(0);
+    expect(json.textContent).toContain('"client"');
+  });
+
   it('copies the JSON and says "Copied"', async () => {
     backend();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -178,10 +207,25 @@ describe('Reports', () => {
     await open();
     const json = (await screen.findByLabelText('Report JSON')).textContent;
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
 
     expect(writeText).toHaveBeenCalledWith(json);
     expect(await screen.findByText('Copied')).toBeTruthy();
+  });
+
+  // The theme's accent text is chosen against the page, and in Light it is too
+  // dark for the black block. The JSON key colour is chosen against black.
+  it('writes "Copied" in the JSON key colour, which is readable on black', async () => {
+    backend();
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    await open();
+    await screen.findByLabelText('Report JSON');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
+
+    const copied = await screen.findByText('Copied');
+    expect(copied.style.color).toBe('var(--json-key)');
+    expect(copied.classList.contains('text-accent-text')).toBe(false);
   });
 
   it('says so when the clipboard refuses', async () => {
@@ -193,7 +237,7 @@ describe('Reports', () => {
     await open();
     await screen.findByLabelText('Report JSON');
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain('Could not copy');
   });

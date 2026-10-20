@@ -48,6 +48,9 @@ async function openTracker() {
   await openScreen('Tracker');
   // The week navigator is what says Tracker has loaded its week.
   await $('//div[@aria-label="Week navigator"]').waitForDisplayed({ timeout: 10_000 });
+  // This week's calendar scrolls to the last whole hour once it appears. A
+  // short wait lets that settle before a step scrolls to a point of its own.
+  await browser.pause(100);
 }
 
 When('I open Tracker', openTracker);
@@ -296,8 +299,24 @@ Then('the week navigator shows {string}', async (label: string) => {
   expect(await navigatorLabel().getText()).toBe(label);
 });
 
-Then('the calendar shows the days from {word} to {word}', async (from: string, to: string) => {
-  await $(CALENDAR).waitForDisplayed({ timeout: 10_000 });
+Then('the calendar is scrolled to the last whole hour', async () => {
+  const read = () =>
+    browser.execute(() => {
+      const scroller = document.querySelector('[data-scroll]') as HTMLElement;
+      const now = new Date();
+      return {
+        top: Math.round(scroller.scrollTop),
+        expected: Math.min(now.getHours() * 60, scroller.scrollHeight - scroller.clientHeight),
+      };
+    });
+
+  await browser.waitUntil(async () => {
+    const { top, expected } = await read();
+    return top === expected;
+  }, { timeout: 5_000, timeoutMsg: 'The calendar did not scroll to the last whole hour' });
+});
+
+Then('the calendar shows the days from {word} to {word}', async (from: string, to: string) => {  await $(CALENDAR).waitForDisplayed({ timeout: 10_000 });
   const shown = await $$('//div[@role="group"][starts-with(@aria-label, "Day ")]');
   // Monday to Friday, five columns.
   expect(shown).toHaveLength(5);

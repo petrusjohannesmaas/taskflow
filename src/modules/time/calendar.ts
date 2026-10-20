@@ -72,6 +72,12 @@ export function calendarHeight(): number {
   return toPixels(MINUTES_PER_DAY);
 }
 
+// Where this week's calendar starts: the last whole hour before the current
+// time, in pixels. A minute is a pixel. At 09:40 that is 09:00, or 540 px.
+export function hourScrollTop(minutes: number): number {
+  return Math.floor(minutes / 60) * 60;
+}
+
 // The grid step a start lands on.
 export function snapDown(minutes: number): number {
   return Math.max(0, Math.floor(minutes / STEP_MINUTES) * STEP_MINUTES);

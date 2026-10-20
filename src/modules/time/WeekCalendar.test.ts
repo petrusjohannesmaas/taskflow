@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import WeekCalendar from './WeekCalendar.svelte';
 import { toPixels } from './calendar';
@@ -41,8 +41,7 @@ function calendar(over: Partial<Timeblock>[] = [], props: Record<string, unknown
 const live = { date: '2026-10-14', start: '09:00', end: '10:00', description: 'Wrote the brief' };
 
 describe('WeekCalendar', () => {
-  it('shows Monday to Friday of the week', () => {
-    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [], onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() } });
+  it('shows Monday to Friday of the week', () => {    render(WeekCalendar, { props: { monday: '2026-10-12', timeblocks: [], onblock: vi.fn(), onslot: vi.fn(), ondraw: vi.fn(), onresize: vi.fn() } });
 
     for (const date of ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16']) {
       expect(screen.getByRole('group', { name: new RegExp(date) })).toBeTruthy();
@@ -237,5 +236,56 @@ describe('WeekCalendar', () => {
     fireEvent.pointerUp(columnOf('2026-10-14'), { clientY: 540, pointerId: 1 });
 
     expect(onlivestart).not.toHaveBeenCalled();
+  });
+});
+describe('scrolling this week into view', () => {
+  const scroll = () => document.querySelector('[data-scroll]') as HTMLElement;
+
+  beforeEach(() => {
+    // Only the date is frozen, so the testing library's timers still run.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 9, 40));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function draw(over: Record<string, unknown> = {}) {
+    return render(WeekCalendar, {
+      props: {
+        monday: '2026-10-12',
+        timeblocks: [],
+        onblock: vi.fn(),
+        onslot: vi.fn(),
+        ondraw: vi.fn(),
+        onresize: vi.fn(),
+        ...over,
+      },
+    });
+  }
+
+  it("puts this week's calendar at the last whole hour", async () => {
+    draw({ thisWeek: true });
+
+    await vi.waitFor(() => expect(scroll().scrollTop).toBe(540));
+  });
+
+  it('leaves another week at the scroll position it had', async () => {
+    const { rerender } = draw({ thisWeek: false });
+    scroll().scrollTop = 200;
+
+    await rerender({ monday: '2026-10-19', thisWeek: false });
+
+    expect(scroll().scrollTop).toBe(200);
+  });
+
+  it('scrolls back to the last whole hour when this week returns', async () => {
+    const { rerender } = draw({ monday: '2026-10-19', thisWeek: false });
+    scroll().scrollTop = 200;
+
+    await rerender({ monday: '2026-10-12', thisWeek: true });
+
+    await vi.waitFor(() => expect(scroll().scrollTop).toBe(540));
   });
 });

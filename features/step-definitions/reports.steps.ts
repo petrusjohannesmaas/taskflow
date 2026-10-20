@@ -1,7 +1,10 @@
 import { Then, When } from '@wdio/cucumber-framework';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openScreen, setValue } from './helpers';
+import { openScreen, box, resolveColour, setValue } from './helpers';
+import { accents } from '../../src/lib/accents';
+import { paletteFor } from '../../src/lib/palette';
+import type { ThemeId } from '../../src/themes';
 import { today } from './tracker.steps';
 
 const work = (...parts: string[]) => join(process.env.TASKFLOW_E2E_DIR ?? '', 'Work', ...parts);
@@ -40,7 +43,7 @@ When('I set the end date to {word}', async (to: string) => {
 });
 
 When('I click Copy', async () => {
-  await button('Copy').click();
+  await $('button[aria-label="Copy JSON"]').click();
 });
 
 When('I click Save CSV', async () => {
@@ -146,4 +149,46 @@ Then('the report shows the message {string}', async (text: string) => {
 
 Then('Save CSV is disabled', async () => {
   await expect(button('Save CSV')).toBeDisabled();
+});
+
+Then('the JSON block is to the left of the chart', async () => {
+  await $('pre[aria-label="Report JSON"]').waitForDisplayed({ timeout: 10_000 });
+  const json = await box('pre[aria-label="Report JSON"]');
+  const chart = await box('section[aria-label="Activity totals"]');
+  expect(json.right).toBeLessThanOrEqual(chart.left);
+});
+
+Then('the JSON block is no taller than the chart', async () => {
+  const json = await box('pre[aria-label="Report JSON"]');
+  const chart = await box('section[aria-label="Activity totals"]');
+  expect(json.height).toBeLessThanOrEqual(chart.height + 1);
+});
+
+Then('the Copy button is inside the JSON block', async () => {
+  await $('pre[aria-label="Report JSON"]').waitForDisplayed({ timeout: 10_000 });
+  const json = await box('pre[aria-label="Report JSON"]');
+  const copy = await box('button[aria-label="Copy JSON"]');
+  expect(copy.left).toBeGreaterThanOrEqual(json.left);
+  expect(copy.right).toBeLessThanOrEqual(json.right);
+  expect(copy.top).toBeGreaterThanOrEqual(json.top);
+  expect(copy.bottom).toBeLessThanOrEqual(json.bottom);
+});
+
+Then('Save CSV is under the total', async () => {
+  await $('[data-testid="overall-total"]').waitForDisplayed({ timeout: 10_000 });
+  const total = await box('[data-testid="overall-total"]');
+  const save = await box('[data-testid="save-csv"]');
+  expect(save.top).toBeGreaterThanOrEqual(total.bottom);
+});
+
+// Compares with palette.ts itself rather than with the legend swatch, because the
+// swatch comes from the same colourFor call and would match whatever the accent.
+Then('the first pie slice is the first {string} pie colour', async (accentName: string) => {
+  await $('[data-testid="slice"]').waitForDisplayed({ timeout: 10_000 });
+  const accent = accents.find((item) => item.name === accentName)!.id;
+  const theme = (await browser.execute(() => document.documentElement.dataset.theme)) as ThemeId;
+  const fill = await browser.execute(
+    () => getComputedStyle(document.querySelector('[data-testid="slice"]')!).fill,
+  );
+  expect(fill).toBe(await resolveColour(paletteFor(accent, theme).pie[0]));
 });

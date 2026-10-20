@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
+  import { fieldBoxClass } from '../../lib/field';
   import Picker, { type PickerItem } from './Picker.svelte';
   import type { Activity, Client } from './api';
 
@@ -57,9 +60,9 @@
 
 <div class="flex flex-wrap items-end gap-3">
   <div class="flex min-w-48 flex-1 flex-col gap-1">
-    <span class="text-xs text-dim">What are you working on?</span>
-    <input
-      class="input w-full"
+    <span class="text-xs text-muted-foreground">What are you working on?</span>
+    <Input
+      class="w-full"
       aria-label="What are you working on?"
       placeholder="What are you working on?"
       value={description}
@@ -69,7 +72,7 @@
   </div>
 
   <div class="flex min-w-40 flex-1 flex-col gap-1">
-    <span class="text-xs text-dim">Activity</span>
+    <span class="text-xs text-muted-foreground">Activity</span>
     <Picker
       label="Activity"
       listLabel="Activities"
@@ -90,7 +93,7 @@
   </div>
 
   <div class="flex min-w-40 flex-1 flex-col gap-1">
-    <span class="text-xs text-dim">Client</span>
+    <span class="text-xs text-muted-foreground">Client</span>
     <Picker
       label="Client"
       listLabel="Clients"
@@ -116,25 +119,20 @@
 
   <div class="flex shrink-0 items-end gap-2">
     <div class="flex flex-col gap-1">
-      <span class="text-xs text-dim">Timer</span>
+      <span class="text-xs text-muted-foreground">Timer</span>
       <div
         role="timer"
         aria-label="Timer"
-        class="input flex w-28 items-center justify-center font-mono text-sm tabular-nums"
+        class="{fieldBoxClass} flex w-28 items-center justify-center font-mono text-sm tabular-nums"
       >
         {clock}
       </div>
     </div>
-    <button type="button" class="btn-primary rounded-md px-4 py-2 text-sm" onclick={onstart}>
+    <Button size="lg" class="px-4" onclick={onstart}>
       {running ? 'Pause' : 'Start'}
-    </button>
-    <button
-      type="button"
-      class="rounded-md bg-card px-4 py-2 text-sm disabled:opacity-50"
-      disabled={!hasTimer}
-      onclick={onstop}
-    >
+    </Button>
+    <Button size="lg" variant="secondary" class="px-4" disabled={!hasTimer} onclick={onstop}>
       Stop
-    </button>
+    </Button>
   </div>
 </div>

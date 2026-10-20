@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Button } from '$lib/components/ui/button/index.js';
   import { errorMessage } from '../../lib/errors';
   import TimeblockModal from './TimeblockModal.svelte';
   import TopBar from './TopBar.svelte';
@@ -59,6 +60,9 @@
 
   const clock = $derived(formatClock(ran));
   const running = $derived(timer !== null && !timer.paused);
+  // True when the week on screen is the one today falls in. The scroll to the
+  // last whole hour happens only on this week's calendar.
+  const thisWeek = $derived(today !== '' && monday === mondayOf(today));
   // The run on the calendar, which is not stored until it is stopped.
   const live = $derived(timer ? { date: timer.date, ...liveRange(ran, minute), description } : null);
 
@@ -250,7 +254,7 @@
   <h2 class="text-xl font-semibold">{subFeature.name}</h2>
 
   {#if error}
-    <p role="alert" class="text-sm text-red-500">{error}</p>
+    <p role="alert" class="text-sm text-destructive">{error}</p>
   {/if}
 
   <TopBar
@@ -297,6 +301,7 @@
               <WeekCalendar
                 {monday}
                 {timeblocks}
+                {thisWeek}
                 {draft}
                 {live}
                 {onblock}
@@ -310,26 +315,28 @@
             {/if}
           </div>
           <div role="group" aria-label="View" class="flex shrink-0 flex-col gap-1">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="xs"
               aria-label="Calendar view"
               aria-pressed={view === 'calendar'}
               title="Calendar view"
-              class="rounded-md px-2 py-1 text-xs {view === 'calendar' ? 'bg-card font-medium' : 'text-dim hover:bg-card'}"
+              class="px-2 text-xs {view === 'calendar' ? 'bg-card font-medium' : 'text-muted-foreground'}"
               onclick={() => (view = 'calendar')}
             >
               Week
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="xs"
               aria-label="List view"
               aria-pressed={view === 'list'}
               title="List view"
-              class="rounded-md px-2 py-1 text-xs {view === 'list' ? 'bg-card font-medium' : 'text-dim hover:bg-card'}"
+              class="px-2 text-xs {view === 'list' ? 'bg-card font-medium' : 'text-muted-foreground'}"
               onclick={() => (view = 'list')}
             >
               List
-            </button>
+            </Button>
           </div>
         </div>
       {/if}

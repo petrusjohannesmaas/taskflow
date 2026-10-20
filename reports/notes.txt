@@ -46,6 +46,17 @@ DEFERRED
 - 16 October 2026 | #48 | Should Routines send reminders? | Owner chose to defer it to the Taskflow build. Also under OUT OF SCOPE (#23).
 - 18 October 2026 | #56 | Should `compare.py` move into `scripts/` so the row-by-row check ships with the code? | Default: no. It stays in the snapshot folder under `~/Documents/Backups/`, as #53 left it, because it handles real data folders and has no business in the repository.
 - 18 October 2026 | #56 | Does the copy code get removed once every machine has migrated? | Default: it stays. The gate costs one `path.exists()` call, and a second machine would need it again.
+- 19 October 2026 | #57 | Do Up and Down do anything in Settings, now it has no pill? | Default: no.
+- 19 October 2026 | #57 | Is there a keyboard shortcut for Settings, now the gear has left the pill? | Default: no. Tab reaches the top-right button.
+- 19 October 2026 | #57 | Where does the Add task form sit in the two-column Tasks layout? | Default: above both columns, full width.
+- 19 October 2026 | #57 | What does an empty column or block in Tasks show? | Default: a short line, such as "Nothing overdue." "Your Inbox is empty." stays for an empty Inbox.
+- 19 October 2026 | #57 | How are Upcoming tasks on the same date ordered? | Default: untimed tasks first, then timed tasks by time.
+- 19 October 2026 | #57 | Does a Today, Tomorrow or weekday pill replace the task's date and time? | Default: the pill replaces the date text, and the time still shows.
+- 19 October 2026 | #57 | When does the calendar scroll to the last whole hour? | Default: each time this week's calendar appears: when Tracker opens, on returning to this week, and on switching from the list view.
+- 19 October 2026 | #57 | Is the header logo a button? | Default: no.
+- 19 October 2026 | #57 | Which accent-based colours does the JSON highlighting use? | Default: keys in the accent, values in a lighter tint of it, punctuation in grey.
+- 19 October 2026 | #57 | How many colours does each accent's pie palette hold? | Default: 6 shades of the accent from dark to light, repeating after 6 activities.
+- 19 October 2026 | #57 | How do the Today, Tomorrow and weekday pills differ? | Default: Today uses the accent, Tomorrow a lighter tint, and the weekday pill an outline in the accent.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
@@ -80,6 +91,11 @@ OUT OF SCOPE
 - 18 October 2026 | #56 | Packaging, releases and updating. | Update stays an empty placeholder.
 - 18 October 2026 | #56 | A new visual design for the screens, and themes other than Light and Dark. | #57 brings the new Taskflow look. The icon and the wordmark are part of #56, because they carry the name.
 - 18 October 2026 | #56 | Other operating systems, screen sizes or users. | One person, one Debian machine.
+- 19 October 2026 | #57 | Any new feature or behaviour change beyond the issue's Outcomes, including the deferred Taskflow items in this file. | Those belong to their own issues.
+- 19 October 2026 | #57 | Renaming the app, its identifier or its data. | #56 handled that.
+- 19 October 2026 | #57 | Creating a new logo or wordmark. | #56 made them.
+- 19 October 2026 | #57 | Packaging, releases and updating. | Update stays an empty placeholder.
+- 19 October 2026 | #57 | Other operating systems, screen sizes or users. | One person, one Debian machine at 1366 × 768.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 - 18 October 2026 | #39 | The live block's top edge moves the start and its bottom edge follows the clock. | Settled by the owner. #45 wins over the #39 wording "its other edges can be moved". The code and DESIGN.md already work this way. |

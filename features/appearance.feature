@@ -8,6 +8,7 @@ Feature: Appearance settings
 
   Scenario: First start uses Dark and Blue
     Then the app uses the "Dark" theme
+    And the window background is "#1e1e1e"
     And the accent colour is "#3584e4"
 
   Scenario: The page offers the themes and the accent colours
@@ -19,16 +20,23 @@ Feature: Appearance settings
     When I open Settings, Appearance
     And I choose the "Light" theme
     Then the app uses the "Light" theme
-    And the screen background is libadwaita's light window colour
+    And the window background is "#fafafb"
+
+  Scenario: Dark uses the #1e1e1e background
+    When I open Settings, Appearance
+    And I choose the "Dark" theme
+    Then the app uses the "Dark" theme
+    And the window background is "#1e1e1e"
 
   Scenario: Pick an accent
     When I open Settings, Appearance
     And I choose the "Purple" accent
     Then the accent colour is "#9141ac"
-    And the active pill button and the chosen theme button use the accent colour
+    And the chosen theme button uses the accent colour
     And a focus ring uses the accent colour
     When I press "Escape" 1 time
     Then the "Time" screen is open on "Tasks"
+    And the active pill button is in the accent colour
 
   Scenario: Theme and accent survive a restart
     When I open Settings, Appearance

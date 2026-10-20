@@ -84,6 +84,50 @@ Feature: Tasks
       Then the time field is enabled
 
     @todoist
+    Scenario: Tasks sort into Upcoming, Overdue and Unplanned
+      Given the Todoist Inbox has the task "[test] Overdue column" described "" due yesterday at 09:00
+      And the Todoist Inbox has the task "[test] Today column" described "" due today at 09:00
+      And the Todoist Inbox has the task "[test] Tomorrow column" described "" due tomorrow at 09:00
+      And the Todoist Inbox has the task "[test] Three day column" described "" due plus3 at 09:00
+      And the Todoist Inbox has the task "[test] Ten day column" described "" due plus10 at 09:00
+      And the Todoist Inbox has the task "[test] No date column" described "" with no due date
+      When I open Tasks again
+      Then the Tasks column "Upcoming" holds "[test] Today column, [test] Tomorrow column, [test] Three day column, [test] Ten day column"
+      And the Tasks column "Overdue" holds "[test] Overdue column"
+      And the Tasks column "Unplanned" holds "[test] No date column"
+
+    @todoist
+    Scenario: Due pills show Today, Tomorrow and the weekday
+      Given the Todoist Inbox has the task "[test] Today pill" described "" due today at 09:00
+      And the Todoist Inbox has the task "[test] Tomorrow pill" described "" due tomorrow at 09:00
+      And the Todoist Inbox has the task "[test] Three day pill" described "" due plus3 at 09:00
+      When I open Tasks again
+      Then the task "[test] Today pill" shows the "Today" pill
+      And the task "[test] Tomorrow pill" shows the "Tomorrow" pill
+      And the task "[test] Three day pill" due plus3 shows its weekday pill
+
+    @todoist
+    Scenario: A task far ahead shows its date
+      Given the Todoist Inbox has the task "[test] Ten day task" described "" due plus10 at 09:00
+      When I open Tasks again
+      Then the task "[test] Ten day task" due plus10 shows its date and no pill
+
+    @todoist
+    Scenario: Completing a task removes it from its column
+      Given the Todoist Inbox has the task "[test] Finish column" described "" due today at 09:00
+      When I open Tasks again
+      And I mark the task "[test] Finish column" done
+      Then the Tasks column "Upcoming" does not hold "[test] Finish column"
+
+    @todoist
+    Scenario: Editing a task's date moves it to another column
+      Given the Todoist Inbox has the task "[test] Move column" described "" due today at 09:00
+      When I open Tasks again
+      And I edit the task "[test] Move column" to "[test] Move column" described "" due yesterday at 09:00
+      Then the Tasks column "Overdue" holds "[test] Move column"
+      And the Tasks column "Upcoming" does not hold "[test] Move column"
+
+    @todoist
     Scenario: Editing a task
       Given the Todoist Inbox has the task "[test] Before edit" described "Old notes" due 2031-03-14 at 09:30
       When I open Tasks again

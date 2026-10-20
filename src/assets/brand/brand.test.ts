@@ -14,10 +14,11 @@ const icon = (name: string) => resolve(here, '../../../src-tauri/icons', name);
 
 // A PNG keeps its width and height in the IHDR chunk, as two big-endian 32-bit
 // numbers at bytes 16 and 20, so no image library is needed to read them.
-const iconSize = (name: string) => {
-  const header = readFileSync(icon(name)).subarray(0, 24);
+const pngSize = (path: string) => {
+  const header = readFileSync(path).subarray(0, 24);
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
 };
+const iconSize = (name: string) => pngSize(icon(name));
 
 describe('wordmark.svg', () => {
   const svg = read('./wordmark.svg');
@@ -42,6 +43,12 @@ describe('wordmark.svg', () => {
 
   it('draws the two words as one path each, because they are two weights', () => {
     expect(svg.match(/<path /g)).toHaveLength(2);
+  });
+});
+
+describe('the header mark', () => {
+  it('is a 64 x 64 copy of the logo', () => {
+    expect(pngSize(resolve(here, './mark.png'))).toEqual({ width: 64, height: 64 });
   });
 });
 

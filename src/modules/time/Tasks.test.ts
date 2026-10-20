@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import Tasks from './Tasks.svelte';
@@ -47,8 +47,18 @@ function backend(options: { keySaved?: boolean; tasks?: Task[]; failing?: Record
   return { calls, state };
 }
 
-const milk: Task = { id: 't1', title: 'Buy milk', description: 'Two litres', date: '2026-10-12', time: '09:30' };
+const milk: Task = { id: 't1', title: 'Buy milk', description: 'Two litres', date: '2026-10-20', time: '09:30' };
 const post: Task = { id: 't2', title: 'Post the parcel', description: '', date: null, time: null };
+
+beforeEach(() => {
+  // Only the date is frozen, so the timers the testing library uses still run.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 9, 14, 12, 0));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const titleField = () => screen.getByLabelText('Title') as HTMLInputElement;
 const timeField = () => screen.getByLabelText('Time') as HTMLInputElement;
@@ -77,7 +87,7 @@ describe('Tasks', () => {
 
     const first = within(await screen.findByText('Buy milk').then((e) => e.closest('li') as HTMLElement));
     expect(first.getByText('Two litres')).toBeTruthy();
-    expect(first.getByText('2026-10-12')).toBeTruthy();
+    expect(first.getByText('Tuesday')).toBeTruthy();
     expect(first.getByText('09:30')).toBeTruthy();
     expect(screen.getByText('Post the parcel')).toBeTruthy();
   });
@@ -87,6 +97,76 @@ describe('Tasks', () => {
     await ready();
 
     expect(await screen.findByText('Your Inbox is empty.')).toBeTruthy();
+    expect(screen.queryByText('Nothing upcoming.')).toBeNull();
+    expect(screen.queryByText('Nothing overdue.')).toBeNull();
+    expect(screen.queryByText('No unplanned tasks.')).toBeNull();
+  });
+
+  it('puts each task in the column its due date gives it', async () => {
+    backend({
+      tasks: [
+        { id: 'o', title: 'Old thing', description: '', date: '2026-10-10', time: null },
+        { id: 'u', title: 'Today thing', description: '', date: '2026-10-14', time: null },
+        { id: 'n', title: 'Someday thing', description: '', date: null, time: null },
+      ],
+    });
+    await ready();
+    await screen.findByText('Old thing');
+
+    const column = (name: string) => document.querySelector(`section[aria-label="${name}"]`) as HTMLElement;
+    expect(within(column('Upcoming')).getByText('Today thing')).toBeTruthy();
+    expect(within(column('Overdue')).getByText('Old thing')).toBeTruthy();
+    expect(within(column('Unplanned')).getByText('Someday thing')).toBeTruthy();
+    expect(within(column('Upcoming')).queryByText('Old thing')).toBeNull();
+  });
+
+  it('shows a short line for a column or block with nothing in it', async () => {
+    backend({ tasks: [milk, post] });
+    await ready();
+    await screen.findByText('Buy milk');
+
+    expect(screen.getByText('Nothing overdue.')).toBeTruthy();
+    expect(screen.queryByText('Nothing upcoming.')).toBeNull();
+    expect(screen.queryByText('No unplanned tasks.')).toBeNull();
+  });
+
+  it('says Unplanned is empty when every task has a date', async () => {
+    backend({ tasks: [milk] });
+    await ready();
+    await screen.findByText('Buy milk');
+
+    expect(screen.getByText('No unplanned tasks.')).toBeTruthy();
+  });
+
+  it('says Upcoming and Overdue are empty when no task has a date', async () => {
+    backend({ tasks: [post] });
+    await ready();
+    await screen.findByText('Post the parcel');
+
+    expect(screen.getByText('Nothing upcoming.')).toBeTruthy();
+    expect(screen.getByText('Nothing overdue.')).toBeTruthy();
+    expect(screen.queryByText('No unplanned tasks.')).toBeNull();
+  });
+
+  it('shows an Overdue, Today, Tomorrow or weekday pill, and a plain date further ahead', async () => {
+    backend({
+      tasks: [
+        { id: 'o', title: 'Old thing', description: '', date: '2026-10-13', time: null },
+        { id: 't', title: 'Today thing', description: '', date: '2026-10-14', time: null },
+        { id: 'm', title: 'Tomorrow thing', description: '', date: '2026-10-15', time: null },
+        { id: 'w', title: 'Friday thing', description: '', date: '2026-10-16', time: null },
+        { id: 'f', title: 'Far thing', description: '', date: '2026-10-25', time: null },
+      ],
+    });
+    await ready();
+    await screen.findByText('Old thing');
+
+    expect(within(row('Old thing')).getByText('Overdue')).toBeTruthy();
+    expect(within(row('Today thing')).getByText('Today')).toBeTruthy();
+    expect(within(row('Tomorrow thing')).getByText('Tomorrow')).toBeTruthy();
+    expect(within(row('Friday thing')).getByText('Friday')).toBeTruthy();
+    expect(within(row('Far thing')).getByText('2026-10-25')).toBeTruthy();
+    expect(within(row('Far thing')).queryByText(/Overdue|Today|Tomorrow|Friday/)).toBeNull();
   });
 
   it('asks for the tasks when it opens', async () => {
@@ -102,14 +182,14 @@ describe('Tasks', () => {
     await ready();
 
     expect(timeField().disabled).toBe(true);
-    await fireEvent.input(dateField(), { target: { value: '2026-10-12' } });
+    await fireEvent.input(dateField(), { target: { value: '2026-10-20' } });
     expect(timeField().disabled).toBe(false);
   });
 
   it('clears and disables the time again when the date is cleared', async () => {
     backend();
     await ready();
-    await fireEvent.input(dateField(), { target: { value: '2026-10-12' } });
+    await fireEvent.input(dateField(), { target: { value: '2026-10-20' } });
     await fireEvent.input(timeField(), { target: { value: '09:30' } });
 
     await fireEvent.input(dateField(), { target: { value: '' } });
@@ -182,7 +262,7 @@ describe('Tasks', () => {
       input: { title: 'Buy oat milk', description: 'One litre', date: '2026-10-13', time: '10:00' },
     });
     expect(screen.getByText('One litre')).toBeTruthy();
-    expect(screen.getByText('2026-10-13')).toBeTruthy();
+    expect(within(row('Buy oat milk')).getByText('Overdue')).toBeTruthy();
     expect(screen.getByText('10:00')).toBeTruthy();
     expect(calls.at(-1)?.cmd).toBe('list_tasks');
   });
@@ -196,7 +276,7 @@ describe('Tasks', () => {
 
     expect((screen.getByLabelText('Edit title') as HTMLInputElement).value).toBe('Buy milk');
     expect((screen.getByLabelText('Edit description') as HTMLInputElement).value).toBe('Two litres');
-    expect((screen.getByLabelText('Edit date') as HTMLInputElement).value).toBe('2026-10-12');
+    expect((screen.getByLabelText('Edit date') as HTMLInputElement).value).toBe('2026-10-20');
     expect((screen.getByLabelText('Edit time') as HTMLInputElement).value).toBe('09:30');
   });
 
@@ -230,7 +310,7 @@ describe('Tasks', () => {
     await waitFor(() => expect(screen.queryByLabelText('Edit title')).toBeNull());
     expect(calls.find((c) => c.cmd === 'update_task')?.args).toEqual({
       id: 't1',
-      input: { title: 'Buy oat milk', description: 'Two litres', date: '2026-10-12', time: '09:30', keep_due: true },
+      input: { title: 'Buy oat milk', description: 'Two litres', date: '2026-10-20', time: '09:30', keep_due: true },
     });
   });
 
@@ -246,7 +326,7 @@ describe('Tasks', () => {
     await waitFor(() => expect(screen.queryByLabelText('Edit title')).toBeNull());
     expect(calls.find((c) => c.cmd === 'update_task')?.args).toEqual({
       id: 't1',
-      input: { title: 'Buy milk', description: 'Two litres', date: '2026-10-12', time: '10:15' },
+      input: { title: 'Buy milk', description: 'Two litres', date: '2026-10-20', time: '10:15' },
     });
   });
 

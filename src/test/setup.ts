@@ -25,6 +25,15 @@ if (!window.matchMedia) {
   })) as unknown as typeof window.matchMedia;
 }
 
+// jsdom has no ResizeObserver, which Svelte's clientHeight binding uses.
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // jsdom has no Web Animations API, which Svelte transitions use. Svelte waits
 // for onfinish, so the stub finishes each animation on the next task.
 if (!Element.prototype.animate) {

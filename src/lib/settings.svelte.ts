@@ -1,14 +1,36 @@
 import { accentHex, DEFAULT_ACCENT, isAccentId, type AccentId } from './accents';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from '../themes';
+import { paletteFor } from './palette';
 import { loadSettings, saveSettings } from './platform';
 
 let theme = $state<ThemeId>(DEFAULT_THEME);
 let accent = $state<AccentId>(DEFAULT_ACCENT);
 
+// The palette follows both values, so a theme or accent change rewrites every
+// colour the pills and the JSON block take from it.
 function apply() {
   const root = document.documentElement;
+  const palette = paletteFor(accent, theme);
+  const set = (name: string, value: string) => root.style.setProperty(name, value);
+
   root.dataset.theme = theme;
-  root.style.setProperty('--accent-bg-color', accentHex(accent));
+  set('--accent-bg', accentHex(accent));
+  // A filled primary button needs the text colour that reads on the accent,
+  // which is not always white (yellow and red are the two that differ).
+  set('--primary-foreground', palette.today.foreground);
+
+  set('--pill-today-bg', palette.today.background);
+  set('--pill-today-fg', palette.today.foreground);
+  set('--pill-tomorrow-bg', palette.tomorrow.background);
+  set('--pill-tomorrow-fg', palette.tomorrow.foreground);
+  set('--pill-weekday-bg', palette.weekday.background);
+  set('--pill-weekday-fg', palette.weekday.foreground);
+  set('--pill-overdue-bg', palette.overdue.background);
+  set('--pill-overdue-fg', palette.overdue.foreground);
+
+  set('--json-key', palette.json.key);
+  set('--json-value', palette.json.value);
+  set('--json-punctuation', palette.json.punctuation);
 }
 
 // Saves run one after another. Otherwise two quick changes interleave their

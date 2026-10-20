@@ -16,20 +16,28 @@ export async function pillButton(name: string) {
 }
 
 // Opens a screen from wherever the app is: a Time screen through its pill
-// button, Settings through the gear after them.
+// button, and Settings through the header's Settings button.
 //
 // A screen that is already showing is left and reopened through another one, so
 // its component loads again and picks up what the backend holds.
 export async function openScreen(name: string) {
+  if (name === 'Settings') {
+    if (await $('button[aria-label="Settings"]').isExisting()) {
+      await $('button[aria-label="Settings"]').click();
+    }
+    await $('[data-testid="settings-page"]').waitForDisplayed({ timeout: 5_000 });
+    return;
+  }
+
   // Leaving Settings comes first, because a Time screen is only reachable from
-  // there.
+  // there, and Settings has no pill of its own.
   if (await $('button[aria-label="Back"]').isExisting()) {
     await $('button[aria-label="Back"]').click();
     await thePill();
   }
   await thePill();
 
-  // The name of the sub-feature on screen, or null while the gear has the focus.
+  // The name of the sub-feature on screen.
   const active = await browser.execute(
     (pill) => document.querySelector(`${pill} button[aria-current="true"]`)?.getAttribute('aria-label') ?? null,
     PILL,
@@ -100,7 +108,9 @@ export async function pointAt(selector: string, offsetY: number): Promise<{ x: n
       if (!node) throw new Error(`no element for ${sel}`);
       const scroller = node.closest<HTMLElement>('[data-scroll]');
       if (scroller) {
-        const top = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        // The column's offset from the top of the scrollable content, which does
+        // not depend on where the calendar is scrolled right now.
+        const top = node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
         // A third of the window stays above the point, so the day below it is
         // still on screen for a drag.
         scroller.scrollTop = top + y - scroller.clientHeight / 3;

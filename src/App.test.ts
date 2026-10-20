@@ -21,22 +21,24 @@ afterEach(() => {
 });
 
 const press = (key: string, target: Element | Window = window) => fireEvent.keyDown(target, { key });
-const pill = () => screen.getByRole('navigation', { name: 'Sub-features' });
-const pillButtons = () => within(pill()).getAllByRole('button');
-const gear = () => screen.queryByRole('button', { name: 'Settings' });
-const title = () => screen.queryByRole('heading', { level: 1 })?.textContent?.trim();
+const pill = () => screen.queryByRole('navigation', { name: 'Sub-features' });
+const pillButtons = () => within(pill()!).getAllByRole('button');
+const title = () => screen.queryAllByRole('heading', { level: 1 }).at(-1)?.textContent?.trim();
 const activePillButton = () => pillButtons().find((b) => b.getAttribute('aria-current') === 'true');
-const settingsOpen = () => title() === 'Settings';
+const settingsOpen = () => screen.queryByTestId('settings-page') !== null;
+const settingsButton = () => screen.getByRole('button', { name: 'Settings' });
 
 async function openSettings() {
-  await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await fireEvent.click(settingsButton());
   await vi.waitFor(() => expect(settingsOpen()).toBe(true));
 }
 
 describe('the app starts on Tasks', () => {
-  it('shows the Tasks screen with the Time title', async () => {
+  it('shows the logo, the Settings button and the Tasks screen', async () => {
     render(App);
 
+    expect(screen.getByTestId('logo')).toBeTruthy();
+    expect(settingsButton()).toBeTruthy();
     expect(title()).toBe('Time');
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tasks');
     await vi.waitFor(() => expect(screen.getByTestId('sub-feature')).toBeTruthy());
@@ -49,19 +51,22 @@ describe('the app starts on Tasks', () => {
     expect(screen.queryByTestId('hero')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
+
+  it('puts the Settings button in the tab order as a native button', () => {
+    render(App);
+
+    const button = settingsButton();
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.tabIndex).toBe(0);
+  });
 });
 
 describe('the Time pill', () => {
-  it('lists the four Time icons and then the gear', () => {
+  it('lists only the four Time icons', () => {
     render(App);
 
-    expect(pillButtons().map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Tasks',
-      'Routines',
-      'Tracker',
-      'Reports',
-      'Settings',
-    ]);
+    expect(pillButtons().map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Routines', 'Tracker', 'Reports']);
   });
 
   it('moves through the four icons with Down, and back with Up', async () => {
@@ -76,83 +81,57 @@ describe('the Time pill', () => {
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
   });
 
+  it('wraps from Reports to Tasks and from Tasks to Reports', async () => {
+    render(App);
+
+    await press('ArrowDown');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tasks');
+
+    await press('ArrowUp');
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Reports');
+  });
+
   it('switches screen when a pill button is clicked', async () => {
     render(App);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Tracker' }));
     await vi.waitFor(() => expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker'));
   });
-
-  it('focuses the gear when Down arrives there from Reports', async () => {
-    render(App);
-
-    await press('ArrowDown');
-    await press('ArrowDown');
-    await press('ArrowDown');
-    await press('ArrowDown');
-
-    expect(activePillButton()?.getAttribute('aria-label')).toBe('Settings');
-    expect(document.activeElement).toBe(gear());
-    // The screen behind it does not change.
-    expect(title()).toBe('Time');
-  });
-
-  it('focuses the gear when Up arrives there from Tasks', async () => {
-    render(App);
-
-    await press('ArrowUp');
-
-    expect(activePillButton()?.getAttribute('aria-label')).toBe('Settings');
-    expect(document.activeElement).toBe(gear());
-  });
-
-  it('comes back to Tasks on the next Down from the gear', async () => {
-    render(App);
-
-    await press('ArrowUp');
-    await press('ArrowDown');
-
-    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tasks');
-    expect(document.activeElement).not.toBe(gear());
-  });
-
-  it('opens Settings when the gear is pressed with Enter', async () => {
-    render(App);
-
-    await press('ArrowUp');
-    await fireEvent.click(gear()!);
-
-    await vi.waitFor(() => expect(settingsOpen()).toBe(true));
-  });
-
-  it('opens Settings when the gear is clicked', async () => {
-    render(App);
-
-    await openSettings();
-
-    expect(activePillButton()?.getAttribute('aria-label')).toBe('Appearance');
-  });
 });
 
 describe('Settings', () => {
-  it('shows its own three icons and a Back button', async () => {
+  it('opens from the header button', async () => {
     render(App);
 
     await openSettings();
 
-    expect(pillButtons().map((b) => b.getAttribute('aria-label'))).toEqual(['Appearance', 'API Keys', 'Update']);
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
     expect(title()).toBe('Settings');
+    await vi.waitFor(() => expect(pill()).toBeNull());
+    expect(screen.getByTestId('logo')).toBeTruthy();
   });
 
-  it('moves through the three icons with Down, wrapping at the ends', async () => {
+  it('is one page with a subheading for each setting', async () => {
     render(App);
 
     await openSettings();
-    for (const name of ['API Keys', 'Update', 'Appearance']) {
-      await press('ArrowDown');
-      expect(activePillButton()?.getAttribute('aria-label')).toBe(name);
+
+    for (const name of ['Theme', 'Accent colour', 'Todoist API key', 'Update']) {
+      expect(screen.getByRole('heading', { level: 3, name })).toBeTruthy();
     }
+    expect(screen.queryByRole('heading', { name: 'Appearance' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'API Keys' })).toBeNull();
+  });
+
+  it('puts Back in the header', async () => {
+    render(App);
+
+    await openSettings();
+
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull());
   });
 
   it('returns to the Time screen the user left from Back', async () => {
@@ -173,6 +152,22 @@ describe('Settings', () => {
     await openSettings();
     await press(key);
 
+    await vi.waitFor(() => expect(title()).toBe('Time'));
+    expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
+  });
+
+  it('does nothing on Up and Down', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Tracker' }));
+    await openSettings();
+    await press('ArrowDown');
+    await press('ArrowUp');
+
+    expect(settingsOpen()).toBe(true);
+    expect(title()).toBe('Settings');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await vi.waitFor(() => expect(title()).toBe('Time'));
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
   });
@@ -207,14 +202,10 @@ describe('keys on a Time screen', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
-  it('leaves Enter to the focused control, so it reaches the gear', async () => {
+  it('leaves Enter to the focused control, so it reaches Settings', async () => {
     render(App);
 
-    await press('ArrowUp');
-    expect(document.activeElement).toBe(gear());
-    // Not cancelled, so the browser presses the focused button itself. jsdom
-    // runs no activation behaviour, so the click is covered by the pill's test.
-    const notCancelled = await press('Enter', gear()!);
+    const notCancelled = await press('Enter', settingsButton());
     expect(notCancelled).toBe(true);
     expect(settingsOpen()).toBe(false);
   });
@@ -241,8 +232,7 @@ describe('screen transitions', () => {
     const animate = vi.spyOn(Element.prototype, 'animate');
     render(App);
 
-    await press('ArrowUp');
-    await fireEvent.click(gear()!);
+    await openSettings();
     await vi.waitFor(() => expect(durations(animate).length).toBeGreaterThan(0));
     expect(new Set(durations(animate))).toEqual(new Set([150]));
   });
@@ -257,9 +247,7 @@ describe('screen transitions', () => {
     const animate = vi.spyOn(Element.prototype, 'animate');
     render(App);
 
-    await press('ArrowUp');
-    await fireEvent.click(gear()!);
-    await vi.waitFor(() => expect(settingsOpen()).toBe(true));
+    await openSettings();
     expect(durations(animate)).toEqual([]);
   });
 });

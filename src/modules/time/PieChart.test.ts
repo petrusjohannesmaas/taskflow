@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import PieChart from './PieChart.svelte';
-import { accents } from '../../lib/accents';
+import { paletteFor } from '../../lib/palette';
 
 const totals = [
   { activity: 'Design', minutes: 60 },
@@ -18,14 +18,19 @@ describe('PieChart', () => {
     expect(slices.map((s) => s.getAttribute('data-share'))).toEqual(['0.5', '0.25', '0.25']);
   });
 
-  it('colours the slices from the accent colours in order', () => {
+  it('colours the slices from the accent palette in order', () => {
     render(PieChart, { totals });
 
-    expect(screen.getAllByTestId('slice').map((s) => s.getAttribute('fill'))).toEqual([
-      accents[0].hex,
-      accents[1].hex,
-      accents[2].hex,
-    ]);
+    expect(screen.getAllByTestId('slice').map((s) => s.getAttribute('fill'))).toEqual(
+      paletteFor('blue', 'dark').pie.slice(0, 3),
+    );
+  });
+
+  it('follows the accent and theme it is given', () => {
+    const palette = paletteFor('red', 'light');
+    render(PieChart, { totals, accent: 'red', theme: 'light' });
+
+    expect(screen.getAllByTestId('slice').map((s) => s.getAttribute('fill'))).toEqual(palette.pie.slice(0, 3));
   });
 
   it('labels each slice with its name and share', () => {

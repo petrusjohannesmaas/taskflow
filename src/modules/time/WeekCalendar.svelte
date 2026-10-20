@@ -3,6 +3,7 @@
     blockStyle,
     calendarHeight,
     dragRange,
+    hourScrollTop,
     minutesOf,
     pixelsToMinutes,
     resizeRange,
@@ -10,7 +11,7 @@
     toPixels,
     weekDays,
   } from './calendar';
-  import { longDate } from './format';
+  import { longDate, minutesOfDay } from './format';
   import type { Timeblock } from './api';
 
   // One column per day, Monday to Friday, with the week's timeblocks in the day
@@ -22,6 +23,7 @@
   let {
     monday,
     timeblocks,
+    thisWeek = false,
     draft = null,
     live = null,
     onblock,
@@ -32,6 +34,7 @@
   }: {
     monday: string;
     timeblocks: Timeblock[];
+    thisWeek?: boolean;
     draft?: { date: string; start: string; end: string } | null;
     live?: { date: string; start: string; end: string; description: string } | null;
     onblock: (block: Timeblock) => void;
@@ -40,6 +43,17 @@
     onresize: (block: Timeblock, start: string, end: string) => void;
     onlivestart: (start: string) => void;
   } = $props();
+
+  // The scrolling column, scrolled to the last whole hour when this week's
+  // calendar appears. Another week keeps whatever position it had.
+  let scroller = $state<HTMLDivElement>();
+  // The Monday while this week is shown, otherwise null. The effect reads it,
+  // so going back to this week runs the scroll again.
+  const scrollWeek = $derived(thisWeek ? monday : null);
+  $effect(() => {
+    if (!scrollWeek || !scroller) return;
+    scroller.scrollTop = hourScrollTop(minutesOfDay());
+  });
 
   const days = $derived(weekDays(monday));
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
@@ -159,15 +173,15 @@
   <div class="flex shrink-0 gap-1 pr-1">
     <div class="w-10 shrink-0"></div>
     {#each days as date (date)}
-      <div class="min-w-0 flex-1 text-center text-xs text-dim">{longDate(date).split(' ')[0]}</div>
+      <div class="min-w-0 flex-1 text-center text-xs text-muted-foreground">{longDate(date).split(' ')[0]}</div>
     {/each}
   </div>
 
-  <div class="min-h-0 flex-1 overflow-y-auto pr-1" data-scroll>
+  <div class="min-h-0 flex-1 overflow-y-auto pr-1" bind:this={scroller} data-scroll>
     <div class="relative flex" style="height: {calendarHeight()}px">
       <div class="w-10 shrink-0">
         {#each hours as hour (hour)}
-          <div class="relative text-xs text-dim" style="height: {hourHeight}">
+          <div class="relative text-xs text-muted-foreground" style="height: {hourHeight}">
             {#if hour > 0}
               <span class="absolute -top-2 right-2">{String(hour).padStart(2, '0')}:00</span>
             {/if}
@@ -202,7 +216,7 @@
               type="button"
               data-block={block.id}
               aria-label={name(block)}
-              class="absolute right-1 left-1 overflow-hidden rounded-md border border-border bg-card px-1.5 py-0.5 text-left text-xs hover:bg-window"
+              class="absolute right-1 left-1 overflow-hidden rounded-md border border-border bg-card px-1.5 py-0.5 text-left text-xs hover:bg-background"
               style="top: {box.top}px; height: {box.height}px"
               onclick={(event) => {
                 event.stopPropagation();
@@ -211,7 +225,7 @@
               }}
             >
               <span class="block truncate font-medium">{block.activity}</span>
-              <span class="block truncate text-dim">{block.client}</span>
+              <span class="block truncate text-muted-foreground">{block.client}</span>
               {#each ['top', 'bottom'] as edge (edge)}
                 <span
                   data-edge={edge}
@@ -228,7 +242,7 @@
               data-live
               data-testid="live"
               aria-label="Running timer, {live.description}, {live.start} to {live.end}"
-              class="absolute right-1 left-1 overflow-hidden rounded-md border border-accent-color bg-accent-bg/40 px-1.5 py-0.5 text-xs"
+              class="absolute right-1 left-1 overflow-hidden rounded-md border border-accent-text bg-primary/40 px-1.5 py-0.5 text-xs"
               style="top: {box.top}px; height: {box.height}px"
             >
               <span class="block truncate">{live.description}</span>
@@ -241,7 +255,7 @@
             <div
               data-testid="draft"
               aria-label="New timeblock, {shownDraft.start} to {shownDraft.end}"
-              class="pointer-events-none absolute right-1 left-1 overflow-hidden rounded-md border border-dashed border-accent-color bg-accent-bg/20 px-1.5 py-0.5 text-xs"
+              class="pointer-events-none absolute right-1 left-1 overflow-hidden rounded-md border border-dashed border-accent-text bg-primary/20 px-1.5 py-0.5 text-xs"
               style="top: {box.top}px; height: {box.height}px"
             >
               <span class="block truncate">{shownDraft.start} to {shownDraft.end}</span>

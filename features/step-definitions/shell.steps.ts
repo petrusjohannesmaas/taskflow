@@ -3,24 +3,60 @@ import { box, openScreen, PILL, pillButton, resolveColour, settle, thePill, view
 import { restartApp } from './app';
 
 const TITLE = 'section h1';
-const GEAR = `${PILL} button[aria-label="Settings"]`;
+const SETTINGS_PAGE = '[data-testid="settings-page"]';
 
-async function screenIs(title: string, subFeature: string) {
+async function timeScreen(subFeature: string) {
   // The outgoing screen fades out over 150 ms, so it waits for it to go.
   await thePill();
-  await expect($(TITLE)).toHaveText(title);
+  await expect($(TITLE)).toHaveText('Time');
   await expect($('[data-testid="sub-feature"]')).toHaveAttribute('data-sub-feature', idOf(subFeature));
+}
+
+async function settingsScreen() {
+  await settle();
+  await $(SETTINGS_PAGE).waitForDisplayed({ timeout: 5_000 });
+  await expect($(`${SETTINGS_PAGE} h1`)).toHaveText('Settings');
 }
 
 // The sub-feature ids are the names in lower case with dashes.
 const idOf = (name: string) => name.toLowerCase().replaceAll(' ', '-');
 
 Then('the {string} screen is open on {string}', async (title: string, subFeature: string) => {
-  await screenIs(title, subFeature);
+  if (title === 'Settings') await settingsScreen();
+  else await timeScreen(subFeature);
 });
 
 Then('the {string} screen is still open on {string}', async (title: string, subFeature: string) => {
-  await screenIs(title, subFeature);
+  if (title === 'Settings') await settingsScreen();
+  else await timeScreen(subFeature);
+});
+
+Then('the "Settings" screen is open', async () => {
+  await settingsScreen();
+});
+
+Then('the "Settings" screen is still open', async () => {
+  await settingsScreen();
+});
+
+Then('the logo is in the top left', async () => {
+  const logo = await box('[data-testid="logo"]');
+  expect(logo.left).toBeLessThan(60);
+  expect(logo.top).toBeLessThan(60);
+});
+
+Then('the Settings button is in the top right', async () => {
+  const button = await box('button[aria-label="Settings"]');
+  const view = await viewport();
+  expect(view.width - button.right).toBeLessThan(60);
+  expect(button.top).toBeLessThan(60);
+});
+
+Then('the header shows the logo and a Settings button', async () => {
+  await expect($('[data-testid="logo"]')).toBeDisplayed();
+  const button = $('button[aria-label="Settings"]');
+  await expect(button).toBeDisplayed();
+  expect(await button.$('svg').isExisting()).toBe(true);
 });
 
 Then('there is no main menu, hero image or Back button', async () => {
@@ -32,6 +68,11 @@ Then('there is no main menu, hero image or Back button', async () => {
 
 Then('there is no Back button', async () => {
   await expect($('button[aria-label="Back"]')).not.toExist();
+});
+
+Then('there is no pill', async () => {
+  await settle();
+  expect(await $(PILL).isExisting()).toBe(false);
 });
 
 Then('{string} is the active sub-feature', async (name: string) => {
@@ -63,11 +104,19 @@ Then('the active pill button is in the accent colour', async () => {
     (pill) => getComputedStyle(document.querySelector(`${pill} button[aria-current="true"]`)!).backgroundColor,
     PILL,
   );
-  expect(background).toBe(await resolveColour('var(--accent-bg-color)'));
+  expect(background).toBe(await resolveColour('var(--accent-bg)'));
 });
 
 When('I hover over the {string} pill button', async (name: string) => {
-  await (await pillButton(name)).moveTo();
+  // The embedded driver sends synthetic MouseEvents, which do not produce the
+  // pointer events the shadcn Tooltip listens for. Send those from the page, as
+  // the drag steps do.
+  await browser.execute((selector) => {
+    const button = document.querySelector(selector);
+    if (!button) throw new Error(`no element for ${selector}`);
+    button.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false, pointerType: 'mouse' }));
+    button.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+  }, `${PILL} button[aria-label="${name}"]`);
 });
 
 When('I click the {string} pill button', async (name: string) => {
@@ -76,63 +125,32 @@ When('I click the {string} pill button', async (name: string) => {
 
 Then('a tooltip shows {string}', async (text: string) => {
   const tooltip = $('[role="tooltip"]');
-  await expect(tooltip).toBeDisplayed();
+  await tooltip.waitForDisplayed({ timeout: 5_000 });
   await expect(tooltip).toHaveText(text);
-});
-
-// Up and Down move the DOM focus onto the gear, so it is the element a key
-// press reaches.
-Then('the gear is focused', async () => {
-  await expect($(GEAR)).toBeFocused();
-});
-
-Then('the gear is not focused', async () => {
-  const focused = await browser.execute(() => document.activeElement?.getAttribute('aria-label'));
-  expect(focused).not.toBe('Settings');
-});
-
-// The driver's key presses have no default action: Enter and Space do not press
-// a focused button. So a scenario checks the gear is a native button in the tab
-// order and clicks it, which is what a browser's Enter does.
-Then('the gear is a native button in the tab order', async () => {
-  await expect($(GEAR)).toHaveAttribute('type', 'button');
-  const focusable = await browser.execute(
-    (gearSelector) => {
-      const gear = document.querySelector(gearSelector) as HTMLButtonElement;
-      return gear.tagName === 'BUTTON' && gear.tabIndex === 0 && !gear.disabled;
-    },
-    GEAR,
-  );
-  expect(focusable).toBe(true);
-});
-
-When('I click the gear', async () => {
-  await $(GEAR).click();
 });
 
 When('I open Settings', async () => {
   await openScreen('Settings');
-  await thePill();
 });
 
 When('I click the back button', async () => {
   await $('button[aria-label="Back"]').click();
 });
 
-Then('a back button is in the top left', async () => {
+Then('a back button is in the top right', async () => {
   await settle();
   const back = await box('button[aria-label="Back"]');
-  expect(back.left).toBeLessThan(60);
+  const view = await viewport();
+  expect(view.width - back.right).toBeLessThan(60);
   expect(back.top).toBeLessThan(60);
 });
 
-Then('the title {string} is in the top right', async (title: string) => {
-  await expect($(TITLE)).toHaveText(title);
+Then('the Settings page shows the subheadings {string}', async (list: string) => {
   await settle();
-  const where = await box(TITLE);
-  const view = await viewport();
-  expect(view.width - where.right).toBeLessThan(60);
-  expect(where.top).toBeLessThan(60);
+  const headings = await browser.execute(() =>
+    [...document.querySelectorAll('[data-testid="settings-page"] h3')].map((h) => h.textContent?.trim()),
+  );
+  expect(headings).toEqual(list.split(', '));
 });
 
 Then('no control offers to quit the app', async () => {

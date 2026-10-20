@@ -11,7 +11,7 @@ Feature: Routines
     When I open Routines
 
   Scenario: Routines sits between Tasks and Tracker
-    Then the pill lists "Tasks, Routines, Tracker, Reports, Settings"
+    Then the pill lists "Tasks, Routines, Tracker, Reports"
     And "Routines" is the active sub-feature
 
   Scenario: The five windows show in order, and nothing changes them

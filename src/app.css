@@ -1,67 +1,63 @@
 /* Scan src/ only, so Tailwind skips the imported project folders. */
 @import 'tailwindcss' source('./');
+@import 'tw-animate-css';
 
-/* Shared by every theme. Values from libadwaita 1.7 (base.css). */
+/* The theme is a data-theme attribute on <html>, set by lib/settings. The dark
+   variant follows it, so the app needs no second theme class. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --accent-bg-color: #3584e4;
-  --accent-fg-color: #ffffff;
-  --border-opacity: 15%;
-  --dim-opacity: 55%;
-  --border-color: color-mix(in srgb, var(--window-fg-color) var(--border-opacity), transparent);
-  --dim-fg-color: color-mix(in srgb, var(--window-fg-color) var(--dim-opacity), transparent);
+  color-scheme: dark;
+  --radius: 0.625rem;
+  /* The settings code replaces these when the saved accent loads. Until then,
+     Dark and Blue match index.html and the default theme. */
+  --accent-bg: #3584e4;
+  --primary-foreground: #ffffff;
 }
 
 @theme inline {
   --font-sans: 'Geist Variable', system-ui, sans-serif;
 
-  --color-window: var(--window-bg-color);
-  --color-window-fg: var(--window-fg-color);
-  --color-view: var(--view-bg-color);
-  --color-view-fg: var(--view-fg-color);
-  --color-sidebar: var(--sidebar-bg-color);
-  --color-sidebar-fg: var(--sidebar-fg-color);
-  --color-sidebar-border: var(--sidebar-border-color);
-  --color-card: var(--card-bg-color);
-  --color-card-fg: var(--card-fg-color);
-  --color-popover: var(--popover-bg-color);
-  --color-popover-fg: var(--popover-fg-color);
-  --color-dim: var(--dim-fg-color);
-  --color-border: var(--border-color);
-  --color-accent: var(--accent-color);
-  --color-accent-bg: var(--accent-bg-color);
-  --color-accent-fg: var(--accent-fg-color);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-accent-text: var(--accent-text);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
-  body {
-    background-color: var(--window-bg-color);
-    color: var(--window-fg-color);
-    font-family: var(--font-sans);
+  * {
+    @apply border-border outline-ring/50;
   }
 
-  :focus-visible {
-    outline: 2px solid var(--accent-bg-color);
-    outline-offset: 2px;
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
   }
 }
 
-@layer components {
-  .btn-primary {
-    background-color: var(--accent-bg-color);
-    color: var(--accent-fg-color);
-  }
-
-  /* Text fields, shared by Settings, Tasks and Tracker. */
-  .input {
-    background-color: var(--view-bg-color);
-    color: var(--view-fg-color);
-    border: 1px solid var(--border-color);
-    border-radius: 0.375rem;
-    padding: 0.375rem 0.625rem;
-    font-size: 0.875rem;
-  }
-
-  .input:disabled {
-    opacity: 0.5;
-  }
+/* Unlayered, so a component's outline-none cannot hide it. Every control that
+   takes focus, including the shadcn buttons and fields, shows the accent ring. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

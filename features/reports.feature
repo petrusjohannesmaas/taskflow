@@ -44,6 +44,37 @@ Feature: Reports
     And the report table has 3 rows
     And the report JSON has 3 entries for "Acme Ltd"
 
+  Scenario: The JSON sits on the left of the chart
+    Given the client "Acme Ltd" and the activity "Design" exist
+    And the timeblock on 2026-09-15 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Brief" exists
+    When I open Reports
+    And I set the start date to 2026-09-01 and the end date to 2026-09-30
+    Then the JSON block is to the left of the chart
+    And the JSON block is no taller than the chart
+
+  Scenario: Copy is inside the JSON block
+    Given the client "Acme Ltd" and the activity "Design" exist
+    And the timeblock on 2026-09-15 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Brief" exists
+    When I open Reports
+    And I set the start date to 2026-09-01 and the end date to 2026-09-30
+    Then the Copy button is inside the JSON block
+
+  Scenario: Save CSV is under the total
+    Given the client "Acme Ltd" and the activity "Design" exist
+    And the timeblock on 2026-09-15 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Brief" exists
+    When I open Reports
+    And I set the start date to 2026-09-01 and the end date to 2026-09-30
+    Then Save CSV is under the total
+
+  Scenario: The pie follows the accent
+    Given the client "Acme Ltd" and the activity "Design" exist
+    And the timeblock on 2026-09-15 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Brief" exists
+    When I open Settings
+    And I choose the "Purple" accent
+    And I open Reports
+    And I set the start date to 2026-09-01 and the end date to 2026-09-30
+    Then the first pie slice is the first "Purple" pie colour
+
   Scenario: Copying the JSON
     Given the client "Acme Ltd" and the activity "Design" exist
     And the timeblock on 2026-09-15 from 09:00 to 10:00 for "Design" and "Acme Ltd" described "Brief" exists
