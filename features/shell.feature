@@ -15,6 +15,9 @@ Feature: App shell
     Then the logo is in the top left
     And the Settings button is in the top right
 
+  Scenario: The logo is smaller
+    Then the logo mark is 21 px high and the wordmark is 15 px high
+
   Scenario Outline: The title sits in the middle of the top bar on <screen>
     When I open <screen>
     Then the title is centred in the top bar

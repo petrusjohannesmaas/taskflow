@@ -45,6 +45,14 @@ Then('the logo is in the top left', async () => {
   expect(logo.top).toBeLessThan(60);
 });
 
+Then('the logo mark is {int} px high and the wordmark is {int} px high', async (markHeight: number, wordmarkHeight: number) => {
+  await settle();
+  const mark = await box('[data-testid="logo"] img');
+  const wordmark = await box('[data-testid="logo"] svg');
+  expect(Math.abs(mark.height - markHeight)).toBeLessThanOrEqual(1);
+  expect(Math.abs(wordmark.height - wordmarkHeight)).toBeLessThanOrEqual(1);
+});
+
 Then('the Settings button is in the top right', async () => {
   const button = await box('button[aria-label="Settings"]');
   const view = await viewport();
