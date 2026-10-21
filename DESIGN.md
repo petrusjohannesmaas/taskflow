@@ -83,7 +83,7 @@ src-tauri/
 The app shows two areas, Time and Settings. Time is a module in `src/modules/time/`:
 
 - `index.ts` exports the module's id, title, Lucide icon and its sub-features in pill order. Each sub-feature has an id, a name, an icon and a loader, `() => import('./<SubFeature>.svelte')`.
-- One `.svelte` file per sub-feature. It receives its sub-feature as the `subFeature` prop. A placeholder renders `<EmptyState {subFeature} />`.
+- One `.svelte` file per sub-feature. It receives its sub-feature as the `subFeature` prop, which `src/modules/types.ts` requires of every screen, so the four Time screens keep it even though they no longer read it. A placeholder renders `<EmptyState {subFeature} />`.
 
 `src/modules/registry.ts` exports `time`. Its sub-features are Tasks, Routines, Tracker and Reports. A sub-feature's component loads the first time it is shown, so screen code stays out of the startup bundle. To add one, add its `.svelte` file and an entry in `index.ts`.
 
