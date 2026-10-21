@@ -57,6 +57,7 @@ DEFERRED
 - 19 October 2026 | #57 | Which accent-based colours does the JSON highlighting use? | Default: keys in the accent, values in a lighter tint of it, punctuation in grey.
 - 19 October 2026 | #57 | How many colours does each accent's pie palette hold? | Default: 6 shades of the accent from dark to light, repeating after 6 activities.
 - 19 October 2026 | #57 | How do the Today, Tomorrow and weekday pills differ? | Default: Today uses the accent, Tomorrow a lighter tint, and the weekday pill an outline in the accent.
+- 21 October 2026 | #72 | Should `AppHeader` make its own heading id with `$props.id()` instead of taking `titleId`, and should the logo's 21 px and 15 px sizes get a comment? | Judgement calls from verification cycle 1. Default: no, leave both as they are.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
