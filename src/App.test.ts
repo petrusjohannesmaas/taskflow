@@ -39,9 +39,20 @@ describe('the app starts on Tasks', () => {
 
     expect(screen.getByTestId('logo')).toBeTruthy();
     expect(settingsButton()).toBeTruthy();
-    expect(title()).toBe('Time');
+    expect(title()).toBe('Tasks');
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tasks');
     await vi.waitFor(() => expect(screen.getByTestId('sub-feature')).toBeTruthy());
+  });
+
+  it('shows the active sub-feature as the one level-1 heading', async () => {
+    render(App);
+
+    for (const name of ['Tasks', 'Routines', 'Tracker', 'Reports']) {
+      await fireEvent.click(screen.getByRole('button', { name }));
+      await vi.waitFor(() =>
+        expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim())).toEqual([name]),
+      );
+    }
   });
 
   it('shows no main menu, no hero image and no Back button', () => {
@@ -72,13 +83,17 @@ describe('the Time pill', () => {
   it('moves through the four icons with Down, and back with Up', async () => {
     render(App);
 
+    const headings = () => screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim());
+
     for (const name of ['Routines', 'Tracker', 'Reports']) {
       await press('ArrowDown');
       expect(activePillButton()?.getAttribute('aria-label')).toBe(name);
+      await vi.waitFor(() => expect(headings()).toEqual([name]));
     }
 
     await press('ArrowUp');
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
+    await vi.waitFor(() => expect(headings()).toEqual(['Tracker']));
   });
 
   it('wraps from Reports to Tasks and from Tasks to Reports', async () => {
@@ -141,7 +156,7 @@ describe('Settings', () => {
     await openSettings();
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    await vi.waitFor(() => expect(title()).toBe('Time'));
+    await vi.waitFor(() => expect(title()).toBe('Tracker'));
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
   });
 
@@ -152,7 +167,7 @@ describe('Settings', () => {
     await openSettings();
     await press(key);
 
-    await vi.waitFor(() => expect(title()).toBe('Time'));
+    await vi.waitFor(() => expect(title()).toBe('Tracker'));
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
   });
 
@@ -168,7 +183,7 @@ describe('Settings', () => {
     expect(title()).toBe('Settings');
 
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await vi.waitFor(() => expect(title()).toBe('Time'));
+    await vi.waitFor(() => expect(title()).toBe('Tracker'));
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
   });
 });
@@ -197,7 +212,7 @@ describe('keys on a Time screen', () => {
     const notCancelled = await press(key);
 
     expect(notCancelled).toBe(true);
-    expect(title()).toBe('Time');
+    expect(title()).toBe('Tracker');
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });

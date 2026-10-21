@@ -18,6 +18,6 @@ A desktop application for tracking time and the routines around it.
   table runs underneath.
 - **Settings** is one page: Theme, Accent colour, Todoist API key and Update.
 
-The header shows the logo on the left. On a Time screen the right corner holds the
-Settings button, and Settings holds a Back button. Escape or Backspace also returns to
-the Time screen you left.
+The header shows the logo on the left, the page title in the middle and, on a Time
+screen, the Settings button on the right. Settings holds a Back button. Escape or
+Backspace also returns to the Time screen you left.

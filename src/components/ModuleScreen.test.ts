@@ -37,10 +37,11 @@ describe('ModuleScreen', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
-  it('keeps the Time heading for screen readers', () => {
+  it('has one level-1 heading, the active sub-feature, and none named Time', () => {
     render(ModuleScreen, { module: moduleThatFailsToLoad(), active: 0, onselect: vi.fn(), onsettings: vi.fn() });
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent?.trim()).toBe('Time');
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim())).toEqual(['Tasks']);
+    expect(screen.queryByRole('heading', { name: 'Time' })).toBeNull();
   });
 
   it('reports a click on Settings', async () => {

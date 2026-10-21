@@ -8,7 +8,7 @@ const SETTINGS_PAGE = '[data-testid="settings-page"]';
 async function timeScreen(subFeature: string) {
   // The outgoing screen fades out over 150 ms, so it waits for it to go.
   await thePill();
-  await expect($(TITLE)).toHaveText('Time');
+  await expect($(TITLE)).toHaveText(subFeature);
   await expect($('[data-testid="sub-feature"]')).toHaveAttribute('data-sub-feature', idOf(subFeature));
 }
 
@@ -45,11 +45,51 @@ Then('the logo is in the top left', async () => {
   expect(logo.top).toBeLessThan(60);
 });
 
+Then('the logo mark is {int} px high and the wordmark is {int} px high', async (markHeight: number, wordmarkHeight: number) => {
+  await settle();
+  const mark = await box('[data-testid="logo"] img');
+  const wordmark = await box('[data-testid="logo"] svg');
+  expect(Math.abs(mark.height - markHeight)).toBeLessThanOrEqual(1);
+  expect(Math.abs(wordmark.height - wordmarkHeight)).toBeLessThanOrEqual(1);
+});
+
 Then('the Settings button is in the top right', async () => {
   const button = await box('button[aria-label="Settings"]');
   const view = await viewport();
   expect(view.width - button.right).toBeLessThan(60);
   expect(button.top).toBeLessThan(60);
+});
+
+Then('the title is centred in the top bar', async () => {
+  await settle();
+  const title = await box('header h1');
+  const view = await viewport();
+  expect(Math.abs((title.left + title.right) / 2 - view.width / 2)).toBeLessThanOrEqual(2);
+});
+
+Then('the title is 20px and weight 600', async () => {
+  const style = await browser.execute(() => {
+    const computed = getComputedStyle(document.querySelector('header h1')!);
+    return { size: computed.fontSize, weight: computed.fontWeight };
+  });
+  expect(style.size).toBe('20px');
+  expect(style.weight).toBe('600');
+});
+
+Then('the page has one level-1 heading {string}', async (name: string) => {
+  await settle();
+  const headings = await browser.execute(() =>
+    [...document.querySelectorAll('h1')].map((h) => h.textContent?.trim()),
+  );
+  expect(headings).toEqual([name]);
+});
+
+Then('no other heading reads {string}', async (name: string) => {
+  const copies = await browser.execute(
+    (text) => [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((h) => h.textContent?.trim() === text).length,
+    name,
+  );
+  expect(copies).toBe(1);
 });
 
 Then('the header shows the logo and a Settings button', async () => {

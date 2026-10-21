@@ -2,7 +2,7 @@
 
 Taskflow is a desktop time tracker. It is a Tauri 2 app with a Svelte 5 frontend, and it targets Debian 13. The main machine runs Hyprland on Wayland at 1366 × 768.
 
-The app opens on Tasks. A header across the top shows the logo and the wordmark on the left and a Settings button on the right. One pill of icon buttons moves through the four Time screens (Tasks, Routines, Tracker and Reports). Settings is one page, with a Back button in the header's right corner.
+The app opens on Tasks. A header across the top shows the logo and the wordmark on the left, the page title in the middle and a Settings button on the right. One pill of icon buttons moves through the four Time screens (Tasks, Routines, Tracker and Reports). Settings is one page, with a Back button in the header's right corner.
 
 ## Stack
 
@@ -83,11 +83,11 @@ src-tauri/
 The app shows two areas, Time and Settings. Time is a module in `src/modules/time/`:
 
 - `index.ts` exports the module's id, title, Lucide icon and its sub-features in pill order. Each sub-feature has an id, a name, an icon and a loader, `() => import('./<SubFeature>.svelte')`.
-- One `.svelte` file per sub-feature. It receives its sub-feature as the `subFeature` prop. A placeholder renders `<EmptyState {subFeature} />`.
+- One `.svelte` file per sub-feature. It receives its sub-feature as the `subFeature` prop, which `src/modules/types.ts` requires of every screen, so the four Time screens keep it even though they no longer read it. A placeholder renders `<EmptyState {subFeature} />`.
 
 `src/modules/registry.ts` exports `time`. Its sub-features are Tasks, Routines, Tracker and Reports. A sub-feature's component loads the first time it is shown, so screen code stays out of the startup bundle. To add one, add its `.svelte` file and an entry in `index.ts`.
 
-Settings (`src/modules/settings/`) has no sub-features and no pill. `SettingsPage.svelte` is one page headed "Settings" that shows its sections one under the other: Theme and Accent colour (`Appearance.svelte`), Todoist API key (`ApiKeys.svelte`) and Update (`Update.svelte`). Each section has a small subheading. `App.svelte` loads the page the first time Settings opens.
+Settings (`src/modules/settings/`) has no sub-features and no pill. `SettingsPage.svelte` is one page, titled "Settings" in the header, that shows its sections one under the other: Theme and Accent colour (`Appearance.svelte`), Todoist API key (`ApiKeys.svelte`) and Update (`Update.svelte`). Each section has a small subheading. `App.svelte` loads the page the first time Settings opens.
 
 ## Navigation
 
@@ -100,7 +100,7 @@ Settings (`src/modules/settings/`) has no sub-features and no pill. `SettingsPag
 
 `keys.ts` returns nothing for Escape and Backspace while focus is in an input, a textarea, a select or an editable element, so typing never leaves Settings.
 
-`AppHeader.svelte` is the header on both areas. `Logo.svelte` sits on its left: the mark (`assets/brand/mark.png`) and the wordmark (`assets/brand/wordmark.svg`). The logo is not a button. On a Time screen the right corner holds a "Settings" button with the gear icon, which opens Settings. In Settings it holds a "Back" button with an arrow icon, which returns to the Time screen the user left. Both are native buttons, so Tab reaches them and Enter presses them. There is no keyboard shortcut for Settings.
+`AppHeader.svelte` is the header on both areas. `Logo.svelte` sits on its left: the mark (`assets/brand/mark.png`) and the wordmark (`assets/brand/wordmark.svg`). The logo is not a button. The title sits in the middle as the screen's one level-1 heading, in `text-xl font-semibold` on every screen. The header is a three-column grid, `1fr auto 1fr`, so the title stays centred on the bar whatever the widths of the logo and the right-hand button. A Time screen's title is the active sub-feature's name (Tasks, Routines, Tracker or Reports), and Settings' title is "Settings". The screens pass it in as the `title` prop, and the page bodies draw no heading of their own, so each title shows once. The Time module's own title, "Time", is no longer drawn. On a Time screen the right corner holds a "Settings" button with the gear icon, which opens Settings. In Settings it holds a "Back" button with an arrow icon, which returns to the Time screen the user left. Both are native buttons, so Tab reaches them and Enter presses them. There is no keyboard shortcut for Settings.
 
 Pill tooltips show on `mousemove`, as well as on `mouseenter` and keyboard focus. WebDriver only sends `mousemove`.
 
@@ -319,6 +319,8 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 
 ## Logo
 
+In the header the mark is 21 px high and the wordmark 15 px high, which is 25% smaller than the 28 px and 20 px they had before, at the same proportions.
+
 `scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the MADE Outer Sans fonts into the wordmark's SVG outlines once, so the app never bundles the font. It reads `references/made_outer_sans.zip`, which is not tracked, so this needs a copy of the fonts on the machine. The wordmark is "Task" in MADE Outer Sans Bold and "flow" in MADE Outer Sans Outline Black, on one baseline, as two `<path>` elements filled with `currentColor`, so it follows the theme's text colour. The output is committed, so the script only matters when the wordmark changes. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. MADE Outer Sans is licensed for personal use, which covers this app; it may not ship with it, so only the outlines are committed.
 
 ## Tests
@@ -395,4 +397,6 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - 19 October 2026. The last controls moved to shadcn-svelte. `ConfirmDialog.svelte` wraps the Alert Dialog, and the pill's tooltip is the shadcn Tooltip with the one provider in `App.svelte`. The Reports select and the date fields stay native, because the end-to-end helpers set the element's value directly.
 - 19 October 2026. The gear left the Time pill. Settings opens from the header's Settings button, the only way in.
 - 19 October 2026. A task is overdue only when its date is before today, because Tasks reloads only when it opens and after a change, so a rule based on the time would go stale.
+- 20 October 2026. The page title moved into the header's middle and is the one level-1 heading on every screen. The hidden "Time" heading and Settings' body heading are gone, and every title uses the `text-xl` semibold the four Time screens had, so Settings' `text-2xl` went too.
+- 20 October 2026. The header centres its title with a `1fr auto 1fr` grid rather than absolute positioning, so the title keeps its place in the flow and cannot sit under the logo or the button.
 - 18 October 2026. A failed copy stops the app. The alternative is a silent skip, and an app with an empty database in front of data the owner still has is the one outcome this rename exists to prevent.

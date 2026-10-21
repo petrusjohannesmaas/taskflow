@@ -19,10 +19,7 @@
 </script>
 
 <section class="relative flex h-screen w-screen flex-col bg-background text-foreground" aria-labelledby="module-title">
-  <AppHeader {onsettings} />
-  <!-- The header carries the logo rather than the name, so the title stays for
-       screen readers and keeps the page's heading. -->
-  <h1 id="module-title" class="sr-only">{module.title}</h1>
+  <AppHeader title={subFeature.name} titleId="module-title" {onsettings} />
 
   <!-- Leaves room on the right for the pill. The id names the sub-feature on
        screen, which the pill's highlight follows. -->

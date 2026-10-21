@@ -8,6 +8,6 @@
 </script>
 
 <div class="flex items-center gap-2 text-foreground" role="img" aria-label="Taskflow" data-testid="logo">
-  <img src={mark} alt="" class="size-7 shrink-0 rounded-md" />
-  <span class="flex h-7 items-center [&_svg]:h-5 [&_svg]:w-auto">{@html art}</span>
+  <img src={mark} alt="" class="size-[21px] shrink-0 rounded-md" />
+  <span class="flex h-[21px] items-center [&_svg]:h-[15px] [&_svg]:w-auto">{@html art}</span>
 </div>

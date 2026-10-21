@@ -57,6 +57,7 @@ DEFERRED
 - 19 October 2026 | #57 | Which accent-based colours does the JSON highlighting use? | Default: keys in the accent, values in a lighter tint of it, punctuation in grey.
 - 19 October 2026 | #57 | How many colours does each accent's pie palette hold? | Default: 6 shades of the accent from dark to light, repeating after 6 activities.
 - 19 October 2026 | #57 | How do the Today, Tomorrow and weekday pills differ? | Default: Today uses the accent, Tomorrow a lighter tint, and the weekday pill an outline in the accent.
+- 21 October 2026 | #72 | Should `AppHeader` make its own heading id with `$props.id()` instead of taking `titleId`, and should the logo's 21 px and 15 px sizes get a comment? | Judgement calls from verification cycle 1. Default: no, leave both as they are.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
@@ -96,6 +97,10 @@ OUT OF SCOPE
 - 19 October 2026 | #57 | Creating a new logo or wordmark. | #56 made them.
 - 19 October 2026 | #57 | Packaging, releases and updating. | Update stays an empty placeholder.
 - 19 October 2026 | #57 | Other operating systems, screen sizes or users. | One person, one Debian machine at 1366 × 768.
+- 20 October 2026 | #72 | A new logo or wordmark. | Only their size changes.
+- 20 October 2026 | #72 | Any change to what the pages show or do apart from their titles. | Those belong to their own issues.
+- 20 October 2026 | #72 | Changes to the Settings and Back buttons. | They keep their places and behaviour.
+- 20 October 2026 | #72 | Other operating systems, screen sizes or users. | One person, one Debian machine at 1366 × 768.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 - 18 October 2026 | #39 | The live block's top edge moves the start and its bottom edge follows the clock. | Settled by the owner. #45 wins over the #39 wording "its other edges can be moved". The code and DESIGN.md already work this way. |
