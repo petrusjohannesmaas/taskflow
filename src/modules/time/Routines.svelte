@@ -16,9 +16,6 @@
     type RoutineState,
   } from './api';
   import { addDays, longDate } from './format';
-  import type { SubFeature } from '../types';
-
-  let { subFeature }: { subFeature: SubFeature } = $props();
 
   // The day on screen. It stays as it was when a load fails.
   let day = $state<RoutineDay | null>(null);

@@ -22,9 +22,6 @@
     type Entry,
     type JsonToken,
   } from './reports';
-  import type { SubFeature } from '../types';
-
-  let { subFeature }: { subFeature: SubFeature } = $props();
 
   let clients = $state<Client[]>([]);
   let loaded = $state(false);

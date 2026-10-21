@@ -83,13 +83,17 @@ describe('the Time pill', () => {
   it('moves through the four icons with Down, and back with Up', async () => {
     render(App);
 
+    const headings = () => screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent?.trim());
+
     for (const name of ['Routines', 'Tracker', 'Reports']) {
       await press('ArrowDown');
       expect(activePillButton()?.getAttribute('aria-label')).toBe(name);
+      await vi.waitFor(() => expect(headings()).toEqual([name]));
     }
 
     await press('ArrowUp');
     expect(activePillButton()?.getAttribute('aria-label')).toBe('Tracker');
+    await vi.waitFor(() => expect(headings()).toEqual(['Tracker']));
   });
 
   it('wraps from Reports to Tasks and from Tasks to Reports', async () => {

@@ -31,9 +31,6 @@
     type TimeblockInput,
     type TimerRun,
   } from './api';
-  import type { SubFeature } from '../types';
-
-  let { subFeature }: { subFeature: SubFeature } = $props();
 
   // Tracker owns the lists, so everything on this screen reads the same ones.
   let clients = $state<Client[]>([]);
