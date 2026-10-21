@@ -9,6 +9,9 @@
   import { todayIso } from './format';
   import TaskItem from './TaskItem.svelte';
   import { blankDraft, draftToInput, groupTasks, withDate, type TaskDraft } from './tasks';
+  import type { SubFeature } from '../types';
+
+  let { subFeature }: { subFeature: SubFeature } = $props();
 
   let tasks = $state<Task[]>([]);
   // True once the Inbox has loaded, so an empty list is only called empty when it is.
