@@ -218,7 +218,7 @@ Tracker tables:
 
 Routine tables:
 
-- `routine_items(id, slot, first_day, end_day)`. `slot` is one of the five window keys, enforced by a check. `first_day` is the first day the item shows. `end_day` is empty while the item is live, and otherwise the first day it no longer shows. Dates are `YYYY-MM-DD` text.
+- `routine_items(id, slot, icon, description, first_day, end_day)`. `slot` is one of `morning`, `afternoon` or `evening`, enforced by a check, and a slot holds at most three live blocks. `icon` is a Lucide icon name and `description` is up to 50 characters. `first_day` is the first day the block shows. `end_day` is empty while the block is live, and otherwise the first day it no longer shows. Dates are `YYYY-MM-DD` text.
 - `routine_titles(item_id, from_day, title)`, with the item and the day as the key. An item's title on a day is the row with the latest `from_day` on or before that day.
 - `routine_states(item_id, day, state)`, with the item and the day as the key. `state` is `ticked` or `crossed`. An open item has no row. Both tables cascade when an item is deleted.
 

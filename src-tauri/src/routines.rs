@@ -171,7 +171,7 @@ pub fn set_routine_state(
     }
     connection
         .query_row("SELECT id FROM routine_items WHERE id = ?1", [item_id], |row| row.get::<_, i64>(0))
-        .map_err(|error| missing_row(error, "item"))?;
+        .map_err(|error| missing_row(error, "block"))?;
     let shows: i64 = connection
         .query_row(
             &format!("SELECT count(*) FROM routine_items i WHERE i.id = ?2 AND {SHOWS_ON_DAY}"),
@@ -245,7 +245,7 @@ pub fn add_routine_item(
 /// A title without its edges, or the refusal for an empty one.
 fn check_title(title: &str) -> Result<&str, AppError> {
     let title = title.trim();
-    if title.is_empty() { Err(AppError::invalid("Enter a title for the item.")) } else { Ok(title) }
+    if title.is_empty() { Err(AppError::invalid("Enter a title for the block.")) } else { Ok(title) }
 }
 
 /// A Lucide icon name: lower-case words joined by single hyphens, such as
@@ -277,7 +277,7 @@ fn check_description(description: &str) -> Result<(), AppError> {
 fn live_first_day(connection: &Connection, id: i64) -> Result<String, AppError> {
     connection
         .query_row("SELECT first_day FROM routine_items WHERE id = ?1 AND end_day IS NULL", [id], |row| row.get(0))
-        .map_err(|error| missing_row(error, "item"))
+        .map_err(|error| missing_row(error, "block"))
 }
 
 /// Gives a live block a new title from today, and sets its icon and
@@ -562,7 +562,7 @@ mod tests {
 
         let error = set_routine_state(&mut connection, 99, MONDAY, RoutineState::Ticked).unwrap_err();
 
-        assert_eq!(error, AppError::invalid("That item no longer exists."));
+        assert_eq!(error, AppError::invalid("That block no longer exists."));
     }
 
     #[test]
@@ -653,7 +653,7 @@ mod tests {
 
         for title in ["", "   ", "\t\n"] {
             let error = add_routine_item(&mut connection, day(MONDAY), "evening", title, "circle-check", "").unwrap_err();
-            assert_eq!(error, AppError::invalid("Enter a title for the item."), "{title:?}");
+            assert_eq!(error, AppError::invalid("Enter a title for the block."), "{title:?}");
         }
         assert_eq!(rows(&connection, "routine_items"), 1);
     }
@@ -770,7 +770,7 @@ mod tests {
         let error =
             edit_routine_item(&mut connection, day(TUESDAY), id, "  ", "circle-check", "").unwrap_err();
 
-        assert_eq!(error, AppError::invalid("Enter a title for the item."));
+        assert_eq!(error, AppError::invalid("Enter a title for the block."));
         assert_eq!(all_items(&connection, TUESDAY), ["Pray"]);
     }
 
@@ -813,7 +813,7 @@ mod tests {
         add(&mut connection, MONDAY, "evening", "Pray");
         let id = id_of(&connection, MONDAY, "Pray");
         remove_routine_item(&mut connection, day(WEDNESDAY), id).unwrap();
-        let gone = AppError::invalid("That item no longer exists.");
+        let gone = AppError::invalid("That block no longer exists.");
 
         assert_eq!(
             edit_routine_item(&mut connection, day(WEDNESDAY), id, "New", "circle-check", "").unwrap_err(),
