@@ -28,8 +28,6 @@
   // Set while the edit form's time is not a 24-hour time, so its save waits.
   let editTimeInvalid = $state(false);
   let deleting = $state<Task | null>(null);
-  // The same hold for the add dialog's time.
-  let addTimeInvalid = $state(false);
 
   const columns = $derived(groupTasks(tasks, today));
 
@@ -49,6 +47,7 @@
       tasks = await listTasks();
       loaded = true;
       noKey = false;
+      error = '';
     } catch (e) {
       fail(e);
     }
@@ -58,15 +57,17 @@
 
   // Runs one change against Todoist, then reloads the list. A failed change
   // reloads nothing, so the list stays as it was.
-  async function change(action: () => Promise<unknown>, inDialog = false): Promise<boolean> {
+  async function change(
+    action: () => Promise<unknown>,
+    show: (message: string) => void = (message) => (error = message),
+  ): Promise<boolean> {
     if (busy) return false;
     busy = true;
-    if (inDialog) taskDialog.error = '';
-    else error = '';
+    show('');
     try {
       await action();
     } catch (e) {
-      fail(e, inDialog ? (message) => (taskDialog.error = message) : undefined);
+      fail(e, show);
       busy = false;
       return false;
     }
@@ -87,12 +88,12 @@
     // it wants.
     const time = parseTime(draft.time);
     if (time === null) {
-      addTimeInvalid = true;
+      taskDialog.timeInvalid = true;
       return;
     }
-    addTimeInvalid = false;
+    taskDialog.timeInvalid = false;
     const input = draftToInput({ ...draft, time });
-    if (await change(() => addTask(input), true)) taskDialog.close();
+    if (await change(() => addTask(input), (message) => (taskDialog.error = message))) taskDialog.close();
   }
 
   function startEdit(task: Task) {
@@ -215,4 +216,4 @@
   </ConfirmDialog>
 {/if}
 
-<AddTaskDialog {noKey} {busy} bind:timeInvalid={addTimeInvalid} onadd={add} />
+<AddTaskDialog {noKey} {busy} onadd={add} />

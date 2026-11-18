@@ -8,6 +8,8 @@ let draft = $state<TaskDraft>(blankDraft());
 let discarded = $state<TaskDraft | null>(null);
 // The message the dialog shows, apart from the Tasks screen's own error.
 let error = $state('');
+// Set while the time field holds something that is not a 24-hour time.
+let timeInvalid = $state(false);
 
 const hasAnything = (value: TaskDraft) =>
   Boolean(value.title.trim() || value.description.trim() || value.date || value.time.trim());
@@ -28,12 +30,19 @@ export const taskDialog = {
   set error(next: string) {
     error = next;
   },
+  get timeInvalid() {
+    return timeInvalid;
+  },
+  set timeInvalid(next: boolean) {
+    timeInvalid = next;
+  },
 
   // Opens with an empty form.
   open() {
     draft = blankDraft();
     discarded = null;
     error = '';
+    timeInvalid = false;
     open = true;
   },
 
@@ -60,6 +69,7 @@ export const taskDialog = {
     draft = discarded;
     discarded = null;
     error = '';
+    timeInvalid = false;
     open = true;
   },
 };

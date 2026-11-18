@@ -8,17 +8,14 @@
   import { taskDialog } from './taskDialog.svelte';
   import { withDate } from './tasks';
 
-  // The form that adds a task. Tasks owns the save, whether the time is valid
-  // and whether a key is saved, because it learns them from its own list call.
+  // The form that adds a task. Tasks owns the save and whether a key is saved, because it learns them from its own list call.
   let {
     noKey = false,
     busy = false,
-    timeInvalid = $bindable(false),
     onadd,
   }: {
     noKey?: boolean;
     busy?: boolean;
-    timeInvalid?: boolean;
     onadd: (event: SubmitEvent) => void;
   } = $props();
 
@@ -79,7 +76,7 @@
         <TimeSelect
           value={taskDialog.draft.time}
           disabled={!taskDialog.draft.date}
-          bind:invalid={timeInvalid}
+          bind:invalid={taskDialog.timeInvalid}
           onchange={(text) => (taskDialog.draft = { ...taskDialog.draft, time: text })}
         />
 

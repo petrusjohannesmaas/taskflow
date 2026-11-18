@@ -629,6 +629,28 @@ describe('the add-task dialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it("a successful add clears the screen's error", async () => {
+    let listCalls = 0;
+    mockIPC((cmd) => {
+      if (cmd === 'list_tasks' && listCalls++ === 0) throw { kind: 'network', message: 'Todoist cannot be reached.' };
+      return cmd === 'add_task'
+        ? { id: 'n1', title: 'Buy milk', description: '', date: null, time: null }
+        : cmd === 'list_tasks'
+          ? [{ id: 'n1', title: 'Buy milk', description: '', date: null, time: null }]
+          : undefined;
+    });
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText(/Todoist cannot be reached/);
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.input(titleField(), { target: { value: 'Buy milk' } });
+    await fireEvent.click(add());
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('closing an empty dialog shows no toast', async () => {
     backend();
     render(TasksWithToaster, { subFeature });
@@ -640,5 +662,25 @@ describe('the add-task dialog', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Task discarded')).toBeNull();
+  });
+
+  it('a new dialog starts without the last time error', async () => {
+    backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.input(dateField(), { target: { value: '2026-10-15' } });
+    await fireEvent.input(timeField(), { target: { value: '25' } });
+    await fireEvent.blur(timeField());
+    await within(screen.getByRole('dialog')).findByText('Enter a time such as 09:30.');
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    taskDialog.open();
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).queryByText('Enter a time such as 09:30.')).toBeNull();
   });
 });
