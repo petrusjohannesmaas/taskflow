@@ -338,12 +338,6 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - `Categories=Development;` is left as it was. It is the launcher's menu placement, not the app's description, and nothing in the rename settles where a time tracker belongs in the menu.
 - The Wayland app id is `taskflow`, the binary's name, not the identifier. The desktop entry sets `StartupWMClass=taskflow` to match it.
 
-## Logo
-
-The full app name never shows. The wordmark and `mark.png` were the old header's and are unused now.
-
-`scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the MADE Outer Sans fonts into the wordmark's SVG outlines once, so the app never bundles the font. It reads `references/made_outer_sans.zip`, which is not tracked, so this needs a copy of the fonts on the machine. The wordmark is "Task" in MADE Outer Sans Bold and "flow" in MADE Outer Sans Outline Black, on one baseline, as two `<path>` elements filled with `currentColor`, so it follows the theme's text colour. The output is committed, so the script only matters when the wordmark changes. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. MADE Outer Sans is licensed for personal use, which covers this app; it may not ship with it, so only the outlines are committed.
-
 ## Tests
 
 | Layer | Command | Runs |
@@ -379,7 +373,7 @@ The full app name never shows. The wordmark and `mark.png` were the old header's
 
 - 9 October 2026. End-to-end tests drive the real app with WebdriverIO and `@wdio/tauri-service`, not Playwright. Playwright can't attach to a Tauri window on Linux, and one end-to-end tool keeps one set of step definitions.
 - 9 October 2026. Themes are fixed files in the repository, with no option to follow the desktop's light or dark preference. Dark is the default. More themes will be added the same way.
-- 9 October 2026. The logo ships as SVG outlines, not as a font.
+- 9 October 2026. The logo shipped as SVG outlines, not as a font, so the app never bundled MADE Outer Sans. The wordmark those outlines drew is gone with the old header; `logo.png` and the generated icon set stay.
 - 10 October 2026. All Tauri calls go through `src/lib/platform.ts`, so frontend tests fake the backend in one place.
 - 10 October 2026. The `VITE_E2E` build flag keeps `@wdio/tauri-plugin` out of normal builds. The WebdriverIO docs don't say how to do this.
 - 10 October 2026. `npm run desktop:install` writes a local desktop entry, so the launcher and taskbar show the app icon on Wayland. Installers and packaging stay out of scope for now.
@@ -421,4 +415,4 @@ The full app name never shows. The wordmark and `mark.png` were the old header's
 - 20 October 2026. The page title moved into the header's middle and is the one level-1 heading on every screen. The hidden "Time" heading and Settings' body heading are gone, and every title uses the `text-xl` semibold the four Time screens had, so Settings' `text-2xl` went too.
 - 20 October 2026. The header centres its title with a `1fr auto 1fr` grid rather than absolute positioning, so the title keeps its place in the flow and cannot sit under the logo or the button.
 - 18 October 2026. A failed copy stops the app. The alternative is a silent skip, and an app with an empty database in front of data the owner still has is the one outcome this rename exists to prevent.
-- 18 November 2026. Taskflow moved onto the shell shared with Zaimu and Allies. The header, the wordmark and the pill gave way to the collapsed sidebar, the Home header and a tabbed Settings page. The shell lives in `~/Code/app-shell`, and `scripts/sync.sh` there copies it into `src/lib/components/shell/`. A change goes into app-shell and is synced, never edited in this copy.
+- 18 November 2026. Taskflow moved onto the shell shared with Zaimu and Allies. The header, the wordmark, `mark.png` and the pill gave way to the collapsed sidebar, the Home header and a tabbed Settings page, and those old files, their tests and the logo generator are deleted. The shell lives in `~/Code/app-shell`, and `scripts/sync.sh` there copies it into `src/lib/components/shell/`. A change goes into app-shell and is synced, never edited in this copy.

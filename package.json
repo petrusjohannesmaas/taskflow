@@ -12,7 +12,6 @@
     "test:e2e": "npm run build:e2e && GDK_BACKEND=x11 xvfb-run -a wdio run wdio.conf.ts",
     "build:e2e": "VITE_E2E=1 tauri build --debug --no-bundle --features wdio --config src-tauri/tauri.wdio.json",
     "tauri": "tauri",
-    "make:logo": "node scripts/make-logo.mjs",
     "desktop:install": "scripts/install-desktop-entry.sh",
     "desktop:bundle": "scripts/bundle-desktop.sh"
   },
@@ -41,9 +40,7 @@
     "@wdio/tauri-plugin": "^1.5.0",
     "@wdio/tauri-service": "^1.5.0",
     "bits-ui": "^2.19.5",
-    "fflate": "^0.8.3",
     "jsdom": "^30.1.2",
-    "opentype.js": "^2.0.0",
     "tailwind-variants": "^3.3.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",

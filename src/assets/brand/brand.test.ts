@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 // Paths are built by hand: Vite rewrites `new URL('<asset>', import.meta.url)`
 // into an asset URL, which readFileSync can't open.
 const here = dirname(fileURLToPath(import.meta.url));
-const read = (path: string) => readFileSync(resolve(here, path), 'utf8');
 
 // The committed icon set, which `npm run tauri icon references/logo.png`
 // generates from the owner's logo file.
@@ -19,38 +18,6 @@ const pngSize = (path: string) => {
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
 };
 const iconSize = (name: string) => pngSize(icon(name));
-
-describe('wordmark.svg', () => {
-  const svg = read('./wordmark.svg');
-
-  it('has a viewBox and path data', () => {
-    expect(svg).toMatch(/<svg[^>]*viewBox="[\d.\s-]+"/);
-    expect(svg).toMatch(/<path[^>]*\sd="M[^"]+"/);
-  });
-
-  it('is outlines only, with no text or font', () => {
-    expect(svg).not.toMatch(/<text/);
-    expect(svg).not.toMatch(/font-family|@font-face/);
-  });
-
-  it('fills with currentColor so it follows the theme', () => {
-    expect(svg).toMatch(/fill="currentColor"/);
-  });
-
-  it('is labelled Taskflow', () => {
-    expect(svg).toMatch(/aria-label="Taskflow"/);
-  });
-
-  it('draws the two words as one path each, because they are two weights', () => {
-    expect(svg.match(/<path /g)).toHaveLength(2);
-  });
-});
-
-describe('the header mark', () => {
-  it('is a 64 x 64 copy of the logo', () => {
-    expect(pngSize(resolve(here, './mark.png'))).toEqual({ width: 64, height: 64 });
-  });
-});
 
 describe('the icon set', () => {
   it('has the sizes the launcher and the taskbar ask for', () => {
