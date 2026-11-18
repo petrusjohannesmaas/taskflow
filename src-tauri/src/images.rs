@@ -119,17 +119,14 @@ pub fn store(images_dir: &Path, id: i64, data: &str, crop: Crop) -> Result<Store
     })
 }
 
-/// The 512 px thumbnail, base64 JPEG, for the profile menu.
-pub fn read_thumb(images_dir: &Path, id: i64) -> Result<String, AppError> {
-    match fs::read(thumb_path(images_dir, id)) {
-        Ok(bytes) => Ok(STANDARD.encode(bytes)),
-        Err(_) => {
-            let original = read_original(images_dir, id)?;
-            let image = decode(&original)?;
-            let crop = default_crop(image.width(), image.height());
-            let (x, y, size) = crop_pixels(crop, image.width(), image.height())?;
-            write_thumb(images_dir, id, &image, x, y, size)
-        }
+/// The 512 px thumbnail, base64 JPEG, for the profile menu. `None` when no
+/// thumbnail file exists.
+pub fn read_thumb(images_dir: &Path, id: i64) -> Result<Option<String>, AppError> {
+    let path = thumb_path(images_dir, id);
+    match fs::read(&path) {
+        Ok(bytes) => Ok(Some(STANDARD.encode(bytes))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(AppError::storage(format!("Could not read {}: {error}", path.display()))),
     }
 }
 
@@ -146,38 +143,6 @@ pub fn delete(images_dir: &Path, id: i64) -> Result<(), AppError> {
         }
     }
     Ok(())
-}
-
-/// Empties the images folder, before an end-to-end scenario. A missing folder
-/// is fine.
-pub fn clear(images_dir: &Path) -> Result<(), AppError> {
-    let entries = match fs::read_dir(images_dir) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => {
-            return Err(AppError::storage(format!("Could not read {}: {error}", images_dir.display())));
-        }
-    };
-    for entry in entries {
-        let path = entry
-            .map_err(|error| AppError::storage(format!("Could not read {}: {error}", images_dir.display())))?
-            .path();
-        if path.is_file() {
-            fs::remove_file(&path)
-                .map_err(|error| AppError::storage(format!("Could not remove {}: {error}", path.display())))?;
-        }
-    }
-    Ok(())
-}
-
-/// The centred square that fills the shorter side, in fractions.
-pub fn default_crop(width: u32, height: u32) -> Crop {
-    let short = width.min(height) as f64;
-    Crop {
-        x: (width as f64 - short) / 2.0 / width as f64,
-        y: (height as f64 - short) / 2.0 / height as f64,
-        size: 1.0,
-    }
 }
 
 /// The crop as pixels, refusing one that reaches outside the image.
@@ -281,6 +246,11 @@ mod tests {
     const PHOTO_JPEG: &[u8] = include_bytes!("../../features/fixtures/profile-photo.jpg");
     const PHOTO_WEBP: &[u8] = include_bytes!("../../features/fixtures/profile-photo.webp");
 
+    /// The centred square of an 800 by 600 photo.
+    fn crop_800x600() -> Crop {
+        Crop { x: 0.125, y: 0.0, size: 1.0 }
+    }
+
     fn sample(width: u32, height: u32) -> DynamicImage {
         DynamicImage::ImageRgb8(RgbImage::from_fn(width, height, |x, y| {
             Rgb([(x % 256) as u8, (y % 256) as u8, ((x + y) % 256) as u8])
@@ -375,26 +345,32 @@ mod tests {
     }
 
     #[test]
-    fn clearing_removes_every_file_and_ignores_a_missing_folder() {
-        let dir = tempdir().unwrap();
-        let prepared = prepare(PHOTO_PNG).unwrap();
-        store(dir.path(), PROFILE_IMAGE_ID, &prepared.data, default_crop(800, 600)).unwrap();
-
-        clear(dir.path()).unwrap();
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
-        clear(&dir.path().join("missing")).unwrap();
-    }
-
-    #[test]
     fn deleting_the_profile_image_deletes_its_files() {
         let dir = tempdir().unwrap();
         let prepared = prepare(PHOTO_PNG).unwrap();
-        store(dir.path(), PROFILE_IMAGE_ID, &prepared.data, default_crop(800, 600)).unwrap();
+        store(dir.path(), PROFILE_IMAGE_ID, &prepared.data, crop_800x600()).unwrap();
 
         delete(dir.path(), PROFILE_IMAGE_ID).unwrap();
         assert!(!original_path(dir.path(), PROFILE_IMAGE_ID).exists());
         assert!(!thumb_path(dir.path(), PROFILE_IMAGE_ID).exists());
         // A second delete is fine.
         delete(dir.path(), PROFILE_IMAGE_ID).unwrap();
+    }
+
+    #[test]
+    fn reading_the_thumbnail_with_no_picture_answers_none() {
+        let dir = tempdir().unwrap();
+        assert_eq!(read_thumb(dir.path(), PROFILE_IMAGE_ID).unwrap(), None);
+    }
+
+    #[test]
+    fn a_missing_thumbnail_beside_an_original_answers_none() {
+        let dir = tempdir().unwrap();
+        let prepared = prepare(PHOTO_PNG).unwrap();
+        store(dir.path(), PROFILE_IMAGE_ID, &prepared.data, crop_800x600()).unwrap();
+        std::fs::remove_file(thumb_path(dir.path(), PROFILE_IMAGE_ID)).unwrap();
+
+        assert_eq!(read_thumb(dir.path(), PROFILE_IMAGE_ID).unwrap(), None);
+        assert!(!thumb_path(dir.path(), PROFILE_IMAGE_ID).exists());
     }
 }

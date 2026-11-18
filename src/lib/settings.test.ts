@@ -114,7 +114,7 @@ describe('settings', () => {
     expect(store.saves.at(-1)).toEqual({
       theme: 'light',
       accent: 'blue',
-      profile: { name: '', subtitle: '', photo: false },
+      profile: { name: '', subtitle: '' },
     });
   });
 
@@ -129,7 +129,7 @@ describe('settings', () => {
     expect(store.saves.at(-1)).toEqual({
       theme: 'dark',
       accent: 'purple',
-      profile: { name: '', subtitle: '', photo: false },
+      profile: { name: '', subtitle: '' },
     });
   });
 
@@ -142,8 +142,8 @@ describe('settings', () => {
     await Promise.all([first, second]);
 
     expect(store.saves).toEqual([
-      { theme: 'light', accent: 'blue', profile: { name: '', subtitle: '', photo: false } },
-      { theme: 'light', accent: 'teal', profile: { name: '', subtitle: '', photo: false } },
+      { theme: 'light', accent: 'blue', profile: { name: '', subtitle: '' } },
+      { theme: 'light', accent: 'teal', profile: { name: '', subtitle: '' } },
     ]);
   });
 
@@ -151,18 +151,18 @@ describe('settings', () => {
     const store = fakeStore();
     await settings.load();
 
-    await settings.setProfile({ name: 'Sam', subtitle: 'Writer', photo: false });
+    await settings.setProfile({ name: 'Sam', subtitle: 'Writer' });
     expect(store.saves.at(-1)).toEqual({
       theme: 'dark',
       accent: 'blue',
-      profile: { name: 'Sam', subtitle: 'Writer', photo: false },
+      profile: { name: 'Sam', subtitle: 'Writer' },
     });
 
     // A fresh module reads what the store kept, as the app does at startup.
     vi.resetModules();
     ({ settings } = await import('./settings.svelte'));
     await settings.load();
-    expect(settings.profile).toEqual({ name: 'Sam', subtitle: 'Writer', photo: false });
+    expect(settings.profile).toEqual({ name: 'Sam', subtitle: 'Writer' });
   });
 
   it('reads and writes settings.json', async () => {

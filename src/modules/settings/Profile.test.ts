@@ -45,10 +45,10 @@ describe('Profile', () => {
       expect(store.saves.at(-1)).toEqual({
         theme: 'dark',
         accent: 'blue',
-        profile: { name: 'Sam', subtitle: 'Writer', photo: false },
+        profile: { name: 'Sam', subtitle: 'Writer' },
       }),
     );
-    expect(settings.profile).toEqual({ name: 'Sam', subtitle: 'Writer', photo: false });
+    expect(settings.profile).toEqual({ name: 'Sam', subtitle: 'Writer' });
   });
 
   it('picking an image shows the cropper and saves the picture', async () => {
@@ -59,7 +59,7 @@ describe('Profile', () => {
 
     await fireEvent.click(screen.getByTestId('profile-save'));
 
-    await vi.waitFor(() => expect(settings.profile.photo).toBe(true));
+    await vi.waitFor(() => expect(calledWith('set_profile_image')).toHaveLength(1));
     expect(calledWith('set_profile_image').at(-1)?.args).toEqual({
       data: 'cHJlcGFyZWQ=',
       crop: { x: 0.125, y: 0, size: 1 },
@@ -69,14 +69,26 @@ describe('Profile', () => {
   });
 
   it('removing the picture clears it', async () => {
-    store = fakeStore({ profile: { name: 'Sam', subtitle: 'Writer', photo: true } }, pictureCommands());
+    store = fakeStore({ profile: { name: 'Sam', subtitle: 'Writer' } }, pictureCommands());
     await settings.load();
     render(Profile);
 
     await fireEvent.click(await screen.findByTestId('profile-remove-photo'));
     await fireEvent.click(screen.getByTestId('profile-save'));
 
-    await vi.waitFor(() => expect(settings.profile).toEqual({ name: 'Sam', subtitle: 'Writer', photo: false }));
+    await vi.waitFor(() => expect(settings.profile).toEqual({ name: 'Sam', subtitle: 'Writer' }));
     expect(calledWith('remove_profile_image')).toHaveLength(1);
+  });
+
+  it('a picture that cannot be read says why', async () => {
+    const answer = pictureCommands();
+    store = fakeStore({}, (cmd, args) => {
+      if (cmd === 'read_profile_thumb') throw { kind: 'storage', message: 'Could not read the picture' };
+      return answer(cmd, args);
+    });
+    await settings.load();
+    render(Profile);
+
+    expect((await screen.findByTestId('profile-error')).textContent).toContain('Could not read the picture');
   });
 });

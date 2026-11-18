@@ -31,14 +31,12 @@
   }
 
   async function loadPhoto() {
-    if (!settings.profile.photo) {
-      photoSrc = null;
-      return;
-    }
     try {
-      photoSrc = dataUrl(await readProfileThumb());
-    } catch {
+      const thumb = await readProfileThumb();
+      photoSrc = thumb ? dataUrl(thumb) : null;
+    } catch (value) {
       photoSrc = null;
+      error = errorMessage(value);
     }
   }
 
@@ -80,16 +78,9 @@
     error = '';
     saved = false;
     try {
-      let photo = settings.profile.photo;
-      if (removing) {
-        await removeProfileImage();
-        photo = false;
-      }
-      if (prepared && crop) {
-        await setProfileImage(prepared.data, crop);
-        photo = true;
-      }
-      await settings.setProfile({ name: name.trim(), subtitle: subtitle.trim(), photo });
+      if (removing) await removeProfileImage();
+      if (prepared && crop) await setProfileImage(prepared.data, crop);
+      await settings.setProfile({ name: name.trim(), subtitle: subtitle.trim() });
       removing = false;
       prepared = null;
       imageSrc = null;

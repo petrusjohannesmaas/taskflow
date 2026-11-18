@@ -51,9 +51,9 @@ pub async fn set_profile_image(data: String, crop: Crop, paths: State<'_, Paths>
     images::store(&paths.images_dir(), images::PROFILE_IMAGE_ID, &data, crop)
 }
 
-/// The profile picture's 512 px thumbnail.
+/// The profile picture's 512 px thumbnail, or none when no picture is saved.
 #[tauri::command]
-pub async fn read_profile_thumb(paths: State<'_, Paths>) -> Result<String, AppError> {
+pub async fn read_profile_thumb(paths: State<'_, Paths>) -> Result<Option<String>, AppError> {
     images::read_thumb(&paths.images_dir(), images::PROFILE_IMAGE_ID)
 }
 

@@ -28,7 +28,7 @@ src/
   lib/platform.ts            the only code that calls Tauri APIs
   lib/errors.ts              the error kinds the backend returns, and the text to show for an error
   lib/settings.svelte.ts     theme, accent and profile state, saved through platform.ts
-  lib/profile.ts             the profile's name, subtitle and photo flag, and the parser for a saved one
+  lib/profile.ts             the profile's name and subtitle, and the parser for a saved one
   lib/crop.ts                the square crop maths the image cropper uses
   lib/icons.ts               loads a Lucide icon by name, and the routine icon shortlist
   lib/navigation.svelte.ts   the open area and the active Time sub-feature
@@ -95,7 +95,7 @@ The app shows two areas, Time and Settings. Time is a module in `src/modules/tim
 
 `src/modules/registry.ts` exports `time`. Its sub-features are Tasks, Routines, Tracker and Reports. A sub-feature's component loads the first time it is shown, so screen code stays out of the startup bundle. To add one, add its `.svelte` file and an entry in `index.ts`.
 
-Settings (`src/modules/settings/`) has no sub-features. `SettingsPage.svelte` fills the shared `SettingsShell`: Appearance holds Theme and Accent colour (`Appearance.svelte`), API key holds the Todoist key (`ApiKeys.svelte`), Info holds the logo, the description, Update (`Update.svelte`) and the logo credit, and Profile and Data are placeholders. Each section has a small subheading. Settings opens on Appearance, and the profile menu opens it on Profile.
+Settings (`src/modules/settings/`) has no sub-features. `SettingsPage.svelte` fills the shared `SettingsShell`: Appearance holds Theme and Accent colour (`Appearance.svelte`), API key holds the Todoist key (`ApiKeys.svelte`), Info holds the logo, the description, Update (`Update.svelte`) and the logo credit, Profile holds the name, the subtitle and the picture, stored as the image files with no settings flag, and Data is a placeholder. Each section has a small subheading. Settings opens on Appearance, and the profile menu opens it on Profile.
 
 ## Navigation
 
@@ -312,7 +312,7 @@ Settings holds the theme, the accent, the Todoist key and the profile, in the ta
 
 - Theme lists the themes from `src/themes/index.ts`, and Accent colour lists the nine accents from `src/lib/accents.ts`. A choice applies at once and is saved through `platform.ts`.
 - Todoist API key saves the key in the system keyring through `SecretStore`. The key is never shown again once it is saved, and `todoist_key_status` returns only whether one is there.
-- Profile holds a name, a subtitle and a picture. The name, the subtitle and a `photo` flag are saved under `profile` in `settings.json`. A picture is picked with the file dialog (PNG, JPEG or WebP), cropped to a square in `ImageCropper.svelte`, and saved through `prepare_profile_image_file`, `set_profile_image`, `read_profile_thumb` and `remove_profile_image`. The Home header's profile menu shows the name, the subtitle and the thumbnail, and its card button opens Settings on Profile.
+- Profile holds a name, a subtitle and a picture. The name and the subtitle are saved under `profile` in `settings.json`. The thumbnail file is the only record of a picture, and `read_profile_thumb` answers `null` when none exists. A picture is picked with the file dialog (PNG, JPEG or WebP), cropped to a square in `ImageCropper.svelte`, and saved through `prepare_profile_image_file`, `set_profile_image`, `read_profile_thumb` and `remove_profile_image`. The Home header's profile menu shows the name, the subtitle and the thumbnail, and its card button opens Settings on Profile.
 - Data is a placeholder.
 - Update is an empty placeholder. Packaging and releases are out of scope for now.
 

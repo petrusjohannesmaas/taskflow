@@ -250,7 +250,7 @@ describe('screen transitions', () => {
 
 describe('the profile menu', () => {
   it('shows the saved profile', async () => {
-    fakeStore({ profile: { name: 'Sam', subtitle: 'Writer', photo: true } }, (cmd) => {
+    fakeStore({ profile: { name: 'Sam', subtitle: 'Writer' } }, (cmd) => {
       if (cmd === 'list_tasks') return [];
       if (cmd === 'todoist_key_status') return { saved: false };
       if (cmd === 'read_profile_thumb') return 'dGh1bWI=';

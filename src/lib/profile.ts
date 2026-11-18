@@ -1,20 +1,20 @@
-// The owner's name, subtitle and photo flag. They live in the settings store's
-// `profile` key; the photo files use the reserved image id zero.
+// The owner's name and subtitle. They live in the settings store's `profile`
+// key. The picture is the image files with the reserved image id zero, so no
+// flag records it.
 
 export type Profile = {
   name: string;
   subtitle: string;
-  photo: boolean;
 };
 
-export const EMPTY_PROFILE: Profile = { name: '', subtitle: '', photo: false };
+export const EMPTY_PROFILE: Profile = { name: '', subtitle: '' };
 
-/** A saved profile, or the empty one when the value is not what was stored. */
+/** A saved profile, or the empty one when the value is not what was stored. A leftover `photo` flag is ignored. */
 export function parseProfile(value: unknown): Profile {
   if (!value || typeof value !== 'object') return { ...EMPTY_PROFILE };
   const saved = value as Record<string, unknown>;
-  if (typeof saved.name !== 'string' || typeof saved.subtitle !== 'string' || typeof saved.photo !== 'boolean') {
+  if (typeof saved.name !== 'string' || typeof saved.subtitle !== 'string') {
     return { ...EMPTY_PROFILE };
   }
-  return { name: saved.name, subtitle: saved.subtitle, photo: saved.photo };
+  return { name: saved.name, subtitle: saved.subtitle };
 }

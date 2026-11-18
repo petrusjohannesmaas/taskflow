@@ -24,5 +24,5 @@ export type StoredImage = {
 export const prepareProfileImageFile = (path: string) =>
   call<PreparedImage>('prepare_profile_image_file', { path });
 export const setProfileImage = (data: string, crop: Crop) => call<StoredImage>('set_profile_image', { data, crop });
-export const readProfileThumb = () => call<string>('read_profile_thumb');
+export const readProfileThumb = () => call<string | null>('read_profile_thumb');
 export const removeProfileImage = () => call('remove_profile_image');
