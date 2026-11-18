@@ -8,6 +8,7 @@
   import { keyAction, type Action } from './lib/keys';
   import { screenTransition } from './lib/motion';
   import { settings } from './lib/settings.svelte';
+  import { readProfileThumb } from './modules/settings/api';
   import { time } from './modules/registry';
   import SettingsPage from './modules/settings/SettingsPage.svelte';
   import { taskDialog } from './modules/time/taskDialog.svelte';
@@ -19,6 +20,31 @@
 
   const subFeature = $derived(navigation.activeSubFeature);
   const current = $derived(navigation.area === 'settings' ? 'settings' : subFeature.id);
+
+  // The header's picture follows every save, not only the first one, so the
+  // effect reads the whole saved profile rather than its `photo` flag alone.
+  let photoUrl = $state<string | null>(null);
+
+  $effect(() => {
+    const saved = settings.profile;
+    photoUrl = null;
+    if (!saved.photo) return;
+    let current = true;
+    readProfileThumb()
+      .then((thumb) => {
+        if (current) photoUrl = `data:image/jpeg;base64,${thumb}`;
+      })
+      .catch((error: unknown) => console.error('Could not read the profile picture', error));
+    return () => {
+      current = false;
+    };
+  });
+
+  const profile = $derived({
+    name: settings.profile.name,
+    subtitle: settings.profile.subtitle,
+    photoUrl,
+  });
 
   // Applies a navigation action to the screen that's showing, and reports
   // whether the shell used it.
@@ -73,7 +99,7 @@
                 <HomeHeader
                   dark={settings.theme === 'dark'}
                   ontoggletheme={toggleTheme}
-                  profile={{ name: '', subtitle: '', photoUrl: null }}
+                  profile={profile}
                   onopenprofile={() => navigation.openSettings('profile')}
                 >
                   {#snippet special()}

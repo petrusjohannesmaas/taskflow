@@ -2,9 +2,11 @@ import { accentHex, DEFAULT_ACCENT, isAccentId, type AccentId } from './accents'
 import { DEFAULT_THEME, isThemeId, type ThemeId } from '../themes';
 import { paletteFor } from './palette';
 import { loadSettings, saveSettings } from './platform';
+import { EMPTY_PROFILE, parseProfile, type Profile } from './profile';
 
 let theme = $state<ThemeId>(DEFAULT_THEME);
 let accent = $state<AccentId>(DEFAULT_ACCENT);
+let profile = $state<Profile>({ ...EMPTY_PROFILE });
 
 // The palette follows both values, so a theme or accent change rewrites every
 // colour the pills and the JSON block take from it.
@@ -38,7 +40,7 @@ function apply() {
 let saving: Promise<void> = Promise.resolve();
 
 function save() {
-  const values = { theme, accent };
+  const values = { theme, accent, profile: { ...profile } };
   // A failed save still has to let the next one through, but the failure
   // itself is reported rather than dropped.
   saving = saving.catch((error: unknown) => {
@@ -55,6 +57,9 @@ export const settings = {
   get accent() {
     return accent;
   },
+  get profile(): Profile {
+    return profile;
+  },
 
   // Reads the saved settings and applies them. Unknown values fall back to
   // the defaults.
@@ -62,6 +67,7 @@ export const settings = {
     const saved = await loadSettings();
     theme = isThemeId(saved.theme) ? saved.theme : DEFAULT_THEME;
     accent = isAccentId(saved.accent) ? saved.accent : DEFAULT_ACCENT;
+    profile = parseProfile(saved.profile);
     apply();
   },
 
@@ -75,6 +81,12 @@ export const settings = {
   setAccent(id: AccentId) {
     accent = id;
     apply();
+    return save();
+  },
+
+  // Saves the profile as it is, so a page can wait for the write.
+  setProfile(next: Profile) {
+    profile = { ...next };
     return save();
   },
 };

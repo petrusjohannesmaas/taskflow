@@ -2,6 +2,7 @@ pub mod clock;
 pub mod commands;
 pub mod db;
 pub mod error;
+pub mod images;
 pub mod migration;
 pub mod paths;
 pub mod reports;
@@ -38,6 +39,10 @@ pub fn run() {
             commands::todoist_key_status,
             commands::save_todoist_key,
             commands::remove_todoist_key,
+            commands::prepare_profile_image_file,
+            commands::set_profile_image,
+            commands::read_profile_thumb,
+            commands::remove_profile_image,
             commands::list_tasks,
             commands::add_task,
             commands::update_task,

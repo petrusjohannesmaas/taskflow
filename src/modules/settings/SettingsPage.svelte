@@ -4,6 +4,7 @@
   import { navigation } from '$lib/navigation.svelte';
   import ApiKeys from './ApiKeys.svelte';
   import Appearance from './Appearance.svelte';
+  import Profile from './Profile.svelte';
   import Update from './Update.svelte';
 </script>
 
@@ -25,7 +26,7 @@
     </InfoSection>
   {/snippet}
   {#snippet profile()}
-    <Placeholder title="Profile" note="Your name, subtitle and picture, as Zaimu has them. Not built yet." />
+    <Profile />
   {/snippet}
   {#snippet data()}
     <Placeholder title="Data" note="Backup and export. Not built yet." />

@@ -111,7 +111,11 @@ describe('settings', () => {
     expect(root.dataset.theme).toBe('light');
 
     await saved;
-    expect(store.saves.at(-1)).toEqual({ theme: 'light', accent: 'blue' });
+    expect(store.saves.at(-1)).toEqual({
+      theme: 'light',
+      accent: 'blue',
+      profile: { name: '', subtitle: '', photo: false },
+    });
   });
 
   it('switches the accent immediately and saves it', async () => {
@@ -122,7 +126,11 @@ describe('settings', () => {
     expect(accentVar()).toBe('#9141ac');
 
     await saved;
-    expect(store.saves.at(-1)).toEqual({ theme: 'dark', accent: 'purple' });
+    expect(store.saves.at(-1)).toEqual({
+      theme: 'dark',
+      accent: 'purple',
+      profile: { name: '', subtitle: '', photo: false },
+    });
   });
 
   it('saves quick changes in order, so the last save holds both', async () => {
@@ -134,9 +142,27 @@ describe('settings', () => {
     await Promise.all([first, second]);
 
     expect(store.saves).toEqual([
-      { theme: 'light', accent: 'blue' },
-      { theme: 'light', accent: 'teal' },
+      { theme: 'light', accent: 'blue', profile: { name: '', subtitle: '', photo: false } },
+      { theme: 'light', accent: 'teal', profile: { name: '', subtitle: '', photo: false } },
     ]);
+  });
+
+  it('saves the profile and reads it back', async () => {
+    const store = fakeStore();
+    await settings.load();
+
+    await settings.setProfile({ name: 'Sam', subtitle: 'Writer', photo: false });
+    expect(store.saves.at(-1)).toEqual({
+      theme: 'dark',
+      accent: 'blue',
+      profile: { name: 'Sam', subtitle: 'Writer', photo: false },
+    });
+
+    // A fresh module reads what the store kept, as the app does at startup.
+    vi.resetModules();
+    ({ settings } = await import('./settings.svelte'));
+    await settings.load();
+    expect(settings.profile).toEqual({ name: 'Sam', subtitle: 'Writer', photo: false });
   });
 
   it('reads and writes settings.json', async () => {

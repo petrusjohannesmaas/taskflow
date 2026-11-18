@@ -16,7 +16,7 @@ A desktop application for tracking time and the routines around it.
 - **Reports** puts the highlighted JSON on the left and the pie chart with its totals on
   the right. Copy sits inside the JSON block, Save CSV under the total, and the entries
   table runs underneath.
-- **Settings** has tabs: Appearance (theme and accent), API key (Todoist), Info (the logo credit and Update), and Profile and Data, which are placeholders.
+- **Settings** has tabs: Appearance (theme and accent), API key (Todoist), Info (the logo credit and Update), Profile (your name, subtitle and picture), and Data, which is a placeholder.
 
 The sidebar shows the logo, the four Time screens, Settings and a Log out button that
 is not available yet. Home's header holds a + button, the light and dark switch and

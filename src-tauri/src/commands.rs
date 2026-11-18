@@ -4,6 +4,7 @@
 use crate::clock::Clock;
 use crate::db::Database;
 use crate::error::AppError;
+use crate::images::{self, Crop, PreparedImage, StoredImage};
 use crate::paths::Paths;
 use crate::reports::{self, ReportEntry};
 use crate::routines::{self, RoutineDay, RoutineState};
@@ -36,6 +37,30 @@ pub async fn save_todoist_key(key: String, secrets: State<'_, SharedSecrets>) ->
 pub async fn remove_todoist_key(secrets: State<'_, SharedSecrets>) -> Result<(), AppError> {
     let store = secrets.inner().clone();
     off_thread(move || secrets::remove_key(store.as_ref())).await
+}
+
+/// Reads a chosen profile picture, ready for the crop tool.
+#[tauri::command]
+pub async fn prepare_profile_image_file(path: String) -> Result<PreparedImage, AppError> {
+    images::prepare_file(std::path::Path::new(&path))
+}
+
+/// Saves the cropped profile picture under its reserved id.
+#[tauri::command]
+pub async fn set_profile_image(data: String, crop: Crop, paths: State<'_, Paths>) -> Result<StoredImage, AppError> {
+    images::store(&paths.images_dir(), images::PROFILE_IMAGE_ID, &data, crop)
+}
+
+/// The profile picture's 512 px thumbnail.
+#[tauri::command]
+pub async fn read_profile_thumb(paths: State<'_, Paths>) -> Result<String, AppError> {
+    images::read_thumb(&paths.images_dir(), images::PROFILE_IMAGE_ID)
+}
+
+/// Removes the profile picture's original and thumbnail.
+#[tauri::command]
+pub async fn remove_profile_image(paths: State<'_, Paths>) -> Result<(), AppError> {
+    images::delete(&paths.images_dir(), images::PROFILE_IMAGE_ID)
 }
 
 /// A client with the key as it is in the store right now.
