@@ -244,6 +244,13 @@ Then('Routines lists exactly these items', async (table: { raw: () => string[][]
   );
 });
 
+// Migration 4 cleared the routine tables, so the made-up database opens on an
+// empty checklist: three columns and no item.
+Then('the Routines checklist is empty', async () => {
+  await $('[data-window]').waitForDisplayed({ timeout: 10_000 });
+  expect(await $$('//section[@data-window]//li/span[1]')).toHaveLength(0);
+});
+
 Then('the {string} window shows {string}', async (window: string, text: string) => {
   await browser.waitUntil(async () => (await section(window).getText()).includes(text), {
     timeout: 10_000,

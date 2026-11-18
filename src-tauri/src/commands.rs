@@ -212,20 +212,28 @@ pub async fn set_routine_state(
 pub async fn add_routine_item(
     slot: String,
     title: String,
+    icon: String,
+    description: String,
     database: State<'_, Database>,
     clock: State<'_, Clock>,
 ) -> Result<(), AppError> {
-    database.with(|connection| routines::add_routine_item(connection, clock.today(), &slot, &title))
+    database.with(|connection| {
+        routines::add_routine_item(connection, clock.today(), &slot, &title, &icon, &description)
+    })
 }
 
 #[tauri::command]
-pub async fn rename_routine_item(
+pub async fn edit_routine_item(
     id: i64,
     title: String,
+    icon: String,
+    description: String,
     database: State<'_, Database>,
     clock: State<'_, Clock>,
 ) -> Result<(), AppError> {
-    database.with(|connection| routines::rename_routine_item(connection, clock.today(), id, &title))
+    database.with(|connection| {
+        routines::edit_routine_item(connection, clock.today(), id, &title, &icon, &description)
+    })
 }
 
 #[tauri::command]

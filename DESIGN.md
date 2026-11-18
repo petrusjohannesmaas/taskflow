@@ -174,7 +174,7 @@ Commands:
 | Tasks | `list_tasks`, `add_task`, `update_task`, `complete_task`, `delete_task`. |
 | Tracker | `list_clients`, `add_client`, `delete_client`, `list_activities`, `add_activity`, `delete_activity`, `list_timeblocks`, `add_timeblock`, `update_timeblock`, `delete_timeblock`, `timer_state`, `start_timer`, `pause_timer`, `stop_timer`, `update_timer`. |
 | Reports | `report_entries`, `save_report_csv`. |
-| Routines | `routine_day`, `set_routine_state`, `add_routine_item`, `rename_routine_item`, `remove_routine_item`. |
+| Routines | `routine_day`, `set_routine_state`, `add_routine_item`, `edit_routine_item`, `remove_routine_item`. |
 | End-to-end only | `e2e_set_today` and `e2e_reset_routines`, which exist only in a `wdio` build. |
 
 ## Data
@@ -199,7 +199,7 @@ The app was called Knipmes until 18 October 2026, and changing the identifier mo
 
 The copy stays in the app. It costs one `exists()` call per file, and a second machine would need it again. The Todoist key is not copied: it lives in the keyring under a service named after the identifier, so the owner saves it once in API Keys.
 
-A test pins the hash of each of the three migrations with a short FNV-1a, so removing, reordering, swapping or editing one fails and asks for a new migration instead. The guard is the function `check_pinned_migrations` in the `db.rs` tests. It passes the three pinned migrations followed by any number of others, so a fourth passes, and tests call it on changed lists to show each failure. The app runs against a live database, so this is what stops an edit from making the file unreadable.
+A test pins the hash of each of the four migrations with a short FNV-1a, so removing, reordering, swapping or editing one fails and asks for a new migration instead. The guard is the function `check_pinned_migrations` in the `db.rs` tests. It passes the four pinned migrations followed by any number of others, so a fifth passes, and tests call it on changed lists to show each failure. The app runs against a live database, so this is what stops an edit from making the file unreadable.
 
 `features/fixtures/time-v3.db` is a made-up database at version 3, committed with invented names and rebuilt by `cargo run --manifest-path src-tauri/Cargo.toml --example make_time_fixture`, which applies the real `MIGRATIONS`. A test copies it to a temporary folder, opens it with `open_with(path, MIGRATIONS)` and checks the version and every row. Real data is never committed.
 

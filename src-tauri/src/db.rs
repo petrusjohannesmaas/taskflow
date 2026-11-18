@@ -32,8 +32,8 @@ pub const MIGRATIONS: &[&str] = &[
      CREATE INDEX timeblocks_activity ON timeblocks (activity_id);",
     // 2. Routines. An item shows from first_day up to, but not including,
     // end_day. A title applies from its day until the next title's day. An
-    // open item has no routine_states row. The slot check lists the keys of
-    // `routines::WINDOWS`, and a test keeps the two in step.
+    // open item has no routine_states row. The slot check lists the five
+    // window keys that migration 4 replaced.
     "CREATE TABLE routine_items (
          id INTEGER PRIMARY KEY,
          slot TEXT NOT NULL CHECK (slot IN (
@@ -69,6 +69,35 @@ pub const MIGRATIONS: &[&str] = &[
          started_at TEXT NOT NULL,
          paused_at TEXT,
          paused_seconds INTEGER NOT NULL DEFAULT 0
+     );",
+    // 4. Routines in three slots of up to three blocks, each with an icon and
+    // a description. SQLite cannot change a check in place, so the three
+    // routine tables are dropped and recreated, which clears the old routine
+    // items. No other table refers to them. The slot check lists the keys of
+    // `routines::SLOTS`, and a test keeps the two in step.
+    "DROP TABLE routine_states;
+     DROP TABLE routine_titles;
+     DROP TABLE routine_items;
+     CREATE TABLE routine_items (
+         id INTEGER PRIMARY KEY,
+         slot TEXT NOT NULL CHECK (slot IN ('morning', 'afternoon', 'evening')),
+         first_day TEXT NOT NULL,
+         end_day TEXT,
+         icon TEXT NOT NULL,
+         description TEXT NOT NULL DEFAULT '',
+         CHECK (end_day IS NULL OR end_day > first_day)
+     );
+     CREATE TABLE routine_titles (
+         item_id INTEGER NOT NULL REFERENCES routine_items (id) ON DELETE CASCADE,
+         from_day TEXT NOT NULL,
+         title TEXT NOT NULL,
+         PRIMARY KEY (item_id, from_day)
+     );
+     CREATE TABLE routine_states (
+         item_id INTEGER NOT NULL REFERENCES routine_items (id) ON DELETE CASCADE,
+         day TEXT NOT NULL,
+         state TEXT NOT NULL CHECK (state IN ('ticked', 'crossed')),
+         PRIMARY KEY (item_id, day)
      );",
 ];
 
@@ -346,6 +375,88 @@ mod tests {
         assert!(!has_table(&backup, "timer"));
     }
 
+    #[test]
+    fn migration_4_clears_routines_and_keeps_tracker_data() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("taskflow.db");
+        let before = open_with(&path, &MIGRATIONS[..3]).unwrap();
+        before.execute("INSERT INTO clients (name, name_key) VALUES ('Acme', 'acme')", []).unwrap();
+        before.execute("INSERT INTO activities (name, name_key) VALUES ('Design', 'design')", []).unwrap();
+        before
+            .execute(
+                "INSERT INTO timeblocks (client_id, activity_id, date, start_time, end_time, description)
+                 VALUES (1, 1, '2026-10-10', '09:00', '10:00', 'Notes')",
+                [],
+            )
+            .unwrap();
+        before
+            .execute(
+                "INSERT INTO timer (client_id, activity_id, description, started_at)
+                 VALUES (1, 1, 'Writing', '2026-10-14T09:00:00')",
+                [],
+            )
+            .unwrap();
+        for (slot, title) in [("morning_routine", "Read"), ("evening", "Pray")] {
+            before
+                .execute("INSERT INTO routine_items (slot, first_day) VALUES (?1, '2026-10-12')", [slot])
+                .unwrap();
+            let id = before.last_insert_rowid();
+            before
+                .execute("INSERT INTO routine_titles (item_id, from_day, title) VALUES (?1, '2026-10-12', ?2)", (id, title))
+                .unwrap();
+            before
+                .execute("INSERT INTO routine_states (item_id, day, state) VALUES (?1, '2026-10-13', 'ticked')", [id])
+                .unwrap();
+        }
+
+        // Every column of every tracker and timer row, as text, so a changed
+        // value or a lost row both fail.
+        fn rows_as_text(connection: &Connection, table: &str) -> Vec<String> {
+            let mut statement = connection.prepare(&format!("SELECT * FROM {table} ORDER BY 1")).unwrap();
+            let columns = statement.column_count();
+            statement
+                .query_map([], |row| {
+                    let mut parts = Vec::new();
+                    for index in 0..columns {
+                        parts.push(format!("{:?}", row.get_ref(index)?));
+                    }
+                    Ok(parts.join(" | "))
+                })
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        }
+
+        let kept: Vec<(&str, Vec<String>)> = ["clients", "activities", "timeblocks", "timer"]
+            .iter()
+            .map(|table| (*table, rows_as_text(&before, table)))
+            .collect();
+        assert!(kept.iter().all(|(_, rows)| !rows.is_empty()), "a table to keep was empty");
+        drop(before);
+
+        let after = open_with(&path, MIGRATIONS).unwrap();
+
+        assert_eq!(version(&after), 4);
+        for (table, rows) in &kept {
+            assert_eq!(&rows_as_text(&after, table), rows, "{table} changed");
+        }
+        for table in ["routine_items", "routine_titles", "routine_states"] {
+            assert_eq!(rows_as_text(&after, table).len(), 0, "{table} still holds rows");
+        }
+        after
+            .execute(
+                "INSERT INTO routine_items (slot, first_day, icon) VALUES ('morning', '2026-10-14', 'sunrise')",
+                [],
+            )
+            .unwrap();
+        assert!(after
+            .execute(
+                "INSERT INTO routine_items (slot, first_day, icon) VALUES ('morning_routine', '2026-10-14', 'sunrise')",
+                [],
+            )
+            .is_err());
+    }
+
     /// FNV-1a over 64 bits, so the guard below needs no new dependency. A hash
     /// only has to notice a change, not resist one.
     fn fnv1a64(text: &str) -> u64 {
@@ -360,11 +471,11 @@ mod tests {
     /// The hash of each migration as it is today. An app that runs against a
     /// live database may not remove, reorder or edit one, so a change to any of
     /// these fails the test and asks for a new migration instead.
-    const MIGRATION_HASHES: [u64; 3] =
-        [0x2439_d197_a2d9_9a17, 0xb479_d0f7_b2a3_4eda, 0x9cec_2c80_d521_0a48];
+    const MIGRATION_HASHES: [u64; 4] =
+        [0x2439_d197_a2d9_9a17, 0xb479_d0f7_b2a3_4eda, 0x9cec_2c80_d521_0a48, 0x5bd7_8ba6_c138_2740];
 
-    /// The guard. The first three migrations are pinned, so a list passes when
-    /// it starts with those three, unchanged and in order, and then holds any
+    /// The guard. The first four migrations are pinned, so a list passes when
+    /// it starts with those four, unchanged and in order, and then holds any
     /// number of others. It returns what is wrong with a list that fails.
     fn check_pinned_migrations(migrations: &[&str]) -> Result<(), String> {
         if migrations.len() < MIGRATION_HASHES.len() {
@@ -388,20 +499,20 @@ mod tests {
     }
 
     #[test]
-    fn the_guard_passes_the_three_pinned_migrations_followed_by_any_number_of_others() {
-        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+    fn the_guard_passes_the_four_pinned_migrations_followed_by_any_number_of_others() {
+        let mut list: Vec<&str> = MIGRATIONS[..4].to_vec();
         check_pinned_migrations(&list).unwrap();
         for extra in ["CREATE TABLE added_later (id INTEGER PRIMARY KEY);", "ALTER TABLE added_later ADD COLUMN note TEXT;"] {
             list.push(extra);
             check_pinned_migrations(&list).unwrap();
         }
-        assert_eq!(list.len(), 5);
+        assert_eq!(list.len(), 6);
     }
 
     #[test]
-    fn the_guard_fails_when_one_of_the_three_is_removed() {
-        for removed in 0..3 {
-            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+    fn the_guard_fails_when_one_of_the_four_is_removed() {
+        for removed in 0..4 {
+            let mut list: Vec<&str> = MIGRATIONS[..4].to_vec();
             list.remove(removed);
             assert!(check_pinned_migrations(&list).is_err(), "removing migration {} passed", removed + 1);
             // A later migration does not make up for the missing one.
@@ -411,28 +522,31 @@ mod tests {
     }
 
     #[test]
-    fn the_guard_fails_when_one_of_the_three_is_swapped_with_another() {
-        // Two of the three change places.
-        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+    fn the_guard_fails_when_one_of_the_four_is_swapped_with_another() {
+        // Two of the four change places.
+        let mut list: Vec<&str> = MIGRATIONS[..4].to_vec();
         list.swap(0, 1);
         assert!(check_pinned_migrations(&list).is_err());
-        let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        let mut list: Vec<&str> = MIGRATIONS[..4].to_vec();
         list.swap(1, 2);
         assert!(check_pinned_migrations(&list).is_err());
+        let mut list: Vec<&str> = MIGRATIONS[..4].to_vec();
+        list.swap(2, 3);
+        assert!(check_pinned_migrations(&list).is_err());
 
-        // One of the three is replaced by a different migration.
-        for replaced in 0..3 {
-            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+        // One of the four is replaced by a different migration.
+        for replaced in 0..4 {
+            let mut list: Vec<&str> = MIGRATIONS[..4].to_vec();
             list[replaced] = "CREATE TABLE added_later (id INTEGER PRIMARY KEY);";
             assert!(check_pinned_migrations(&list).is_err(), "replacing migration {} passed", replaced + 1);
         }
     }
 
     #[test]
-    fn the_guard_fails_when_one_of_the_three_is_edited() {
-        for edited in 0..3 {
+    fn the_guard_fails_when_one_of_the_four_is_edited() {
+        for edited in 0..4 {
             let changed = format!("{} ", MIGRATIONS[edited]);
-            let mut list: Vec<&str> = MIGRATIONS[..3].to_vec();
+            let mut list: Vec<&str> = MIGRATIONS[..4].to_vec();
             list[edited] = &changed;
             assert!(check_pinned_migrations(&list).is_err(), "editing migration {} passed", edited + 1);
         }
@@ -450,7 +564,7 @@ mod tests {
         std::fs::copy(&committed, &copy).unwrap();
 
         let connection = open_with(&copy, MIGRATIONS).unwrap();
-        assert_eq!(version(&connection), 3);
+        assert_eq!(version(&connection), 4);
 
         // Every row of every table, compared to the values that
         // `examples/make_time_fixture.rs` inserts. A changed name, date, time,
@@ -516,41 +630,11 @@ mod tests {
         .collect();
         assert_eq!(timeblocks, expected_timeblocks);
 
-        // No item has ended, so every end_day is empty.
-        let items = all(&connection, "SELECT id, slot, first_day, end_day FROM routine_items ORDER BY id", |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, Option<String>>(3)?))
-        });
-        assert_eq!(
-            items,
-            vec![
-                (1, s("morning_routine"), s("2026-10-12"), None),
-                (2, s("evening"), s("2026-10-12"), None),
-                (3, s("lunch_routine"), s("2026-10-12"), None),
-                (4, s("evening"), s("2026-10-12"), None),
-            ]
-        );
-
-        // Four items and one rename on the Wednesday, so five titles.
-        let titles = all(
-            &connection,
-            "SELECT item_id, from_day, title FROM routine_titles ORDER BY item_id, from_day",
-            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?)),
-        );
-        assert_eq!(
-            titles,
-            vec![
-                (1, s("2026-10-12"), s("Read the chapter")),
-                (1, s("2026-10-14"), s("Write the chapter")),
-                (2, s("2026-10-12"), s("Plan tomorrow")),
-                (3, s("2026-10-12"), s("Walk the dog")),
-                (4, s("2026-10-12"), s("Pack the bag")),
-            ]
-        );
-
-        let states = all(&connection, "SELECT item_id, day, state FROM routine_states ORDER BY item_id, day", |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
-        });
-        assert_eq!(states, vec![(1, s("2026-10-14"), s("ticked")), (3, s("2026-10-14"), s("crossed"))]);
+        // Migration 4 cleared the routine tables, so no row of them is left.
+        for table in ["routine_items", "routine_titles", "routine_states"] {
+            let rows: i64 = connection.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0)).unwrap();
+            assert_eq!(rows, 0, "{table}");
+        }
 
         // The live timer is the one table the fixture leaves empty.
         let timer: i64 = connection.query_row("SELECT count(*) FROM timer", [], |row| row.get(0)).unwrap();

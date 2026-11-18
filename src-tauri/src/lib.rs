@@ -63,7 +63,7 @@ pub fn run() {
             commands::routine_day,
             commands::set_routine_state,
             commands::add_routine_item,
-            commands::rename_routine_item,
+            commands::edit_routine_item,
             commands::remove_routine_item,
             #[cfg(feature = "wdio")]
             commands::e2e_set_today,

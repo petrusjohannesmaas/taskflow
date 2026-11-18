@@ -1,7 +1,7 @@
-//! The routine checklist: five fixed windows, each holding items that repeat on
-//! every weekday. An item has a first day and, once removed, a day it stops
-//! showing. Its title and its ticked or crossed-out state are kept per day, so
-//! a change starts today and earlier days stay as they were.
+//! The routine checklist: three fixed slots, each holding blocks that repeat on
+//! every weekday. A block has a first day and, once removed, a day it stops
+//! showing. Its title is kept per day, while its icon and description sit on the
+//! block itself, so an edit starts today and earlier days stay as they were.
 
 use crate::error::AppError;
 use crate::tracker::{db_error, missing_row};
@@ -9,15 +9,15 @@ use chrono::{Datelike, NaiveDate, Weekday};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-/// The windows in the order they show, as (key, name). The key is stored with
-/// each item, and the migration's check lists the same keys.
-pub const WINDOWS: [(&str, &str); 5] = [
-    ("morning_routine", "Morning routine"),
-    ("morning_session", "Morning session"),
-    ("lunch_routine", "Lunch routine"),
-    ("afternoon_session", "Afternoon session"),
-    ("evening", "Evening"),
-];
+/// The slots in the order they show, as (key, name). The key is stored with
+/// each block, and the migration's check lists the same keys.
+pub const SLOTS: [(&str, &str); 3] = [("morning", "Morning"), ("afternoon", "Afternoon"), ("evening", "Evening")];
+
+/// A slot holds at most this many blocks that are live today.
+const BLOCKS_PER_SLOT: i64 = 3;
+
+/// The longest description a block may have, counted in characters.
+const DESCRIPTION_LIMIT: usize = 50;
 
 /// What the owner did with an item on one day. An open item has no stored row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,24 +52,26 @@ impl RoutineState {
 pub struct RoutineItem {
     pub id: i64,
     pub title: String,
+    pub icon: String,
+    pub description: String,
     pub state: RoutineState,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct RoutineWindow {
+pub struct RoutineSlot {
     pub key: &'static str,
     pub name: &'static str,
     pub items: Vec<RoutineItem>,
 }
 
 /// One day of the checklist. `today` comes with it so the screen needs no clock
-/// of its own. On a weekend `windows` is empty.
+/// of its own. On a weekend `slots` is empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RoutineDay {
     pub date: String,
     pub today: String,
     pub weekend: bool,
-    pub windows: Vec<RoutineWindow>,
+    pub slots: Vec<RoutineSlot>,
 }
 
 /// The checklist for `date`, or for `today` when no date is given.
@@ -83,7 +85,7 @@ pub fn routine_day(connection: &Connection, today: NaiveDate, date: Option<&str>
         date: day_text(shown),
         today: day_text(today),
         weekend,
-        windows: if weekend { Vec::new() } else { windows_on(connection, shown)? },
+        slots: if weekend { Vec::new() } else { slots_on(connection, shown)? },
     })
 }
 
@@ -106,15 +108,15 @@ fn is_weekend(day: NaiveDate) -> bool {
 /// The condition for an item to show on the day bound to `?1`.
 const SHOWS_ON_DAY: &str = "i.first_day <= ?1 AND (i.end_day IS NULL OR ?1 < i.end_day)";
 
-/// The five windows with the items that show on `day`, in the order added.
-fn windows_on(connection: &Connection, day: NaiveDate) -> Result<Vec<RoutineWindow>, AppError> {
+/// The three slots with the blocks that show on `day`, in the order added.
+fn slots_on(connection: &Connection, day: NaiveDate) -> Result<Vec<RoutineSlot>, AppError> {
     let mut statement = connection
         .prepare(&format!(
             "SELECT i.id, i.slot,
                     (SELECT t.title FROM routine_titles t
                      WHERE t.item_id = i.id AND t.from_day <= ?1
                      ORDER BY t.from_day DESC LIMIT 1),
-                    s.state
+                    i.icon, i.description, s.state
              FROM routine_items i
              LEFT JOIN routine_states s ON s.item_id = i.id AND s.day = ?1
              WHERE {SHOWS_ON_DAY}
@@ -123,23 +125,32 @@ fn windows_on(connection: &Connection, day: NaiveDate) -> Result<Vec<RoutineWind
         .map_err(db_error)?;
     let rows = statement
         .query_map([day_text(day)], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, Option<String>>(3)?))
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, Option<String>>(5)?,
+            ))
         })
         .map_err(db_error)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(db_error)?;
 
-    Ok(WINDOWS
+    Ok(SLOTS
         .iter()
-        .map(|&(key, name)| RoutineWindow {
+        .map(|&(key, name)| RoutineSlot {
             key,
             name,
             items: rows
                 .iter()
-                .filter(|(_, slot, _, _)| slot == key)
-                .map(|(id, _, title, state)| RoutineItem {
+                .filter(|(_, slot, ..)| slot == key)
+                .map(|(id, _, title, icon, description, state)| RoutineItem {
                     id: *id,
                     title: title.clone(),
+                    icon: icon.clone(),
+                    description: description.clone(),
                     state: RoutineState::from_stored(state.as_deref()),
                 })
                 .collect(),
@@ -187,21 +198,45 @@ pub fn set_routine_state(
     .map_err(db_error)
 }
 
-/// Adds an item to the end of a window, starting today.
-pub fn add_routine_item(connection: &mut Connection, today: NaiveDate, slot: &str, title: &str) -> Result<(), AppError> {
+/// Adds a block to the end of a slot, starting today. A slot holds at most
+/// three blocks that are live today.
+pub fn add_routine_item(
+    connection: &mut Connection,
+    today: NaiveDate,
+    slot: &str,
+    title: &str,
+    icon: &str,
+    description: &str,
+) -> Result<(), AppError> {
     let title = check_title(title)?;
-    if !WINDOWS.iter().any(|&(key, _)| key == slot) {
-        return Err(AppError::invalid("That window doesn't exist."));
+    if !SLOTS.iter().any(|&(key, _)| key == slot) {
+        return Err(AppError::invalid("That slot doesn't exist."));
     }
+    let icon = check_icon(icon)?;
+    check_description(description)?;
+    let today_text = day_text(today);
     let transaction = connection.transaction().map_err(db_error)?;
+    let live: i64 = transaction
+        .query_row(
+            &format!("SELECT count(*) FROM routine_items i WHERE i.slot = ?2 AND {SHOWS_ON_DAY}"),
+            (&today_text, slot),
+            |row| row.get(0),
+        )
+        .map_err(db_error)?;
+    if live >= BLOCKS_PER_SLOT {
+        return Err(AppError::invalid("A slot holds at most three blocks."));
+    }
     transaction
-        .execute("INSERT INTO routine_items (slot, first_day) VALUES (?1, ?2)", (slot, day_text(today)))
+        .execute(
+            "INSERT INTO routine_items (slot, first_day, icon, description) VALUES (?1, ?2, ?3, ?4)",
+            (slot, &today_text, icon, description),
+        )
         .map_err(db_error)?;
     let id = transaction.last_insert_rowid();
     transaction
         .execute(
             "INSERT INTO routine_titles (item_id, from_day, title) VALUES (?1, ?2, ?3)",
-            (id, day_text(today), title),
+            (id, &today_text, title),
         )
         .map_err(db_error)?;
     transaction.commit().map_err(db_error)
@@ -213,6 +248,30 @@ fn check_title(title: &str) -> Result<&str, AppError> {
     if title.is_empty() { Err(AppError::invalid("Enter a title for the item.")) } else { Ok(title) }
 }
 
+/// A Lucide icon name: lower-case words joined by single hyphens, such as
+/// "circle-check". The screen offers the list, and Rust keeps the column from
+/// holding anything else.
+fn check_icon(icon: &str) -> Result<&str, AppError> {
+    let shape = icon.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    let starts_right = icon.chars().next().is_some_and(|c| c.is_ascii_lowercase());
+    let ends_right = icon.chars().last().is_some_and(|c| c.is_ascii_alphanumeric());
+    if shape && starts_right && ends_right && !icon.contains("--") {
+        Ok(icon)
+    } else {
+        Err(AppError::invalid("Choose an icon from the list."))
+    }
+}
+
+/// A description of up to 50 characters. Characters are counted, not bytes, so
+/// an accented letter counts once.
+fn check_description(description: &str) -> Result<(), AppError> {
+    if description.chars().count() > DESCRIPTION_LIMIT {
+        Err(AppError::invalid("Keep the description to 50 characters or fewer."))
+    } else {
+        Ok(())
+    }
+}
+
 /// The first day of an item that is still live. An item that was removed, or
 /// never existed, says it no longer exists.
 fn live_first_day(connection: &Connection, id: i64) -> Result<String, AppError> {
@@ -221,18 +280,34 @@ fn live_first_day(connection: &Connection, id: i64) -> Result<String, AppError> 
         .map_err(|error| missing_row(error, "item"))
 }
 
-/// Gives a live item a new title from today. Earlier days keep the old one.
-pub fn rename_routine_item(connection: &Connection, today: NaiveDate, id: i64, title: &str) -> Result<(), AppError> {
+/// Gives a live block a new title from today, and sets its icon and
+/// description. Earlier days keep the old title and show the current icon and
+/// description, which have no history.
+pub fn edit_routine_item(
+    connection: &mut Connection,
+    today: NaiveDate,
+    id: i64,
+    title: &str,
+    icon: &str,
+    description: &str,
+) -> Result<(), AppError> {
     let title = check_title(title)?;
-    live_first_day(connection, id)?;
-    connection
+    let icon = check_icon(icon)?;
+    check_description(description)?;
+    let today_text = day_text(today);
+    let transaction = connection.transaction().map_err(db_error)?;
+    live_first_day(&transaction, id)?;
+    transaction
         .execute(
             "INSERT INTO routine_titles (item_id, from_day, title) VALUES (?1, ?2, ?3)
              ON CONFLICT (item_id, from_day) DO UPDATE SET title = excluded.title",
-            (id, day_text(today), title),
+            (id, &today_text, title),
         )
-        .map(|_| ())
-        .map_err(db_error)
+        .map_err(db_error)?;
+    transaction
+        .execute("UPDATE routine_items SET icon = ?2, description = ?3 WHERE id = ?1", (id, icon, description))
+        .map_err(db_error)?;
+    transaction.commit().map_err(db_error)
 }
 
 /// Hides an item from today onward. Earlier days still show it.
@@ -285,7 +360,10 @@ mod tests {
     /// Adds an item straight into the tables, since adding is a separate command.
     fn insert_item(connection: &Connection, slot: &str, title: &str, first_day: &str, end_day: Option<&str>) -> i64 {
         connection
-            .execute("INSERT INTO routine_items (slot, first_day, end_day) VALUES (?1, ?2, ?3)", (slot, first_day, end_day))
+            .execute(
+                "INSERT INTO routine_items (slot, first_day, end_day, icon) VALUES (?1, ?2, ?3, 'circle-check')",
+                (slot, first_day, end_day),
+            )
             .unwrap();
         let id = connection.last_insert_rowid();
         connection
@@ -299,71 +377,68 @@ mod tests {
     }
 
     fn items<'a>(day: &'a RoutineDay, key: &str) -> Vec<(&'a str, RoutineState)> {
-        let window = day.windows.iter().find(|w| w.key == key).unwrap();
-        window.items.iter().map(|i| (i.title.as_str(), i.state)).collect()
+        let slot = day.slots.iter().find(|s| s.key == key).unwrap();
+        slot.items.iter().map(|i| (i.title.as_str(), i.state)).collect()
     }
 
     fn state_of(connection: &Connection, id: i64, date: &str) -> RoutineState {
         let day = view(connection, date);
-        day.windows.iter().flat_map(|w| &w.items).find(|i| i.id == id).unwrap().state
+        day.slots.iter().flat_map(|s| &s.items).find(|i| i.id == id).unwrap().state
     }
 
     #[test]
-    fn shows_the_five_windows_in_order_with_their_names() {
+    fn shows_morning_afternoon_and_evening_in_order() {
         let connection = db::open_memory();
 
         let day = view(&connection, MONDAY);
 
-        let windows: Vec<_> = day.windows.iter().map(|w| (w.key, w.name)).collect();
-        assert_eq!(
-            windows,
-            [
-                ("morning_routine", "Morning routine"),
-                ("morning_session", "Morning session"),
-                ("lunch_routine", "Lunch routine"),
-                ("afternoon_session", "Afternoon session"),
-                ("evening", "Evening"),
-            ]
-        );
-        assert!(day.windows.iter().all(|w| w.items.is_empty()));
+        let slots: Vec<_> = day.slots.iter().map(|s| (s.key, s.name)).collect();
+        assert_eq!(slots, [("morning", "Morning"), ("afternoon", "Afternoon"), ("evening", "Evening")]);
+        assert!(day.slots.iter().all(|s| s.items.is_empty()));
     }
 
     #[test]
-    fn the_table_accepts_every_window_key_and_nothing_else() {
+    fn the_table_accepts_every_slot_key_and_nothing_else() {
         let connection = db::open_memory();
 
-        for (key, _) in WINDOWS {
+        for (key, _) in SLOTS {
             connection
-                .execute("INSERT INTO routine_items (slot, first_day) VALUES (?1, ?2)", (key, MONDAY))
+                .execute(
+                    "INSERT INTO routine_items (slot, first_day, icon) VALUES (?1, ?2, 'circle-check')",
+                    (key, MONDAY),
+                )
                 .unwrap();
         }
 
         assert!(connection
-            .execute("INSERT INTO routine_items (slot, first_day) VALUES ('midnight', ?1)", [MONDAY])
+            .execute(
+                "INSERT INTO routine_items (slot, first_day, icon) VALUES ('morning_routine', ?1, 'circle-check')",
+                [MONDAY],
+            )
             .is_err());
     }
 
     #[test]
-    fn an_item_starts_open_in_its_window() {
+    fn an_item_starts_open_in_its_slot() {
         let connection = db::open_memory();
         insert_item(&connection, "evening", "Pray", MONDAY, None);
 
         let day = view(&connection, MONDAY);
 
         assert_eq!(items(&day, "evening"), [("Pray", RoutineState::Open)]);
-        assert!(items(&day, "morning_routine").is_empty());
+        assert!(items(&day, "morning").is_empty());
     }
 
     #[test]
     fn items_keep_the_order_they_were_added_in() {
         let connection = db::open_memory();
-        insert_item(&connection, "evening", "Second window item", MONDAY, None);
-        insert_item(&connection, "morning_routine", "Zebra", MONDAY, None);
-        insert_item(&connection, "morning_routine", "Apple", MONDAY, None);
+        insert_item(&connection, "evening", "Second slot item", MONDAY, None);
+        insert_item(&connection, "morning", "Zebra", MONDAY, None);
+        insert_item(&connection, "morning", "Apple", MONDAY, None);
 
         let day = view(&connection, MONDAY);
 
-        let titles: Vec<_> = items(&day, "morning_routine").into_iter().map(|(t, _)| t).collect();
+        let titles: Vec<_> = items(&day, "morning").into_iter().map(|(t, _)| t).collect();
         assert_eq!(titles, ["Zebra", "Apple"]);
     }
 
@@ -439,20 +514,20 @@ mod tests {
 
         // And the Monday is in the past from the Tuesday's point of view.
         let tuesday = routine_day(&connection, day(TUESDAY), Some(MONDAY)).unwrap();
-        assert_eq!(tuesday.windows[4].items[0].state, RoutineState::Open);
+        assert_eq!(tuesday.slots[2].items[0].state, RoutineState::Open);
         set_routine_state(&mut connection, id, MONDAY, RoutineState::Ticked).unwrap();
         assert_eq!(state_of(&connection, id, MONDAY), RoutineState::Ticked);
     }
 
     #[test]
-    fn a_weekend_has_no_windows() {
+    fn a_weekend_has_no_slots() {
         let connection = db::open_memory();
         insert_item(&connection, "evening", "Pray", "2026-10-05", None);
 
         for weekend in [SATURDAY, SUNDAY] {
             let day = view(&connection, weekend);
             assert!(day.weekend, "{weekend}");
-            assert!(day.windows.is_empty(), "{weekend}");
+            assert!(day.slots.is_empty(), "{weekend}");
             assert_eq!(day.date, weekend);
         }
         assert!(!view(&connection, MONDAY).weekend);
@@ -526,7 +601,7 @@ mod tests {
         let path = dir.path().join("taskflow.db");
         let id = {
             let mut connection = db::open_with(&path, db::MIGRATIONS).unwrap();
-            let id = insert_item(&connection, "lunch_routine", "Eat", MONDAY, None);
+            let id = insert_item(&connection, "afternoon", "Eat", MONDAY, None);
             set_routine_state(&mut connection, id, MONDAY, RoutineState::Crossed).unwrap();
             id
         };
@@ -534,23 +609,23 @@ mod tests {
         let connection = db::open_with(&path, db::MIGRATIONS).unwrap();
 
         let day = view(&connection, MONDAY);
-        assert_eq!(items(&day, "lunch_routine"), [("Eat", RoutineState::Crossed)]);
-        assert_eq!(day.windows[2].items[0].id, id);
+        assert_eq!(items(&day, "afternoon"), [("Eat", RoutineState::Crossed)]);
+        assert_eq!(day.slots[1].items[0].id, id);
     }
 
     // The edits take today as an argument, so a test plays out several days.
     fn add(connection: &mut Connection, today: &str, slot: &str, title: &str) {
-        add_routine_item(connection, day(today), slot, title).unwrap();
+        add_routine_item(connection, day(today), slot, title, "circle-check", "").unwrap();
     }
 
     fn id_of(connection: &Connection, date: &str, title: &str) -> i64 {
         let day = view(connection, date);
-        day.windows.iter().flat_map(|w| &w.items).find(|i| i.title == title).unwrap().id
+        day.slots.iter().flat_map(|s| &s.items).find(|i| i.title == title).unwrap().id
     }
 
     fn all_items(connection: &Connection, date: &str) -> Vec<String> {
         let day = view(connection, date);
-        day.windows.iter().flat_map(|w| &w.items).map(|i| i.title.clone()).collect()
+        day.slots.iter().flat_map(|s| &s.items).map(|i| i.title.clone()).collect()
     }
 
     fn rows(connection: &Connection, table: &str) -> i64 {
@@ -558,7 +633,7 @@ mod tests {
     }
 
     #[test]
-    fn adds_an_item_at_the_end_of_the_window_open_and_starting_today() {
+    fn adds_an_item_at_the_end_of_the_slot_open_and_starting_today() {
         let mut connection = db::open_memory();
         add(&mut connection, MONDAY, "evening", "Pray");
         add(&mut connection, MONDAY, "evening", "Read");
@@ -577,19 +652,19 @@ mod tests {
         assert_eq!(items(&view(&connection, MONDAY), "evening")[0].0, "Pray");
 
         for title in ["", "   ", "\t\n"] {
-            let error = add_routine_item(&mut connection, day(MONDAY), "evening", title).unwrap_err();
+            let error = add_routine_item(&mut connection, day(MONDAY), "evening", title, "circle-check", "").unwrap_err();
             assert_eq!(error, AppError::invalid("Enter a title for the item."), "{title:?}");
         }
         assert_eq!(rows(&connection, "routine_items"), 1);
     }
 
     #[test]
-    fn refuses_a_window_that_is_not_one_of_the_five() {
+    fn refuses_a_slot_that_is_not_one_of_the_three() {
         let mut connection = db::open_memory();
 
-        let error = add_routine_item(&mut connection, day(MONDAY), "midnight", "Pray").unwrap_err();
+        let error = add_routine_item(&mut connection, day(MONDAY), "midnight", "Pray", "circle-check", "").unwrap_err();
 
-        assert_eq!(error.kind, ErrorKind::Invalid);
+        assert_eq!(error, AppError::invalid("That slot doesn't exist."));
         assert_eq!(rows(&connection, "routine_items"), 0);
     }
 
@@ -607,14 +682,14 @@ mod tests {
     }
 
     #[test]
-    fn a_rename_starts_today_and_earlier_days_keep_the_old_title_and_state() {
+    fn an_edit_starts_today_and_earlier_days_keep_the_old_title_and_state() {
         let mut connection = db::open_memory();
         add(&mut connection, MONDAY, "evening", "Pray");
         let id = id_of(&connection, MONDAY, "Pray");
         set_routine_state(&mut connection, id, MONDAY, RoutineState::Ticked).unwrap();
         set_routine_state(&mut connection, id, TUESDAY, RoutineState::Crossed).unwrap();
 
-        rename_routine_item(&mut connection, day(WEDNESDAY), id, "Pray and read").unwrap();
+        edit_routine_item(&mut connection, day(WEDNESDAY), id, "Pray and read", "circle-check", "").unwrap();
 
         assert_eq!(items(&view(&connection, MONDAY), "evening"), [("Pray", RoutineState::Ticked)]);
         assert_eq!(items(&view(&connection, TUESDAY), "evening"), [("Pray", RoutineState::Crossed)]);
@@ -623,27 +698,27 @@ mod tests {
     }
 
     #[test]
-    fn a_rename_keeps_the_state_of_today_and_later_days() {
+    fn an_edit_keeps_the_state_of_today_and_later_days() {
         let mut connection = db::open_memory();
         add(&mut connection, MONDAY, "evening", "Pray");
         let id = id_of(&connection, MONDAY, "Pray");
         set_routine_state(&mut connection, id, WEDNESDAY, RoutineState::Ticked).unwrap();
         set_routine_state(&mut connection, id, "2026-10-15", RoutineState::Crossed).unwrap();
 
-        rename_routine_item(&mut connection, day(WEDNESDAY), id, "Pray and read").unwrap();
+        edit_routine_item(&mut connection, day(WEDNESDAY), id, "Pray and read", "circle-check", "").unwrap();
 
         assert_eq!(items(&view(&connection, WEDNESDAY), "evening"), [("Pray and read", RoutineState::Ticked)]);
         assert_eq!(items(&view(&connection, "2026-10-15"), "evening"), [("Pray and read", RoutineState::Crossed)]);
     }
 
     #[test]
-    fn a_second_rename_on_the_same_day_replaces_the_first() {
+    fn a_second_edit_on_the_same_day_replaces_the_first() {
         let mut connection = db::open_memory();
         add(&mut connection, MONDAY, "evening", "Pray");
         let id = id_of(&connection, MONDAY, "Pray");
 
-        rename_routine_item(&mut connection, day(WEDNESDAY), id, "First").unwrap();
-        rename_routine_item(&mut connection, day(WEDNESDAY), id, "Second").unwrap();
+        edit_routine_item(&mut connection, day(WEDNESDAY), id, "First", "circle-check", "").unwrap();
+        edit_routine_item(&mut connection, day(WEDNESDAY), id, "Second", "circle-check", "").unwrap();
 
         assert_eq!(all_items(&connection, WEDNESDAY), ["Second"]);
         assert_eq!(all_items(&connection, MONDAY), ["Pray"]);
@@ -651,15 +726,39 @@ mod tests {
     }
 
     #[test]
-    fn a_rename_keeps_the_items_place_in_its_window() {
+    fn an_edit_keeps_the_items_place_in_its_slot() {
         let mut connection = db::open_memory();
         add(&mut connection, MONDAY, "evening", "A");
         add(&mut connection, MONDAY, "evening", "B");
         let first = id_of(&connection, MONDAY, "A");
 
-        rename_routine_item(&mut connection, day(TUESDAY), first, "Z").unwrap();
+        edit_routine_item(&mut connection, day(TUESDAY), first, "Z", "circle-check", "").unwrap();
 
         assert_eq!(all_items(&connection, TUESDAY), ["Z", "B"]);
+    }
+
+    #[test]
+    fn editing_keeps_the_title_history_but_not_the_icon_or_description() {
+        let mut connection = db::open_memory();
+        add_routine_item(&mut connection, day(MONDAY), "morning", "Run", "footprints", "5 km").unwrap();
+        let id = id_of(&connection, MONDAY, "Run");
+
+        edit_routine_item(&mut connection, day(WEDNESDAY), id, "Walk", "dumbbell", "Easy").unwrap();
+
+        // The title keeps its history, so the Tuesday still says "Run".
+        let tuesday = view(&connection, TUESDAY);
+        let block = &tuesday.slots[0].items[0];
+        assert_eq!(
+            (block.title.as_str(), block.icon.as_str(), block.description.as_str()),
+            ("Run", "dumbbell", "Easy")
+        );
+
+        let wednesday = view(&connection, WEDNESDAY);
+        let block = &wednesday.slots[0].items[0];
+        assert_eq!(
+            (block.title.as_str(), block.icon.as_str(), block.description.as_str()),
+            ("Walk", "dumbbell", "Easy")
+        );
     }
 
     #[test]
@@ -668,7 +767,8 @@ mod tests {
         add(&mut connection, MONDAY, "evening", "Pray");
         let id = id_of(&connection, MONDAY, "Pray");
 
-        let error = rename_routine_item(&mut connection, day(TUESDAY), id, "  ").unwrap_err();
+        let error =
+            edit_routine_item(&mut connection, day(TUESDAY), id, "  ", "circle-check", "").unwrap_err();
 
         assert_eq!(error, AppError::invalid("Enter a title for the item."));
         assert_eq!(all_items(&connection, TUESDAY), ["Pray"]);
@@ -708,21 +808,27 @@ mod tests {
     }
 
     #[test]
-    fn renaming_or_removing_an_item_that_is_gone_says_it_no_longer_exists() {
+    fn editing_or_removing_an_item_that_is_gone_says_it_no_longer_exists() {
         let mut connection = db::open_memory();
         add(&mut connection, MONDAY, "evening", "Pray");
         let id = id_of(&connection, MONDAY, "Pray");
         remove_routine_item(&mut connection, day(WEDNESDAY), id).unwrap();
         let gone = AppError::invalid("That item no longer exists.");
 
-        assert_eq!(rename_routine_item(&mut connection, day(WEDNESDAY), id, "New").unwrap_err(), gone);
+        assert_eq!(
+            edit_routine_item(&mut connection, day(WEDNESDAY), id, "New", "circle-check", "").unwrap_err(),
+            gone
+        );
         assert_eq!(remove_routine_item(&mut connection, day(WEDNESDAY), id).unwrap_err(), gone);
-        assert_eq!(rename_routine_item(&mut connection, day(WEDNESDAY), 99, "New").unwrap_err(), gone);
+        assert_eq!(
+            edit_routine_item(&mut connection, day(WEDNESDAY), 99, "New", "circle-check", "").unwrap_err(),
+            gone
+        );
         assert_eq!(remove_routine_item(&mut connection, day(WEDNESDAY), 99).unwrap_err(), gone);
     }
 
     #[test]
-    fn a_window_may_hold_two_items_with_the_same_title() {
+    fn a_slot_may_hold_two_items_with_the_same_title() {
         let mut connection = db::open_memory();
         add(&mut connection, MONDAY, "evening", "Pray");
         add(&mut connection, MONDAY, "evening", "Pray");
@@ -731,11 +837,91 @@ mod tests {
     }
 
     #[test]
+    fn refuses_a_fourth_block_in_a_slot() {
+        let mut connection = db::open_memory();
+        for title in ["One", "Two", "Three"] {
+            add(&mut connection, MONDAY, "morning", title);
+        }
+
+        let error =
+            add_routine_item(&mut connection, day(MONDAY), "morning", "Four", "circle-check", "").unwrap_err();
+
+        assert_eq!(error, AppError::invalid("A slot holds at most three blocks."));
+        assert_eq!(all_items(&connection, MONDAY), ["One", "Two", "Three"]);
+
+        // Another slot still takes a block.
+        add(&mut connection, MONDAY, "afternoon", "Afternoon one");
+        assert_eq!(all_items(&connection, MONDAY), ["One", "Two", "Three", "Afternoon one"]);
+    }
+
+    #[test]
+    fn a_removed_block_frees_its_place() {
+        let mut connection = db::open_memory();
+        for title in ["One", "Two", "Three"] {
+            add(&mut connection, MONDAY, "morning", title);
+        }
+        let id = id_of(&connection, MONDAY, "Two");
+
+        remove_routine_item(&mut connection, day(WEDNESDAY), id).unwrap();
+        add(&mut connection, WEDNESDAY, "morning", "Four");
+
+        assert_eq!(all_items(&connection, WEDNESDAY), ["One", "Three", "Four"]);
+    }
+
+    #[test]
+    fn add_stores_the_icon_and_description() {
+        let mut connection = db::open_memory();
+        add_routine_item(&mut connection, day(MONDAY), "morning", "Work out", "dumbbell", "20 minutes").unwrap();
+
+        let day = view(&connection, MONDAY);
+
+        let block = &day.slots[0].items[0];
+        assert_eq!(
+            (block.title.as_str(), block.icon.as_str(), block.description.as_str()),
+            ("Work out", "dumbbell", "20 minutes")
+        );
+    }
+
+    #[test]
+    fn refuses_a_description_over_50_characters() {
+        let mut connection = db::open_memory();
+        // Fifty characters with an accented letter in it, so a count in bytes
+        // would refuse it.
+        let longest = "é".repeat(50);
+
+        let error = add_routine_item(
+            &mut connection,
+            day(MONDAY),
+            "morning",
+            "One",
+            "circle-check",
+            &"a".repeat(51),
+        )
+        .unwrap_err();
+        assert_eq!(error, AppError::invalid("Keep the description to 50 characters or fewer."));
+        assert!(all_items(&connection, MONDAY).is_empty());
+
+        add_routine_item(&mut connection, day(MONDAY), "morning", "One", "circle-check", &longest).unwrap();
+        assert_eq!(view(&connection, MONDAY).slots[0].items[0].description, longest);
+    }
+
+    #[test]
+    fn refuses_an_icon_that_is_not_a_lucide_name() {
+        let mut connection = db::open_memory();
+
+        for icon in ["../x", "Dumbbell", ""] {
+            let error = add_routine_item(&mut connection, day(MONDAY), "morning", "One", icon, "").unwrap_err();
+            assert_eq!(error, AppError::invalid("Choose an icon from the list."), "{icon:?}");
+        }
+        assert_eq!(rows(&connection, "routine_items"), 0);
+    }
+
+    #[test]
     fn a_database_failure_while_editing_is_a_storage_error() {
         let storage = |result: Result<(), AppError>| assert_eq!(result.unwrap_err().kind, ErrorKind::Storage);
 
-        storage(add_routine_item(&mut broken_connection(), day(MONDAY), "evening", "Pray"));
-        storage(rename_routine_item(&mut broken_connection(), day(MONDAY), 1, "Pray"));
+        storage(add_routine_item(&mut broken_connection(), day(MONDAY), "evening", "Pray", "circle-check", ""));
+        storage(edit_routine_item(&mut broken_connection(), day(MONDAY), 1, "Pray", "circle-check", ""));
         storage(remove_routine_item(&mut broken_connection(), day(MONDAY), 1));
     }
 
