@@ -6,6 +6,7 @@
   import { Button } from '$lib/components/ui/button/index.js';
   import { Card } from '$lib/components/ui/card/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
+  import TimeSelect from '../../components/TimeSelect.svelte';
   import type { Task } from './api';
   import { duePill, withDate, type DuePill, type TaskDraft } from './tasks';
 
@@ -17,6 +18,7 @@
     busy,
     editing,
     draft,
+    timeInvalid = $bindable(false),
     onstartedit,
     oncancel,
     onedit,
@@ -29,6 +31,7 @@
     busy: boolean;
     editing: boolean;
     draft: TaskDraft;
+    timeInvalid?: boolean;
     onstartedit: () => void;
     oncancel: () => void;
     onedit: (draft: TaskDraft) => void;
@@ -72,16 +75,12 @@
           value={draft.date}
           oninput={(event) => onedit(withDate(draft, event.currentTarget.value))}
         />
-        <Input
-          class="w-24"
-          aria-label="Edit time"
-          placeholder="HH:MM"
-          inputmode="numeric"
-          maxlength="5"
-          pattern="[0-2][0-9]:[0-5][0-9]"
+        <TimeSelect
+          label="Edit time"
           disabled={!draft.date}
           value={draft.time}
-          oninput={(event) => onedit({ ...draft, time: event.currentTarget.value })}
+          bind:invalid={timeInvalid}
+          onchange={(time) => onedit({ ...draft, time })}
         />
         <Button type="submit" disabled={busy}>Save</Button>
         <Button type="button" variant="secondary" onclick={oncancel}>Cancel</Button>

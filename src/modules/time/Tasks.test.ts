@@ -330,6 +330,36 @@ describe('Tasks', () => {
     });
   });
 
+  it('editing the time to 930 saves 09:30', async () => {
+    const { calls } = backend({ tasks: [{ id: 't1', title: 'Buy milk', description: '', date: '2026-10-15', time: '08:00' }] });
+    await ready();
+    await screen.findByText('Buy milk');
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit Buy milk' }));
+
+    await fireEvent.input(screen.getByLabelText('Edit time'), { target: { value: '930' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByLabelText('Edit title')).toBeNull());
+    expect(calls.find((c) => c.cmd === 'update_task')?.args).toEqual({
+      id: 't1',
+      input: { title: 'Buy milk', description: null, date: '2026-10-15', time: '09:30' },
+    });
+  });
+
+  it('an impossible edited time blocks the save', async () => {
+    const { calls } = backend({ tasks: [{ id: 't1', title: 'Buy milk', description: '', date: '2026-10-15', time: '08:00' }] });
+    await ready();
+    await screen.findByText('Buy milk');
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit Buy milk' }));
+
+    await fireEvent.input(screen.getByLabelText('Edit time'), { target: { value: '21.5' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Enter a time such as 09:30.')).toBeTruthy();
+    expect(calls.map((c) => c.cmd)).toEqual(['list_tasks']);
+    expect(screen.getByLabelText('Edit title')).toBeTruthy();
+  });
+
   it('cancels an edit without calling the backend', async () => {
     const { calls } = backend({ tasks: [milk] });
     await ready();

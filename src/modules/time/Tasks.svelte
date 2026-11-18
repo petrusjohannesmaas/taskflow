@@ -6,7 +6,7 @@
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
   import { errorKind, errorMessage } from '../../lib/errors';
   import { addTask, completeTask, deleteTask, listTasks, updateTask, type Task } from './api';
-  import { todayIso } from './format';
+  import { parseTime, todayIso } from './format';
   import TaskItem from './TaskItem.svelte';
   import { blankDraft, draftToInput, groupTasks, withDate, type TaskDraft } from './tasks';
   import type { SubFeature } from '../types';
@@ -26,6 +26,8 @@
   let draft = $state<TaskDraft>(blankDraft());
   let editingId = $state<string | null>(null);
   let edit = $state<TaskDraft>(blankDraft());
+  // Set while the edit form's time is not a 24-hour time, so its save waits.
+  let editTimeInvalid = $state(false);
   let deleting = $state<Task | null>(null);
 
   const columns = $derived(groupTasks(tasks, today));
@@ -83,6 +85,7 @@
 
   function startEdit(task: Task) {
     editingId = task.id;
+    editTimeInvalid = false;
     edit = { title: task.title, description: task.description, date: task.date ?? '', time: task.time ?? '' };
   }
 
@@ -92,10 +95,18 @@
       error = 'Enter a title for the task.';
       return;
     }
-    const input = draftToInput(edit);
+    // A time that is not a 24-hour time holds the save up, and the selector
+    // says what it wants.
+    const time = edit.time.trim() ? parseTime(edit.time) : '';
+    if (time === null) {
+      editTimeInvalid = true;
+      return;
+    }
+    editTimeInvalid = false;
+    const input = draftToInput({ ...edit, time });
     const task = tasks.find((t) => t.id === id);
     // Sending the date back would turn a recurring task into a one-off.
-    if (task && edit.date === (task.date ?? '') && edit.time === (task.time ?? '')) input.keep_due = true;
+    if (task && edit.date === (task.date ?? '') && time === (task.time ?? '')) input.keep_due = true;
     if (await change(() => updateTask(id, input))) editingId = null;
   }
 
@@ -113,8 +124,12 @@
     {busy}
     editing={editingId === task.id}
     draft={edit}
+    bind:timeInvalid={editTimeInvalid}
     onstartedit={() => startEdit(task)}
-    oncancel={() => (editingId = null)}
+    oncancel={() => {
+      editingId = null;
+      editTimeInvalid = false;
+    }}
     onedit={(next) => (edit = next)}
     onsave={(event) => save(event, task.id)}
     oncomplete={() => change(() => completeTask(task.id))}
