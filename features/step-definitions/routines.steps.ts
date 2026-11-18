@@ -8,7 +8,6 @@ const CONFIRM = '[role="alertdialog"]';
 
 const slotKey = (name: string) => name.toLowerCase();
 const slotSelector = (name: string) => `section[data-slot="${slotKey(name)}"]`;
-const slotSection = (name: string) => $(slotSelector(name));
 const blockRow = (title: string) => $(`//li[@data-block][.//h4[normalize-space(.)="${title}"]]`);
 const stateButton = (verb: 'Tick' | 'Cross out', title: string) => $(`button[aria-label="${verb} ${title}"]`);
 
