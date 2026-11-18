@@ -58,7 +58,7 @@
   const count = (n: number) => `${n} ${n === 1 ? 'timeblock' : 'timeblocks'}`;
 </script>
 
-<div class="flex flex-wrap items-end gap-3">
+<div class="flex flex-wrap items-end gap-3" data-testid="tracker-top-bar">
   <div class="flex min-w-48 flex-1 flex-col gap-1">
     <span class="text-xs text-muted-foreground">What are you working on?</span>
     <Input
