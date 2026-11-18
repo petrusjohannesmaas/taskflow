@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
+import { toast } from 'svelte-sonner';
 import Tasks from './Tasks.svelte';
 import TasksWithToaster from '../../test/TasksWithToaster.svelte';
 import { taskDialog } from './taskDialog.svelte';
@@ -61,8 +62,12 @@ beforeEach(() => {
   taskDialog.close();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  // A toast is shared state too. Dismissing flags it, and the mounted Toaster removes it
+  // a moment later, so wait for that before the next test mounts a new Toaster.
+  toast.dismiss();
+  await waitFor(() => expect(document.querySelector('[data-sonner-toast]')).toBeNull());
 });
 
 const titleField = () => screen.getByLabelText('Title') as HTMLInputElement;
@@ -651,19 +656,6 @@ describe('the add-task dialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('closing an empty dialog shows no toast', async () => {
-    backend();
-    render(TasksWithToaster, { subFeature });
-    await screen.findByText('Your Inbox is empty.');
-
-    taskDialog.open();
-    await screen.findByLabelText('Title');
-    await fireEvent.keyDown(titleField(), { key: 'Escape' });
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByText('Task discarded')).toBeNull();
-  });
-
   it('a new dialog starts without the last time error', async () => {
     backend();
     render(TasksWithToaster, { subFeature });
@@ -682,5 +674,18 @@ describe('the add-task dialog', () => {
     const dialog = await screen.findByRole('dialog');
 
     expect(within(dialog).queryByText('Enter a time such as 09:30.')).toBeNull();
+  });
+
+  it('closing an empty dialog shows no toast', async () => {
+    backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.keyDown(titleField(), { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Task discarded')).toBeNull();
   });
 });
