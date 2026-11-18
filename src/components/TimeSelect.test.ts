@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import TimeSelect from './TimeSelect.svelte';
 
 function open(options: Record<string, unknown> = {}) {
@@ -66,14 +66,15 @@ describe('TimeSelect', () => {
     await fireEvent.keyDown(minutes(), { key: 'Enter' });
 
     expect(field.value).toBe('10:45');
-    expect(screen.queryByRole('listbox', { name: 'Hours' })).toBeNull();
+    // The popover unmounts a frame after it closes.
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Hours' })).toBeNull());
 
     await fireEvent.click(pickButton());
     await fireEvent.keyDown(hours(), { key: 'ArrowDown' });
     await fireEvent.keyDown(hours(), { key: 'Escape' });
 
     expect(field.value).toBe('10:45');
-    expect(screen.queryByRole('listbox', { name: 'Hours' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Hours' })).toBeNull());
   });
 
   it('the wheel keys stay inside the selector', async () => {
