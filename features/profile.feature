@@ -28,6 +28,9 @@ Feature: Profile
     When I open the Home page
     And I open the profile menu
     Then the profile card shows the picture
+    When the app restarts
+    And I open the profile menu
+    Then the profile card shows the picture
 
   Scenario: Removing the picture
     Given I saved "profile-photo.png" as the profile picture
