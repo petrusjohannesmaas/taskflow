@@ -2,11 +2,21 @@ import { Given, Then, When } from '@wdio/cucumber-framework';
 import { openScreen, openSettingsTab, setValue, typeInto } from './helpers';
 import { createInboxTask, findInboxTask, inboxTasks, localDue, TEST_PREFIX } from './todoist';
 
-const TITLE = 'input[aria-label="Title"]';
+const DIALOG = '[data-testid="add-task-dialog"]';
 const NO_KEY_PROMPT = '//p[contains(., "Settings, API Keys")]';
-const TITLE_XPATH = '//input[@aria-label="Title"]';
 const row = (title: string) => $(`//li[.//p[normalize-space(.)="${title}"]]`);
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
+const dialog = () => $(DIALOG);
+const dialogField = (label: string) => $(`${DIALOG} input[aria-label="${label}"]`);
+
+async function openDialog() {
+  await $('[data-testid="add-task"]').click();
+  await dialog().waitForDisplayed({ timeout: 5_000 });
+}
+
+async function addFromDialog() {
+  await dialog().$('button=Add').click();
+}
 
 // A due date worked out from the real day. Tokens keep the Todoist fixtures
 // relative, because `today is` sets only the Rust clock.
@@ -67,7 +77,7 @@ async function fillWhen(dateLabel: string, timeLabel: string, date: string, time
 }
 
 async function waitForTasksScreen() {
-  await $(`${TITLE_XPATH} | ${NO_KEY_PROMPT}`).waitForDisplayed({ timeout: 10_000 });
+  await $('//h1[.="Home"]').waitForDisplayed({ timeout: 10_000 });
 }
 
 When('I open Tasks', async () => {
@@ -99,16 +109,61 @@ Given('the Todoist Inbox has the task {string} described {string} with no due da
   await createInboxTask(title, description, null);
 });
 
-When('I type {string} into the new task title', async (text: string) => {
-  await typeInto($(TITLE), text);
+When('I open the add-task dialog', async () => {
+  await openDialog();
 });
 
-When('I type {string} into the new task description', async (text: string) => {
-  await typeInto($('input[aria-label="Description"]'), text);
+When('I type {string} into the dialog title', async (text: string) => {
+  await typeInto(dialogField('Title'), text);
 });
 
-When('I type {string} into the new task time', async (text: string) => {
-  await typeInto($('input[aria-label="Time"]'), text);
+When('I type {string} into the dialog description', async (text: string) => {
+  await typeInto(dialogField('Description'), text);
+});
+
+When('I type {string} into the dialog time', async (text: string) => {
+  await typeInto(dialogField('Time'), text);
+});
+
+// Leaving the field is what turns typed text into HH:MM.
+When('I leave the dialog time field', async () => {
+  await browser.execute(() => (document.activeElement as HTMLElement | null)?.blur());
+});
+
+When('I choose the date {word} in the dialog', async (date: string) => {
+  await setValue(dialogField('Date'), date);
+});
+
+When('I click Add in the dialog with the title empty', async () => {
+  await addFromDialog();
+});
+
+When('I click Add in the dialog', async () => {
+  await addFromDialog();
+});
+
+When('I press Escape in the dialog', async () => {
+  await browser.keys('Escape');
+});
+
+When('I click {string} in the dialog', async (name: string) => {
+  await dialog().$(`button=${name}`).click();
+});
+
+When('I click Undo', async () => {
+  await button('Undo').click();
+});
+
+// Picking an hour closes the wheels, so the minutes take a second opening.
+When('I pick hour {word} and minute {word} from the time wheels', async (hour: string, minute: string) => {
+  await dialog().$('button[aria-label="Pick time"]').click();
+  const hours = dialog().$('[aria-label="Hours"]');
+  await hours.waitForDisplayed({ timeout: 5_000 });
+  await hours.$(`button=${hour}`).click();
+  await dialog().$('button[aria-label="Pick time"]').click();
+  const minutes = dialog().$('[aria-label="Minutes"]');
+  await minutes.waitForDisplayed({ timeout: 5_000 });
+  await minutes.$(`button=${minute}`).click();
 });
 
 When('I start editing the task {string}', async (title: string) => {
@@ -127,16 +182,14 @@ When('I rename the task {string} to {string}', async (title: string, newTitle: s
 });
 
 When('I add the task {string}', async (title: string) => {
-  await typeInto($(TITLE), title);
-  const add = button('Add');
+  await openDialog();
+  await typeInto(dialogField('Title'), title);
+  const add = dialog().$('button=Add');
   await browser.waitUntil(async () => await add.isEnabled(), { timeout: 10_000, timeoutMsg: 'Add stayed disabled' });
   await add.click();
   try {
     await row(title).waitForDisplayed({ timeout: 22_000 });
-    await browser.waitUntil(async () => (await $(TITLE).getValue()) === '', {
-      timeout: 5_000,
-      timeoutMsg: 'The title field did not clear after the add',
-    });
+    await dialog().waitForExist({ reverse: true, timeout: 5_000 });
   } catch {
     const alert = $('[role="alert"]');
     const message = (await alert.isExisting()) ? await alert.getText() : 'no alert';
@@ -155,18 +208,17 @@ When('I add the task {string}', async (title: string) => {
 When(
   'I add the task {string} described {string} due {word} at {word}',
   async (title: string, description: string, date: string, time: string) => {
-    await typeInto($(TITLE), title);
-    await typeInto($('input[aria-label="Description"]'), description);
-    await fillWhen('Date', 'Time', dueDate(date), time);
-    const add = button('Add');
+    await openDialog();
+    await typeInto(dialogField('Title'), title);
+    await typeInto(dialogField('Description'), description);
+    await setValue(dialogField('Date'), dueDate(date));
+    await typeInto(dialogField('Time'), time);
+    const add = dialog().$('button=Add');
     await browser.waitUntil(async () => await add.isEnabled(), { timeout: 10_000, timeoutMsg: 'Add stayed disabled' });
     await add.click();
     try {
       await row(title).waitForDisplayed({ timeout: 22_000 });
-      await browser.waitUntil(async () => (await $(TITLE).getValue()) === '', {
-        timeout: 5_000,
-        timeoutMsg: 'The title field did not clear after the add',
-      });
+      await dialog().waitForExist({ reverse: true, timeout: 5_000 });
     } catch {
       const alert = $('[role="alert"]');
       const message = (await alert.isExisting()) ? await alert.getText() : 'no alert';
@@ -179,22 +231,13 @@ When(
         })),
       );
       const addState = await browser.execute(() => {
-        const button = [...document.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Add');
-        return { disabled: (button as HTMLButtonElement | undefined)?.disabled, type: button?.getAttribute('type') };
+        const target = [...document.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Add');
+        return { disabled: (target as HTMLButtonElement | undefined)?.disabled, type: target?.getAttribute('type') };
       });
       throw new Error(`Adding "${title}" showed ${message}. Fields: ${JSON.stringify(fields)}. Add: ${JSON.stringify(addState)}`);
     }
   },
 );
-
-When('I click Add with the title empty', async () => {
-  await $(TITLE).waitForDisplayed({ timeout: 5_000 });
-  await button('Add').click();
-});
-
-When('I choose the date {word} in the new task form', async (date: string) => {
-  await setValue($('input[aria-label="Date"]'), date);
-});
 
 When(
   'I edit the task {string} to {string} described {string} due {word} at {word}',
@@ -228,7 +271,52 @@ When('I delete the task {string} and confirm', async (title: string) => {
 
 Then('Tasks asks for a key in Settings, API Keys', async () => {
   await expect($(NO_KEY_PROMPT)).toBeDisplayed();
-  await expect($(TITLE)).not.toExist();
+  await expect(dialogField('Title')).not.toExist();
+});
+
+Then('the add-task dialog is open', async () => {
+  await dialog().waitForDisplayed({ timeout: 5_000 });
+});
+
+Then('the add-task dialog is closed', async () => {
+  await dialog().waitForExist({ reverse: true, timeout: 5_000 });
+});
+
+Then('the add-task dialog shows {string}', async (text: string) => {
+  await expect(dialog()).toHaveText(expect.stringContaining(text));
+});
+
+Then('the dialog title field holds {string}', async (text: string) => {
+  await expect(dialogField('Title')).toHaveValue(text);
+});
+
+Then('the dialog time field holds {string}', async (text: string) => {
+  const field = dialogField('Time');
+  await browser.waitUntil(async () => (await field.getValue()) === text, {
+    timeout: 5_000,
+    timeoutMsg: `The time field did not hold ${text}`,
+  });
+});
+
+Then('a toast says {string}', async (text: string) => {
+  const toast = $('[data-sonner-toast]');
+  await toast.waitForDisplayed({ timeout: 5_000 });
+  await expect(toast).toHaveText(expect.stringContaining(text));
+});
+
+Then('there is no toast', async () => {
+  await expect($('[data-sonner-toast]')).not.toExist();
+});
+
+Then('Settings opens on the API key tab', async () => {
+  await expect($('[data-testid="settings-tab-unique"]')).toHaveAttribute('aria-current', 'page');
+  await expect($('[data-testid="settings-section"][data-section="unique"]')).toBeDisplayed();
+});
+
+Then('Backspace in the dialog field keeps the dialog open', async () => {
+  await browser.keys('Backspace');
+  await expect(dialog()).toBeDisplayed();
+  await expect($('[data-testid="sub-feature"]')).toHaveAttribute('data-sub-feature', 'tasks');
 });
 
 Then('Tasks shows the message {string}', async (message: string) => {
@@ -316,11 +404,11 @@ Then('the task {string} due {word} shows its date and no pill', async (title: st
 });
 
 Then('the time field is disabled', async () => {
-  await expect($('input[aria-label="Time"]')).toBeDisabled();
+  await expect(dialogField('Time')).toBeDisabled();
 });
 
 Then('the time field is enabled', async () => {
-  await expect($('input[aria-label="Time"]')).toBeEnabled();
+  await expect(dialogField('Time')).toBeEnabled();
 });
 
 // Todoist answers at once, but a short poll tolerates the odd delay.

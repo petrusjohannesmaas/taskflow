@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
 import Tasks from './Tasks.svelte';
+import TasksWithToaster from '../../test/TasksWithToaster.svelte';
+import { taskDialog } from './taskDialog.svelte';
+import { navigation } from '../../lib/navigation.svelte';
 import { time } from './index';
 
 const subFeature = time.subFeatures[0];
@@ -54,6 +57,8 @@ beforeEach(() => {
   // Only the date is frozen, so the timers the testing library uses still run.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 14, 12, 0));
+  // The dialog's state outlives each render, so every test starts closed.
+  taskDialog.close();
 });
 
 afterEach(() => {
@@ -69,6 +74,13 @@ const waitUntilGone = (text: string) => waitFor(() => expect(screen.queryByText(
 
 async function ready() {
   render(Tasks, { subFeature });
+  await screen.findByText('Upcoming');
+}
+
+// The add form lives in the dialog now, so a test that adds opens it first.
+async function openAdd() {
+  await ready();
+  taskDialog.open();
   await screen.findByLabelText('Title');
 }
 
@@ -179,7 +191,7 @@ describe('Tasks', () => {
 
   it('keeps the time field disabled until a date is chosen', async () => {
     backend();
-    await ready();
+    await openAdd();
 
     expect(timeField().disabled).toBe(true);
     await fireEvent.input(dateField(), { target: { value: '2026-10-20' } });
@@ -188,7 +200,7 @@ describe('Tasks', () => {
 
   it('clears and disables the time again when the date is cleared', async () => {
     backend();
-    await ready();
+    await openAdd();
     await fireEvent.input(dateField(), { target: { value: '2026-10-20' } });
     await fireEvent.input(timeField(), { target: { value: '09:30' } });
 
@@ -200,8 +212,7 @@ describe('Tasks', () => {
 
   it('adds a task with a title, description, date and time, then shows the reloaded list', async () => {
     const { calls } = backend();
-    await ready();
-    await screen.findByText('Your Inbox is empty.');
+    await openAdd();
 
     await fireEvent.input(titleField(), { target: { value: '  Call the bank ' } });
     await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'About the card' } });
@@ -214,13 +225,13 @@ describe('Tasks', () => {
       input: { title: 'Call the bank', description: 'About the card', date: '2026-10-14', time: '14:15' },
     });
     expect(calls.map((c) => c.cmd)).toEqual(['list_tasks', 'add_task', 'list_tasks']);
-    expect(titleField().value).toBe('');
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Your Inbox is empty.')).toBeNull();
   });
 
   it('sends null for a description, date and time left empty', async () => {
     const { calls } = backend();
-    await ready();
+    await openAdd();
 
     await fireEvent.input(titleField(), { target: { value: 'Just a title' } });
     await fireEvent.click(add());
@@ -229,17 +240,6 @@ describe('Tasks', () => {
     expect(calls.find((c) => c.cmd === 'add_task')?.args).toEqual({
       input: { title: 'Just a title', description: null, date: null, time: null },
     });
-  });
-
-  it('shows a message and adds nothing when the title is empty', async () => {
-    const { calls } = backend();
-    await ready();
-    await fireEvent.input(titleField(), { target: { value: '   ' } });
-
-    await fireEvent.click(add());
-
-    expect((await screen.findByRole('alert')).textContent).toContain('Enter a title');
-    expect(calls.map((c) => c.cmd)).toEqual(['list_tasks']);
   });
 
   it('edits a task and shows the change from the reloaded list', async () => {
@@ -415,14 +415,14 @@ describe('Tasks', () => {
 
   it('shows the message and leaves the list as it was when an add is rejected', async () => {
     const { state } = backend({ tasks: [milk] });
-    await ready();
-    await screen.findByText('Buy milk');
+    await openAdd();
     state.failing = { add_task: { kind: 'network', message: 'Todoist answered with an error (HTTP 400).' } };
 
     await fireEvent.input(titleField(), { target: { value: 'New thing' } });
     await fireEvent.click(add());
 
-    expect((await screen.findByRole('alert')).textContent).toContain('HTTP 400');
+    const dialog = screen.getByRole('dialog');
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('HTTP 400');
     expect(screen.getByText('Buy milk')).toBeTruthy();
     expect(screen.queryByText('New thing')).toBeNull();
     expect(titleField().value).toBe('New thing');
@@ -468,5 +468,134 @@ describe('Tasks', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Could not reach Todoist');
     expect(screen.getByText('Buy milk')).toBeTruthy();
     expect(screen.getByText('Post the parcel')).toBeTruthy();
+  });
+});
+
+describe('the add-task dialog', () => {
+  it('the dialog adds a task with every field', async () => {
+    const { calls } = backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+    expect(screen.queryByLabelText('Title')).toBeNull();
+
+    taskDialog.open();
+    await fireEvent.input(await screen.findByLabelText('Title'), { target: { value: 'Buy milk' } });
+    await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'Two litres' } });
+    await fireEvent.input(dateField(), { target: { value: '2026-10-15' } });
+    await fireEvent.input(timeField(), { target: { value: '930' } });
+    await fireEvent.click(add());
+
+    expect(await screen.findByText('Buy milk')).toBeTruthy();
+    expect(calls.find((c) => c.cmd === 'add_task')?.args).toEqual({
+      input: { title: 'Buy milk', description: 'Two litres', date: '2026-10-15', time: '09:30' },
+    });
+    expect(calls.map((c) => c.cmd)).toEqual(['list_tasks', 'add_task', 'list_tasks']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('an empty title adds nothing and keeps the dialog open', async () => {
+    const { calls } = backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.click(add());
+
+    const dialog = screen.getByRole('dialog');
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('Enter a title for the task.');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(calls.map((c) => c.cmd)).toEqual(['list_tasks']);
+  });
+
+  it('clearing the date in the dialog clears and disables the time', async () => {
+    backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.input(dateField(), { target: { value: '2026-10-20' } });
+    await fireEvent.input(timeField(), { target: { value: '09:30' } });
+    expect(timeField().disabled).toBe(false);
+
+    await fireEvent.input(dateField(), { target: { value: '' } });
+
+    expect(timeField().disabled).toBe(true);
+    expect(timeField().value).toBe('');
+  });
+
+  it('a refused add keeps the draft and shows the error', async () => {
+    const { state } = backend({ tasks: [milk] });
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Buy milk');
+    state.failing = { add_task: { kind: 'network', message: 'Todoist answered with an error (HTTP 400).' } };
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.input(titleField(), { target: { value: 'New thing' } });
+    await fireEvent.input(screen.getByLabelText('Description'), { target: { value: 'Notes' } });
+    await fireEvent.input(dateField(), { target: { value: '2026-10-20' } });
+    await fireEvent.input(timeField(), { target: { value: '10:15' } });
+    await fireEvent.click(add());
+
+    const dialog = screen.getByRole('dialog');
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('HTTP 400');
+    expect(titleField().value).toBe('New thing');
+    expect((screen.getByLabelText('Description') as HTMLInputElement).value).toBe('Notes');
+    expect(dateField().value).toBe('2026-10-20');
+    expect(timeField().value).toBe('10:15');
+  });
+
+  it('without a key the dialog points to Settings', async () => {
+    backend({ keySaved: false });
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText(/Settings, API Keys/);
+
+    taskDialog.open();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Add your Todoist API key in Settings to add tasks.')).toBeTruthy();
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Open Settings' }));
+
+    expect(navigation.area).toBe('settings');
+    expect(navigation.settingsSection).toBe('unique');
+  });
+
+  it('closing a draft offers Undo for 5 seconds', async () => {
+    backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+    // The toast timing needs a fake clock, but waiting for it still has to
+    // move, so the clock follows real time until the test advances it.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    taskDialog.open();
+    await fireEvent.input(await screen.findByLabelText('Title'), { target: { value: 'Buy milk' } });
+    await fireEvent.keyDown(titleField(), { key: 'Escape' });
+
+    expect(await screen.findByText('Task discarded')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect((await screen.findByLabelText('Title') as HTMLInputElement).value).toBe('Buy milk');
+
+    await fireEvent.keyDown(titleField(), { key: 'Escape' });
+    expect(await screen.findByText('Task discarded')).toBeTruthy();
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await waitFor(() => expect(screen.queryByText('Task discarded')).toBeNull());
+  }, 20_000);
+
+  it('closing an empty dialog shows no toast', async () => {
+    backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.keyDown(titleField(), { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Task discarded')).toBeNull();
   });
 });

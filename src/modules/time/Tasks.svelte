@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import KeyRound from '@lucide/svelte/icons/key-round';
-  import { Button } from '$lib/components/ui/button/index.js';
-  import { Input } from '$lib/components/ui/input/index.js';
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
   import { errorKind, errorMessage } from '../../lib/errors';
+  import AddTaskDialog from './AddTaskDialog.svelte';
   import { addTask, completeTask, deleteTask, listTasks, updateTask, type Task } from './api';
   import { parseTime, todayIso } from './format';
   import TaskItem from './TaskItem.svelte';
-  import { blankDraft, draftToInput, groupTasks, withDate, type TaskDraft } from './tasks';
+  import { blankDraft, draftToInput, groupTasks, type TaskDraft } from './tasks';
+  import { taskDialog } from './taskDialog.svelte';
   import type { SubFeature } from '../types';
 
   let { subFeature }: { subFeature: SubFeature } = $props();
@@ -23,7 +23,6 @@
   // the only time the screen can notice a new day.
   let today = $state(todayIso());
 
-  let draft = $state<TaskDraft>(blankDraft());
   let editingId = $state<string | null>(null);
   let edit = $state<TaskDraft>(blankDraft());
   // Set while the edit form's time is not a 24-hour time, so its save waits.
@@ -75,12 +74,16 @@
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
+    const draft = taskDialog.draft;
     if (!draft.title.trim()) {
       error = 'Enter a title for the task.';
       return;
     }
-    const input = draftToInput(draft);
-    if (await change(() => addTask(input))) draft = blankDraft();
+    // The field can still hold typed text, so the save normalises it.
+    const time = draft.time.trim() ? parseTime(draft.time) : '';
+    if (time === null) return;
+    const input = draftToInput({ ...draft, time });
+    if (await change(() => addTask(input))) taskDialog.close();
   }
 
   function startEdit(task: Task) {
@@ -144,30 +147,7 @@
       <p>Add your Todoist API key in Settings, API Keys to see and manage your Inbox here.</p>
     </div>
   {:else}
-    <form class="flex w-full flex-wrap items-end gap-2" novalidate onsubmit={add}>
-      <Input class="min-w-48 flex-[2]" aria-label="Title" placeholder="New task" bind:value={draft.title} />
-      <Input class="min-w-40 flex-1" aria-label="Description" placeholder="Description" bind:value={draft.description} />
-      <Input
-        type="date"
-        class="w-auto"
-        aria-label="Date"
-        value={draft.date}
-        oninput={(event) => (draft = withDate(draft, event.currentTarget.value))}
-      />
-      <Input
-        class="w-24"
-        aria-label="Time"
-        placeholder="HH:MM"
-        inputmode="numeric"
-        maxlength="5"
-        pattern="[0-2][0-9]:[0-5][0-9]"
-        disabled={!draft.date}
-        bind:value={draft.time}
-      />
-      <Button type="submit" disabled={busy}>Add</Button>
-    </form>
-
-    {#if error}
+    {#if error && !taskDialog.isOpen}
       <p role="alert" class="text-sm text-destructive">{error}</p>
     {/if}
 
@@ -225,3 +205,5 @@
     <p>The task is deleted from Todoist as well, and this cannot be undone.</p>
   </ConfirmDialog>
 {/if}
+
+<AddTaskDialog {noKey} {busy} {error} onadd={add} />

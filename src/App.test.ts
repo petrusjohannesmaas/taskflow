@@ -148,6 +148,28 @@ describe('Settings', () => {
   });
 });
 
+describe('the add-task dialog', () => {
+  it('+ opens the add-task dialog on Home', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByTestId('add-task'));
+
+    expect(await screen.findByLabelText('Title')).toBeTruthy();
+    expect(currentPage()).toBe('Home');
+  });
+
+  it('Up and Down stay on Home while the dialog is open', async () => {
+    render(App);
+    await fireEvent.click(screen.getByTestId('add-task'));
+    const field = await screen.findByLabelText('Title');
+
+    await press('ArrowDown', field);
+
+    expect(currentPage()).toBe('Home');
+    expect(screen.getByLabelText('Title')).toBeTruthy();
+  });
+});
+
 describe('keys inside a field', () => {
   it.each(['Escape', 'Backspace'])('stays in Settings when %s is pressed in a text field', async (key) => {
     render(App);

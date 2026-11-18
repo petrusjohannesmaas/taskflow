@@ -21,30 +21,86 @@ Feature: Tasks
       And I open Tasks
       Then Tasks shows the message "Todoist rejected the API key"
 
-    Scenario: Backspace in the task fields stays in the module
-      When I open Settings, API Keys
-      And I type the dummy key "dummy-key-0123" into the Todoist key field
-      And I click the Save button
-      And I open Tasks
-      And I type "typing here" into the new task title
-      Then Backspace and Escape in the focused field keep the module on the same screen
+    Scenario: The + button points to Settings without a key
+      When I open Tasks
+      And I open the add-task dialog
+      Then the add-task dialog shows "Add your Todoist API key in Settings to add tasks."
+      When I click "Open Settings" in the dialog
+      Then the "Settings" screen is open
+      And Settings opens on the API key tab
 
-    Scenario: Backspace in the new task description stays in the module
+    Scenario: Backspace in the dialog title stays in the dialog
       When I open Settings, API Keys
       And I type the dummy key "dummy-key-0123" into the Todoist key field
       And I click the Save button
       And I open Tasks
-      And I type "typing here" into the new task description
-      Then Backspace and Escape in the focused field keep the module on the same screen
+      And I open the add-task dialog
+      And I type "typing here" into the dialog title
+      Then Backspace in the dialog field keeps the dialog open
 
-    Scenario: Backspace in the new task time stays in the module
+    Scenario: Backspace in the dialog description stays in the dialog
       When I open Settings, API Keys
       And I type the dummy key "dummy-key-0123" into the Todoist key field
       And I click the Save button
       And I open Tasks
-      And I choose the date 2031-03-14 in the new task form
-      And I type "09:30" into the new task time
-      Then Backspace and Escape in the focused field keep the module on the same screen
+      And I open the add-task dialog
+      And I type "typing here" into the dialog description
+      Then Backspace in the dialog field keeps the dialog open
+
+    Scenario: Backspace in the dialog time stays in the dialog
+      When I open Settings, API Keys
+      And I type the dummy key "dummy-key-0123" into the Todoist key field
+      And I click the Save button
+      And I open Tasks
+      And I open the add-task dialog
+      And I choose the date 2031-03-14 in the dialog
+      And I type "09:30" into the dialog time
+      Then Backspace in the dialog field keeps the dialog open
+
+  Rule: Adding a task in the dialog
+
+    Background:
+      Given no Todoist key is saved
+      And the app has just started
+      And I open Settings, API Keys
+      And I type the dummy key "dummy-key-0123" into the Todoist key field
+      And I click the Save button
+
+    Scenario: Typing a time in the dialog
+      When I open Tasks
+      And I open the add-task dialog
+      And I choose the date 2031-03-14 in the dialog
+      And I type "930" into the dialog time
+      And I leave the dialog time field
+      Then the dialog time field holds "09:30"
+      When I type "21.5" into the dialog time
+      And I leave the dialog time field
+      Then the add-task dialog shows "Enter a time such as 09:30."
+
+    Scenario: Picking a time from the wheels
+      When I open Tasks
+      And I open the add-task dialog
+      And I choose the date 2031-03-14 in the dialog
+      And I pick hour 14 and minute 30 from the time wheels
+      Then the dialog time field holds "14:30"
+
+    Scenario: Closing the dialog offers Undo
+      When I open Tasks
+      And I open the add-task dialog
+      And I type "Draft task" into the dialog title
+      And I press Escape in the dialog
+      Then the add-task dialog is closed
+      And a toast says "Task discarded"
+      When I click Undo
+      Then the add-task dialog is open
+      And the dialog title field holds "Draft task"
+
+    Scenario: Closing an empty dialog shows no toast
+      When I open Tasks
+      And I open the add-task dialog
+      And I press Escape in the dialog
+      Then the add-task dialog is closed
+      And there is no toast
 
   Rule: With the Todoist account
 
@@ -73,14 +129,27 @@ Feature: Tasks
       And Todoist shows "[test] Timed task" due 2031-03-14 at 14:30
 
     @todoist
+    Scenario: Adding a task in the dialog
+      When I open the add-task dialog
+      And I type "[test] Dialog task" into the dialog title
+      And I choose the date 2031-03-14 in the dialog
+      And I type "1430" into the dialog time
+      And I leave the dialog time field
+      And I click Add in the dialog
+      Then the add-task dialog is closed
+      And the Tasks list shows "[test] Dialog task" described "" due 2031-03-14 at 14:30
+
+    @todoist
     Scenario: An empty title adds nothing
-      When I click Add with the title empty
-      Then Tasks shows the message "Enter a title for the task."
+      When I open the add-task dialog
+      And I click Add in the dialog with the title empty
+      Then the add-task dialog shows "Enter a title for the task."
 
     @todoist
     Scenario: The time field waits for a date
+      When I open the add-task dialog
       Then the time field is disabled
-      When I choose the date 2031-03-14 in the new task form
+      When I choose the date 2031-03-14 in the dialog
       Then the time field is enabled
 
     @todoist
