@@ -162,6 +162,7 @@ Feature: Routines
 
   Scenario: A description over 50 characters is refused
     When I open the add block dialog in the "Evening" slot
+    And I type "Stretch" into the block "Title" field
     And I type 51 characters into the block "Description" field
     And I save the block
     Then the message "Keep the description to 50 characters or fewer." is shown

@@ -85,7 +85,8 @@ Then('Routines shows the date {string}', async (date: string) => {
 // The heading of each slot, in the order they show.
 Then('the Routines slots are {string}', async (names: string) => {
   await $(`${slotSelector('Morning')} h3`).waitForDisplayed({ timeout: 10_000 });
-  const shown = await $$('section[data-slot] h3').map((h) => h.getText().trim());
+  const headings = await $$('section[data-slot] h3');
+  const shown = await headings.map(async (h) => (await h.getText()).trim());
   expect(shown.join(', ')).toBe(names);
 });
 
@@ -178,7 +179,9 @@ async function setDialogField(label: string, value: string) {
   await field.setValue(value);
 }
 
-When('I type {string} into the block {string} field', setDialogField);
+When('I type {string} into the block {string} field', async (value: string, label: string) => {
+  await setDialogField(label, value);
+});
 
 When('I type {int} characters into the block {string} field', async (count: number, label: string) => {
   await setDialogField(label, 'x'.repeat(count));

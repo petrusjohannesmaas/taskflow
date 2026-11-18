@@ -59,14 +59,10 @@
     }
   }
 
-  // A modal dialog stops every key from reaching the shell behind it. Escape
-  // closes it, since the shell would otherwise leave the module.
+  // A modal dialog stops every key from reaching the shell behind it, so Escape
+  // and Backspace stay in the form and keep what was typed.
   function onkeydown(event: KeyboardEvent) {
     event.stopPropagation();
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      open = false;
-    }
   }
 </script>
 
