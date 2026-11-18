@@ -16,7 +16,7 @@ const SLOTS = [
   { key: 'morning', name: 'Morning' },
   { key: 'afternoon', name: 'Afternoon' },
   { key: 'evening', name: 'Evening' },
-];
+] as const;
 
 const heading = () => screen.getByTestId('routine-date').textContent;
 const dayRequests = (calls: Call[]) => calls.filter((c) => c.cmd === 'routine_day').map((c) => c.args.date);

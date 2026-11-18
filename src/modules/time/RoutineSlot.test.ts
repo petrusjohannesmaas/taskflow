@@ -7,7 +7,7 @@ const stretch: RoutineItem = { id: 1, title: 'Stretch', icon: 'dumbbell', descri
 const read: RoutineItem = { id: 2, title: 'Read', icon: 'book-open', description: '', state: 'open' };
 const pray: RoutineItem = { id: 3, title: 'Pray', icon: 'church', description: '', state: 'open' };
 
-function show(items: RoutineItem[], options: { canEdit?: boolean; key?: string; name?: string } = {}) {
+function show(items: RoutineItem[], options: { canEdit?: boolean; key?: Slot['key']; name?: string } = {}) {
   const slot: Slot = { key: options.key ?? 'morning', name: options.name ?? 'Morning', items };
   return render(RoutineSlot, {
     slot,
