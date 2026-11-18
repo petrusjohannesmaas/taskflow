@@ -56,7 +56,13 @@ describe('Appearance', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Light' }));
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(pressed('Theme')).toEqual(['Light']);
-    await vi.waitFor(() => expect(store.saves.at(-1)).toEqual({ theme: 'light', accent: 'blue' }));
+    await vi.waitFor(() =>
+      expect(store.saves.at(-1)).toEqual({
+        theme: 'light',
+        accent: 'blue',
+        profile: { name: '', subtitle: '', photo: false },
+      }),
+    );
   });
 
   it('applies and saves an accent as soon as it is chosen', async () => {
@@ -65,6 +71,12 @@ describe('Appearance', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Purple' }));
     expect(document.documentElement.style.getPropertyValue('--accent-bg')).toBe('#9141ac');
     expect(pressed('Accent colour')).toEqual(['Purple']);
-    await vi.waitFor(() => expect(store.saves.at(-1)).toEqual({ theme: 'dark', accent: 'purple' }));
+    await vi.waitFor(() =>
+      expect(store.saves.at(-1)).toEqual({
+        theme: 'dark',
+        accent: 'purple',
+        profile: { name: '', subtitle: '', photo: false },
+      }),
+    );
   });
 });
