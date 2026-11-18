@@ -8,23 +8,19 @@
   import { taskDialog } from './taskDialog.svelte';
   import { withDate } from './tasks';
 
-  // The form that adds a task. Tasks owns the save, its error and whether a
-  // key is saved, because it learns them from its own list call.
+  // The form that adds a task. Tasks owns the save, whether the time is valid
+  // and whether a key is saved, because it learns them from its own list call.
   let {
     noKey = false,
     busy = false,
-    error = '',
+    timeInvalid = $bindable(false),
     onadd,
   }: {
     noKey?: boolean;
     busy?: boolean;
-    error?: string;
+    timeInvalid?: boolean;
     onadd: (event: SubmitEvent) => void;
   } = $props();
-
-  // Set while the typed time is not a 24-hour time, so its message shows under
-  // the field and the save waits.
-  let timeInvalid = $state(false);
 
   // Closing from the user keeps a typed draft for Undo. A close from a save
   // goes through taskDialog.close() and never reaches here.
@@ -87,8 +83,8 @@
           onchange={(text) => (taskDialog.draft = { ...taskDialog.draft, time: text })}
         />
 
-        {#if error}
-          <p role="alert" class="text-sm text-destructive">{error}</p>
+        {#if taskDialog.error}
+          <p role="alert" class="text-sm text-destructive">{taskDialog.error}</p>
         {/if}
 
         <Dialog.Footer>

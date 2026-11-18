@@ -6,6 +6,8 @@ let open = $state(false);
 let draft = $state<TaskDraft>(blankDraft());
 // The draft a closed dialog held, kept for the Undo in its toast.
 let discarded = $state<TaskDraft | null>(null);
+// The message the dialog shows, apart from the Tasks screen's own error.
+let error = $state('');
 
 const hasAnything = (value: TaskDraft) =>
   Boolean(value.title.trim() || value.description.trim() || value.date || value.time.trim());
@@ -20,17 +22,25 @@ export const taskDialog = {
   set draft(next: TaskDraft) {
     draft = next;
   },
+  get error() {
+    return error;
+  },
+  set error(next: string) {
+    error = next;
+  },
 
   // Opens with an empty form.
   open() {
     draft = blankDraft();
     discarded = null;
+    error = '';
     open = true;
   },
 
   // Closes without an Undo, after a save or on the way into Settings.
   close() {
     discarded = null;
+    error = '';
     open = false;
   },
 
@@ -39,6 +49,7 @@ export const taskDialog = {
   discard(): TaskDraft | null {
     const kept = hasAnything(draft) ? draft : null;
     discarded = kept;
+    error = '';
     open = false;
     return kept;
   },
@@ -48,6 +59,7 @@ export const taskDialog = {
     if (!discarded) return;
     draft = discarded;
     discarded = null;
+    error = '';
     open = true;
   },
 };

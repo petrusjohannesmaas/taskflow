@@ -586,6 +586,49 @@ describe('the add-task dialog', () => {
     await waitFor(() => expect(screen.queryByText('Task discarded')).toBeNull());
   }, 20_000);
 
+  it("an invalid time holds the dialog's save and says why", async () => {
+    const { calls } = backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.input(titleField(), { target: { value: 'Buy milk' } });
+    await fireEvent.input(dateField(), { target: { value: '2026-10-15' } });
+    await fireEvent.input(timeField(), { target: { value: '21.5' } });
+    await fireEvent.click(add());
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Enter a time such as 09:30.')).toBeTruthy();
+    expect(calls.map((c) => c.cmd)).toEqual(['list_tasks']);
+  });
+
+  it('the dialog opens without the screen\'s error', async () => {
+    backend({ failing: { list_tasks: { kind: 'rejected_key', message: 'Todoist rejected the API key.' } } });
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText(/Todoist rejected the API key/);
+
+    taskDialog.open();
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('a dialog message leaves with the dialog', async () => {
+    backend();
+    render(TasksWithToaster, { subFeature });
+    await screen.findByText('Your Inbox is empty.');
+
+    taskDialog.open();
+    await screen.findByLabelText('Title');
+    await fireEvent.click(add());
+    await within(screen.getByRole('dialog')).findByText('Enter a title for the task.');
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('closing an empty dialog shows no toast', async () => {
     backend();
     render(TasksWithToaster, { subFeature });

@@ -28,17 +28,19 @@
   // Set while the edit form's time is not a 24-hour time, so its save waits.
   let editTimeInvalid = $state(false);
   let deleting = $state<Task | null>(null);
+  // The same hold for the add dialog's time.
+  let addTimeInvalid = $state(false);
 
   const columns = $derived(groupTasks(tasks, today));
 
   // A missing key swaps the screen for the prompt. Any other failure shows its
   // message and leaves the list as it was.
-  function fail(e: unknown) {
+  function fail(e: unknown, show: (message: string) => void = (message) => (error = message)) {
     if (errorKind(e) === 'no_key') {
       noKey = true;
       return;
     }
-    error = errorMessage(e) + (errorKind(e) === 'rejected_key' ? ' Check the key in Settings, API Keys.' : '');
+    show(errorMessage(e) + (errorKind(e) === 'rejected_key' ? ' Check the key in Settings, API Keys.' : ''));
   }
 
   async function reload() {
@@ -56,14 +58,15 @@
 
   // Runs one change against Todoist, then reloads the list. A failed change
   // reloads nothing, so the list stays as it was.
-  async function change(action: () => Promise<unknown>): Promise<boolean> {
+  async function change(action: () => Promise<unknown>, inDialog = false): Promise<boolean> {
     if (busy) return false;
     busy = true;
-    error = '';
+    if (inDialog) taskDialog.error = '';
+    else error = '';
     try {
       await action();
     } catch (e) {
-      fail(e);
+      fail(e, inDialog ? (message) => (taskDialog.error = message) : undefined);
       busy = false;
       return false;
     }
@@ -76,14 +79,20 @@
     event.preventDefault();
     const draft = taskDialog.draft;
     if (!draft.title.trim()) {
-      error = 'Enter a title for the task.';
+      taskDialog.error = 'Enter a title for the task.';
       return;
     }
-    // The field can still hold typed text, so the save normalises it.
-    const time = draft.time.trim() ? parseTime(draft.time) : '';
-    if (time === null) return;
+    // The field can still hold typed text, so the save normalises it. A time
+    // that is not a 24-hour time holds the save up, and the selector says what
+    // it wants.
+    const time = parseTime(draft.time);
+    if (time === null) {
+      addTimeInvalid = true;
+      return;
+    }
+    addTimeInvalid = false;
     const input = draftToInput({ ...draft, time });
-    if (await change(() => addTask(input))) taskDialog.close();
+    if (await change(() => addTask(input), true)) taskDialog.close();
   }
 
   function startEdit(task: Task) {
@@ -100,7 +109,7 @@
     }
     // A time that is not a 24-hour time holds the save up, and the selector
     // says what it wants.
-    const time = edit.time.trim() ? parseTime(edit.time) : '';
+    const time = parseTime(edit.time);
     if (time === null) {
       editTimeInvalid = true;
       return;
@@ -147,7 +156,7 @@
       <p>Add your Todoist API key in Settings, API Keys to see and manage your Inbox here.</p>
     </div>
   {:else}
-    {#if error && !taskDialog.isOpen}
+    {#if error}
       <p role="alert" class="text-sm text-destructive">{error}</p>
     {/if}
 
@@ -206,4 +215,4 @@
   </ConfirmDialog>
 {/if}
 
-<AddTaskDialog {noKey} {busy} {error} onadd={add} />
+<AddTaskDialog {noKey} {busy} bind:timeInvalid={addTimeInvalid} onadd={add} />

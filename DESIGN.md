@@ -235,7 +235,7 @@ A timeblock's duration is worked out from its times and never stored. A report w
 - `update_task` sends a due value only when the caller asks to change the date or time. A title or description edit leaves the due value alone, so a recurring task keeps its recurrence. The command takes this as the `keep_due` field of `TaskInput`. The Tasks screen sets `keep_due` when the edit form's date and time still match the task, and leaves it out when either changed.
 - Building the HTTP client returns an error when it fails. It never falls back to a client with no timeout.
 
-The Tasks screen shows the Add form across the top and the tasks in two columns under it. `tasks.ts` sorts them with plain functions that take today's date, which the screen reads from the browser clock with `todayIso()`:
+The Tasks screen shows the tasks in two columns. The + button in the Home header opens the add dialog, which holds the Add form and keeps its own error apart from the screen's. `tasks.ts` sorts them with plain functions that take today's date, which the screen reads from the browser clock with `todayIso()`:
 
 - Upcoming, on the left, holds the tasks due today or later, soonest date first. On one date, tasks with no time come first, then the timed ones by time.
 - Overdue, on the right, holds the tasks due before today, oldest first. Unplanned, under it, holds the tasks with no date, in the order Todoist returns them. A task due earlier today is not overdue.
