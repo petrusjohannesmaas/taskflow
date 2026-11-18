@@ -10,10 +10,11 @@ The app opens on Home, which is Tasks. It uses the shell shared with Zaimu and A
 - Svelte 5 in runes mode, with Vite and TypeScript, in `src/`. Event handlers use attributes such as `onclick`. No Svelte 4 syntax.
 - Tailwind 4 through `@tailwindcss/vite`. Tailwind scans `src/` only, so it ignores the imported project folders.
 - shadcn-svelte 1.x for the shared controls, with `bits-ui`, `tailwind-variants`, `cn` and `tw-animate-css`. The CLI copies each component into `src/lib/components/ui/<name>/`, where it belongs to the app and can be edited. `components.json` holds the CLI's settings, and `cn` in `src/lib/utils.ts` joins class names.
-- Lucide icons through `@lucide/svelte`.
+- Lucide icons through `@lucide/svelte`. Routine blocks load their icon by name through `src/lib/icons.ts`, which lists every icon with `import.meta.glob`, so only the icons shown are loaded.
+- `svelte-sonner` for toasts, through shadcn-svelte's Sonner component, which reads the app's own theme instead of `mode-watcher`.
 - Geist through `@fontsource-variable/geist`, bundled into the build, with `system-ui` as the fallback.
 - `tauri-plugin-store` for settings, and `tauri-plugin-dialog` (with `@tauri-apps/plugin-dialog`) for the file dialog. Reports copies with the browser's own `navigator.clipboard`, so the app needs no clipboard permission.
-- `rusqlite` with its bundled SQLite for the database, `reqwest` with rustls for Todoist, `keyring` for the Todoist API key, `chrono` for time zones, and `serde` with `serde_json`. `wiremock`, `tempfile` and `tokio` are dev-dependencies for the Rust tests.
+- `rusqlite` with its bundled SQLite for the database, `reqwest` with rustls for Todoist, `keyring` for the Todoist API key, `chrono` for time zones, and `serde` with `serde_json`. `image` (PNG, JPEG and WebP only) and `base64` for the profile picture. `wiremock`, `tempfile` and `tokio` are dev-dependencies for the Rust tests.
 
 The repository holds only this app. There is no root Cargo workspace.
 
@@ -26,7 +27,10 @@ src/
   app.css                    Tailwind, shared colour variables and the focus ring
   lib/platform.ts            the only code that calls Tauri APIs
   lib/errors.ts              the error kinds the backend returns, and the text to show for an error
-  lib/settings.svelte.ts     theme and accent state, saved through platform.ts
+  lib/settings.svelte.ts     theme, accent and profile state, saved through platform.ts
+  lib/profile.ts             the profile's name, subtitle and photo flag, and the parser for a saved one
+  lib/crop.ts                the square crop maths the image cropper uses
+  lib/icons.ts               loads a Lucide icon by name, and the routine icon shortlist
   lib/navigation.svelte.ts   the open area and the active Time sub-feature
   lib/keys.ts                turns key presses into navigation actions
   lib/motion.ts              the fade and slide between screens, and the reduced-motion check
@@ -40,9 +44,10 @@ src/
   modules/<id>/              one folder per module, with an api.ts of typed backend calls when the module has a backend
   modules/time/              Tracker.svelte with TopBar, Picker, WeekCalendar, WeekList and TimeblockModal, calendar.ts (week, grid and snapping maths) and api.ts
   modules/time/tasks.ts      sorts tasks into Upcoming, Overdue and Unplanned, and picks each task's due pill
-  modules/settings/          SettingsPage, with the Appearance, ApiKeys and Update sections
-  components/                AppHeader, Logo, ModuleScreen, SubFeaturePill, EmptyState, ConfirmDialog
-  assets/brand/              logo.png (the sidebar and Settings, Info, 96 px), wordmark.svg and mark.png
+  modules/time/format.ts     time and date formatting, and `parseTime`, which turns typed text into HH:MM
+  modules/settings/          SettingsPage, with the Appearance, ApiKeys, Profile and Update sections
+  components/                EmptyState, ConfirmDialog, TimeSelect, IconPicker, Icon and ImageCropper
+  assets/brand/              logo.png (the sidebar and Settings, Info, 96 px)
   lib/components/shell/      the shared sidebar, Home header and Settings frame, copied from ~/Code/app-shell
   lib/app-info.ts            the name, description, logo and logo credit (from logo-attribution.txt)
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
@@ -52,7 +57,7 @@ features/                    Gherkin files, with step definitions in features/st
   step-definitions/app.ts     launching, closing and restarting the app between scenarios, and the e2e folder
   step-definitions/fixture.steps.ts  starting the app on a copy of the made-up database
   step-definitions/todoist.ts  the Todoist key from .env.e2e, and cleanup of test tasks
-scripts/                     logo generator and desktop entry installer
+scripts/                     desktop entry installer and bundle script
 vite.config.ts               Vite, with the Tailwind and Svelte plugins, and the Vitest config
 wdio.conf.ts                 the WebdriverIO config, sharing the binary path with the steps
 src-tauri/
@@ -68,7 +73,8 @@ src-tauri/
   src/todoist.rs             the Todoist client
   src/tracker.rs             clients, activities, timeblocks and the Time folders
   src/timer.rs               the one live timer: start, pause, stop, and the blocks a run saves
-  src/routines.rs            the routine windows, items, dated edits and day states
+  src/routines.rs            the routine slots, blocks, dated edits and day states
+  src/images.rs              decodes, scales and crops the profile picture, and reads its thumbnail
   src/clock.rs               today's date and the current time, whose date a wdio build can set
   src/reports.rs             the report query and the CSV save
   src/commands.rs            thin #[tauri::command] wrappers over the functions above
@@ -100,9 +106,11 @@ Settings (`src/modules/settings/`) has no sub-features. `SettingsPage.svelte` fi
 3. On a Time screen, Up and Down move through the four Time screens and wrap around at the ends. In Settings they do nothing.
 4. Escape and Backspace leave Settings and do nothing on a Time screen.
 
+A dialog's content and the time selector stop the keys they handle from reaching the window handler, so Up and Down never change screens while a dialog is open or the time wheels have focus.
+
 `keys.ts` returns nothing for Escape and Backspace while focus is in an input, a textarea, a select or an editable element, so typing never leaves Settings.
 
-`App.svelte` puts everything in the shared `AppShell`. Each Time screen shows one level-1 heading: the Home header's "Home" on Tasks, and the sub-feature's name in `text-2xl font-semibold` on Routines, Tracker and Reports. Settings' heading is "Settings". The sidebar's open item has a light accent tint. Settings has no Back button: the sidebar, Escape and Backspace leave it. `AppHeader.svelte`, `Logo.svelte`, `ModuleScreen.svelte` and `SubFeaturePill.svelte` are no longer used.
+`App.svelte` puts everything in the shared `AppShell`. Each Time screen shows one level-1 heading: the Home header's "Home" on Tasks, and the sub-feature's name in `text-2xl font-semibold` on Routines, Tracker and Reports. Settings' heading is "Settings". The sidebar's open item has a light accent tint. Settings has no Back button: the sidebar, Escape and Backspace leave it.
 
 Sidebar tooltips show on pointer enter and pointer move, as well as on keyboard focus. WebDriver only sends mouse events, so the end-to-end steps send the pointer events from the page.
 
@@ -124,7 +132,10 @@ The keydown handler only cancels keys the shell used, so the arrow keys don't sc
 
 ## Controls
 
-- Buttons, text fields, badges, cards, the confirmation dialog and tooltips are shadcn-svelte components from `src/lib/components/ui/`. `ConfirmDialog.svelte` wraps the Alert Dialog, starts the focus on Cancel and keeps Escape inside the dialog.
+- Buttons, text fields, badges, cards, dialogs, the confirmation dialog, toasts and tooltips are shadcn-svelte components from `src/lib/components/ui/`. `App.svelte` mounts one `Toaster`.
+- The Home header's + opens the add-task dialog through shared state in `src/modules/time/`, which `Tasks.svelte` renders, because Tasks owns the key state and the list reload. Closing a dialog with a draft in it discards the draft and shows "Task discarded" with Undo for 5 seconds, and Undo reopens the dialog with the draft.
+- Times are typed or picked in `TimeSelect.svelte`. The field keeps free typing: `parseTime` turns "9", "930", "0930", "9:30" and "9.30" into HH:MM when the field loses focus, takes 24-hour input only, and wants two minute digits after a dot or colon. The wheels show the hours 00 to 23 and the minutes 00, 15, 30 and 45, set to the typed time or the next quarter hour. Tracker's timeblock dialog keeps its plain HH:MM fields.
+- `ConfirmDialog.svelte` wraps the Alert Dialog, starts the focus on Cancel and keeps Escape inside the dialog.
 - Dropdowns stay native `<select>` elements with the Input styling. The end-to-end `choose()` helper sets a native select's value, and bits-ui's Select has no native element to set.
 - Date fields stay native `<input type="date">` through the Input component, because the end-to-end steps set their value directly.
 - The sidebar's tooltips are bits-ui Tooltips with their own provider inside the shell. `App.svelte` holds a `Tooltip.Provider` for the app's other tooltips.
@@ -137,7 +148,7 @@ The keydown handler only cancels keys the shell used, so the arrow keys don't sc
 
 `src/lib/platform.ts` wraps every Tauri call:
 
-- `loadSettings()` and `saveSettings()` use `LazyStore` from `@tauri-apps/plugin-store`. End-to-end builds use `settings.e2e.json` instead, so test runs never touch the user's settings. The loader reads only `theme` and `accent`, so a settings file with a key nothing reads any more is still fine.
+- `loadSettings()` and `saveSettings()` use `LazyStore` from `@tauri-apps/plugin-store`. End-to-end builds use `settings.e2e.json` instead, so test runs never touch the user's settings. The loader reads only `theme`, `accent` and `profile`, so a settings file with a key nothing reads any more is still fine.
 - `call(command, args)` wraps `invoke` from `@tauri-apps/api/core`. A module's `api.ts` uses it to give each backend command a typed function, so `platform.ts` stays the only file that imports `@tauri-apps/*`. Frontend tests fake a command with `mockIPC`.
 
 Components never import `@tauri-apps/*` directly.
@@ -169,6 +180,8 @@ Commands:
 ## Data
 
 The app has one database, `taskflow.db` in the app data folder, shared by every screen. `PRAGMA user_version` holds the number of migrations applied, and each feature adds its migrations to one numbered list in `db.rs`. Before the app applies pending migrations to an existing file, it copies the file to `taskflow.db.bak`, replacing any older copy. It runs the migrations in one transaction, so a failed one leaves the file as it was. A file whose version is higher than the app's migration list is refused, because it came from a newer app. Every connection sets `PRAGMA foreign_keys = ON`.
+
+The profile picture lives in `images/` in the app data folder, as the scaled original and a 512 px thumbnail, and the profile menu shows the thumbnail as a data URL.
 
 ## Carrying the data across from Knipmes
 
@@ -264,16 +277,20 @@ The Tasks screen shows the Add form across the top and the tasks in two columns 
 
 ## Routines
 
-Routines is a daily checklist in five fixed windows. `routines.rs` holds every rule as plain functions that take today's date as an argument, so `cargo test` picks the day. The command wrappers get today from the `Clock` in `clock.rs`, which reads the local date.
+Routines is a daily checklist in three fixed slots of up to three blocks each. `routines.rs` holds every rule as plain functions that take today's date as an argument, so `cargo test` picks the day. The command wrappers get today from the `Clock` in `clock.rs`, which reads the local date.
 
-- The windows are fixed in Rust, in this order, with these keys: `morning_routine` ("Morning routine"), `morning_session` ("Morning session"), `lunch_routine` ("Lunch routine"), `afternoon_session` ("Afternoon session") and `evening` ("Evening"). No command adds, renames, removes or reorders a window.
-- An item shows on a day from its `first_day` up to, but not including, its `end_day`. Items show in the order they were added, which is their id, so a rename keeps an item's place. A title can repeat.
-- Every edit starts today. `add_routine_item(slot, title)` creates an item whose first day is today. `rename_routine_item(id, title)` adds a title row from today, and a second rename on the same day replaces the first. `remove_routine_item(id)` sets the end day to today and deletes the item's states from today onward. An item whose first day is today was never shown earlier, so it is deleted outright. These commands take no date, so no screen can change an earlier day. Renaming or removing an item that already ended answers "That item no longer exists."
+- The slots are fixed in Rust, in this order, with these keys: `morning` ("Morning"), `afternoon` ("Afternoon") and `evening` ("Evening"). The screen shows them as three columns with the Lucide icons `sunrise`, `sun` and `moon`. No command adds, renames, removes or reorders a slot.
+- A block has a title, a Lucide icon name and a description of up to 50 characters, which may be empty. The screen starts a new block on `circle-check`. Rust refuses an icon that isn't a lower-case, hyphenated name, and a description over 50 characters with "Keep the description to 50 characters or fewer."
+- A slot holds at most three blocks live today. `add_routine_item` refuses a fourth with "A slot holds at most three blocks." A removed block frees its place.
+- A block shows on a day from its `first_day` up to, but not including, its `end_day`. Blocks show in the order they were added, which is their id, so an edit keeps a block's place. A title can repeat.
+- Every edit starts today. `add_routine_item(slot, title, icon, description)` creates a block whose first day is today. `edit_routine_item(id, title, icon, description)` adds a title row from today, and a second edit on the same day replaces the first. The icon and description are stored on the block itself, with no history, so an earlier day shows the old title with the current icon and description. `remove_routine_item(id)` sets the end day to today and deletes the block's states from today onward. A block whose first day is today was never shown earlier, so it is deleted outright. These commands take no date, so no screen can change an earlier day. Editing or removing a block that already ended answers "That item no longer exists."
 - A title is trimmed and refused when empty with "Enter a title for the item."
-- `routine_day(date)` returns `{ date, today, weekend, windows }`, where each window is `{ key, name, items }` and each item is `{ id, title, state }` with `state` set to `open`, `ticked` or `crossed`. With no date it uses today, and a date that isn't a real `YYYY-MM-DD` is refused. On a Saturday or Sunday `weekend` is true and `windows` is empty.
-- `set_routine_state(item_id, date, state)` works on any day, past, today or future. It refuses a weekend date and a day the item doesn't show on. Setting `open` deletes the row.
-- The screen uses the `today` from `routine_day` and has no clock of its own. It disables the add field, rename and remove while the date shown is before `today`, and says "Checklist changes start today. Go to today to change them." on a past weekday. An open rename form closes when the date shown becomes a past day. The state buttons stay available. A change made on a future day shows on that day, because the item starts today. The day switcher works out the previous and next dates in TypeScript and asks `routine_day` for them.
-- `Routines.svelte` owns the day and reloads it after every change, as Tracker does. `RoutineWindow.svelte` shows one window with its items and its add field.
+- `routine_day(date)` returns `{ date, today, weekend, slots }`, where each slot is `{ key, name, items }` and each item is `{ id, title, icon, description, state }` with `state` set to `open`, `ticked` or `crossed`. With no date it uses today, and a date that isn't a real `YYYY-MM-DD` is refused. On a Saturday or Sunday `weekend` is true and `slots` is empty.
+- `set_routine_state(item_id, date, state)` works on any day, past, today or future. It refuses a weekend date and a day the block doesn't show on. Setting `open` deletes the row.
+- Migration 4 replaced the five windows of migrations 2 and 3 with the three slots. It drops and recreates the three routine tables, because SQLite can't change a CHECK in place, so the old routine items were cleared. No other table refers to them.
+- Each block is a card: its icon and title on the top line, edit and remove at the top right, the description clamped to two lines, and Tick and Cross out in the footer. An empty place in a slot is a dashed card with an "Add block" button. Add and edit open a dialog with the title, the icon from `IconPicker.svelte` and the description.
+- The screen uses the `today` from `routine_day` and has no clock of its own. It hides edit, remove and "Add block" while the date shown is before `today`, and says "Checklist changes start today. Go to today to change them." on a past weekday. The state buttons stay available. A change made on a future day shows on that day, because the block starts today. The day switcher works out the previous and next dates in TypeScript and asks `routine_day` for them.
+- `Routines.svelte` owns the day and reloads it after every change, as Tracker does. `RoutineSlot.svelte` shows one slot with its cards.
 
 ## Reports
 
@@ -291,10 +308,12 @@ Routines is a daily checklist in five fixed windows. `routines.rs` holds every r
 
 ## Settings
 
-Settings holds the theme, the accent and the Todoist key, on one page.
+Settings holds the theme, the accent, the Todoist key and the profile, in the tabs of the shared Settings frame.
 
 - Theme lists the themes from `src/themes/index.ts`, and Accent colour lists the nine accents from `src/lib/accents.ts`. A choice applies at once and is saved through `platform.ts`.
 - Todoist API key saves the key in the system keyring through `SecretStore`. The key is never shown again once it is saved, and `todoist_key_status` returns only whether one is there.
+- Profile holds a name, a subtitle and a picture. The name, the subtitle and a `photo` flag are saved under `profile` in `settings.json`. A picture is picked with the file dialog (PNG, JPEG or WebP), cropped to a square in `ImageCropper.svelte`, and saved through `prepare_profile_image_file`, `set_profile_image`, `read_profile_thumb` and `remove_profile_image`. The Home header's profile menu shows the name, the subtitle and the thumbnail, and its card button opens Settings on Profile.
+- Data is a placeholder.
 - Update is an empty placeholder. Packaging and releases are out of scope for now.
 
 ## End-to-end overrides

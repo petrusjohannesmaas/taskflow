@@ -101,6 +101,14 @@ OUT OF SCOPE
 - 20 October 2026 | #72 | Any change to what the pages show or do apart from their titles. | Those belong to their own issues.
 - 20 October 2026 | #72 | Changes to the Settings and Back buttons. | They keep their places and behaviour.
 - 20 October 2026 | #72 | Other operating systems, screen sizes or users. | One person, one Debian machine at 1366 × 768.
+- 18 November 2026 | #79 | The shell pass itself. | It lands in its own pull request from ui-shell.
+- 18 November 2026 | #79 | The contents of Settings, Data. | It stays a placeholder until its contents are decided.
+- 18 November 2026 | #79 | Feature changes to Tracker and Reports. | They get layout fixes only.
+- 18 November 2026 | #79 | The new time selector in Tracker's timeblock dialog. | It can be its own issue.
+- 18 November 2026 | #79 | 12-hour times. | The app uses 24-hour times everywhere.
+- 18 November 2026 | #79 | Reordering blocks, or moving a block to another slot. | Blocks show in the order they were added.
+- 18 November 2026 | #79 | A history for a block's icon and description. | Only the title keeps its history.
+- 18 November 2026 | #79 | The disabled Log out entry. | Taskflow has no accounts.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 - 18 October 2026 | #39 | The live block's top edge moves the start and its bottom edge follows the clock. | Settled by the owner. #45 wins over the #39 wording "its other edges can be moved". The code and DESIGN.md already work this way. |
