@@ -20,7 +20,7 @@ function show(items: RoutineItem[], options: { canEdit?: boolean; key?: string; 
 }
 
 describe('RoutineSlot', () => {
-  it('shows a block as its icon, title, description and buttons', () => {
+  it('a card shows its icon, title, description and buttons', () => {
     show([stretch]);
 
     const card = document.querySelector('li[data-block]') as HTMLElement;
@@ -32,7 +32,7 @@ describe('RoutineSlot', () => {
     }
   });
 
-  it('shows Add block in every free place and none in a full slot', () => {
+  it('free places show Add block and a full slot shows none', () => {
     const morning = show([stretch]);
     const afternoon = show([stretch, read, pray], { key: 'afternoon', name: 'Afternoon' });
 

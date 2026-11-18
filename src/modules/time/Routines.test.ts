@@ -128,7 +128,7 @@ describe('Routines', () => {
     expect(regions.map((r) => r.querySelector('[data-icon]')?.getAttribute('data-icon'))).toEqual(['sunrise', 'sun', 'moon']);
   });
 
-  it('adds a block with the slot, title, icon and description, and reloads the day', async () => {
+  it('adding a block sends the slot, title, icon and description', async () => {
     const calls = storeBackend();
     render(Routines, { subFeature });
     await screen.findAllByRole('region');
@@ -169,7 +169,7 @@ describe('Routines', () => {
     expect(document.querySelector('[data-icon="circle-check"]')).toBeTruthy();
   });
 
-  it('edits a block with its new title, icon and description', async () => {
+  it('editing a block sends the new title, icon and description', async () => {
     const calls = storeBackend({
       morning: [{ id: 1, title: 'Stretch', icon: 'dumbbell', description: '', state: 'open' }],
     });
@@ -228,7 +228,7 @@ describe('Routines, a refused change', () => {
 });
 
 describe('Routines, past days and weekends', () => {
-  it('hides the edit controls on a past day but keeps the states', async () => {
+  it('a past day hides the edit controls but keeps the states', async () => {
     const calls = storeBackend({ evening: [{ id: 1, title: 'Pray', icon: 'church', description: '', state: 'open' }] });
     render(Routines, { subFeature });
     await screen.findByText('Pray');
@@ -254,7 +254,7 @@ describe('Routines, past days and weekends', () => {
     );
   });
 
-  it('shows the weekend message and no grid', async () => {
+  it('a weekend shows its message and no grid', async () => {
     backend();
     render(Routines, { subFeature });
     await screen.findAllByRole('region');
