@@ -60,7 +60,7 @@ describe('Appearance', () => {
       expect(store.saves.at(-1)).toEqual({
         theme: 'light',
         accent: 'blue',
-        profile: { name: '', subtitle: '', photo: false },
+        profile: { name: '', subtitle: '' },
       }),
     );
   });
@@ -75,7 +75,7 @@ describe('Appearance', () => {
       expect(store.saves.at(-1)).toEqual({
         theme: 'dark',
         accent: 'purple',
-        profile: { name: '', subtitle: '', photo: false },
+        profile: { name: '', subtitle: '' },
       }),
     );
   });
