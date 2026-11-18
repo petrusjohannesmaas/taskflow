@@ -1,21 +1,33 @@
 <script lang="ts">
-  import AppHeader from '../../components/AppHeader.svelte';
+  import { appInfo } from '$lib/app-info';
+  import { InfoSection, Placeholder, SettingsShell } from '$lib/components/shell';
+  import { navigation } from '$lib/navigation.svelte';
   import ApiKeys from './ApiKeys.svelte';
   import Appearance from './Appearance.svelte';
   import Update from './Update.svelte';
-  import { settings } from './index';
-
-  let { onback }: { onback: () => void } = $props();
 </script>
 
-<section class="relative flex h-screen w-screen flex-col bg-background text-foreground" aria-labelledby="settings-title" data-testid="settings-page">
-  <AppHeader title={settings.title} titleId="settings-title" {onback} />
-
-  <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
-    <div class="mx-auto flex max-w-xl flex-col gap-8 pt-4">
-      <Appearance />
-      <ApiKeys />
+<SettingsShell uniqueLabel="API key" bind:section={navigation.settingsSection}>
+  {#snippet appearance()}
+    <div class="flex max-w-xl flex-col gap-8"><Appearance /></div>
+  {/snippet}
+  {#snippet unique()}
+    <div class="max-w-xl"><ApiKeys /></div>
+  {/snippet}
+  {#snippet info()}
+    <InfoSection
+      logo={appInfo.logo}
+      appName={appInfo.name}
+      description={appInfo.description}
+      attribution={appInfo.attribution}
+    >
       <Update />
-    </div>
-  </div>
-</section>
+    </InfoSection>
+  {/snippet}
+  {#snippet profile()}
+    <Placeholder title="Profile" note="Your name, subtitle and picture, as Zaimu has them. Not built yet." />
+  {/snippet}
+  {#snippet data()}
+    <Placeholder title="Data" note="Backup and export. Not built yet." />
+  {/snippet}
+</SettingsShell>

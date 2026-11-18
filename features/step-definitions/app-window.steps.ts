@@ -50,7 +50,7 @@ Then('every control on every screen shows a focus ring', async () => {
     await openScreen(name);
     await settle();
     const missing = await browser.execute(() => {
-      const scope = document.querySelector('main[data-testid="app-shell"]');
+      const scope = document.querySelector('[data-testid="app-shell"]');
       if (!scope) throw new Error('no app shell');
       const controls = [
         ...scope.querySelectorAll<HTMLElement>('button, input, select, [tabindex]:not([tabindex="-1"])'),

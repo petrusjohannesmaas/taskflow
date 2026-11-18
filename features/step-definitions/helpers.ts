@@ -1,57 +1,69 @@
-export const PILL = 'nav[aria-label="Sub-features"]';
+export const SIDEBAR = 'aside[data-testid="sidebar"]';
 
-// The pill of the screen on show. While a screen fades out over the incoming
-// one both are in the page, so this waits until only one is left.
-export async function thePill() {
-  await browser.waitUntil(() => browser.execute((pill) => document.querySelectorAll(pill).length === 1, PILL), {
+// Tasks is the sidebar's Home. The other screens keep their names.
+export const sidebarLabel = (name: string) => (name === 'Tasks' ? 'Home' : name);
+
+export function sidebarButton(name: string) {
+  return $(`${SIDEBAR} button[aria-label="${sidebarLabel(name)}"]`);
+}
+
+// The name of the sidebar button marked as open.
+export async function openInSidebar(): Promise<string | null> {
+  return browser.execute(
+    (sidebar) => document.querySelector(`${sidebar} button[aria-current="page"]`)?.getAttribute('aria-label') ?? null,
+    SIDEBAR,
+  );
+}
+
+// The screen on show. While Settings and a Time screen swap, both are in the
+// page for 150 ms, so this waits until only one is left.
+export async function theScreen() {
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        () => document.querySelectorAll('[data-testid="sub-feature"], [data-testid="settings-page"]').length === 1,
+      ),
+    { timeout: 5_000, interval: 50, timeoutMsg: 'Two screens were still on show after 5 s' },
+  );
+}
+
+async function clickInSidebar(name: string) {
+  const label = sidebarLabel(name);
+  await (await sidebarButton(name)).click();
+  await browser.waitUntil(async () => (await openInSidebar()) === label, {
     timeout: 5_000,
-    interval: 50,
-    timeoutMsg: `Only one ${PILL} was left after 5 s`,
+    timeoutMsg: `${label} was not marked as open in the sidebar`,
   });
-  return $(PILL);
+  await theScreen();
 }
 
-export async function pillButton(name: string) {
-  return $(`${PILL} button[aria-label="${name}"]`);
-}
-
-// Opens a screen from wherever the app is: a Time screen through its pill
-// button, and Settings through the header's Settings button.
+// Opens a screen from the sidebar, from wherever the app is. Settings opens on
+// its Appearance tab.
 //
-// A screen that is already showing is left and reopened through another one, so
-// its component loads again and picks up what the backend holds.
+// A Time screen that is already showing is left and reopened through another
+// one, so its component loads again and picks up what the backend holds.
 export async function openScreen(name: string) {
   if (name === 'Settings') {
-    if (await $('button[aria-label="Settings"]').isExisting()) {
-      await $('button[aria-label="Settings"]').click();
-    }
+    await (await sidebarButton('Settings')).click();
     await $('[data-testid="settings-page"]').waitForDisplayed({ timeout: 5_000 });
+    await theScreen();
     return;
   }
 
-  // Leaving Settings comes first, because a Time screen is only reachable from
-  // there, and Settings has no pill of its own.
-  if (await $('button[aria-label="Back"]').isExisting()) {
-    await $('button[aria-label="Back"]').click();
-    await thePill();
+  await theScreen();
+  if ((await openInSidebar()) === sidebarLabel(name)) {
+    const other = ['Tasks', 'Routines', 'Tracker', 'Reports'].find((screen) => screen !== name)!;
+    await clickInSidebar(other);
   }
-  await thePill();
+  await clickInSidebar(name);
+}
 
-  // The name of the sub-feature on screen.
-  const active = await browser.execute(
-    (pill) => document.querySelector(`${pill} button[aria-current="true"]`)?.getAttribute('aria-label') ?? null,
-    PILL,
-  );
-  if (active === name) {
-    for (const button of await $$(`${PILL} button`)) {
-      if ((await button.getAttribute('aria-label')) !== name) {
-        await button.click();
-        break;
-      }
-    }
-    await thePill();
-  }
-  await (await pillButton(name)).click();
+// Opens Settings on one of its tabs, by the tab's id: appearance, unique (the
+// API key), info, profile or data.
+export async function openSettingsTab(id: string) {
+  await openScreen('Settings');
+  await $(`[data-testid="settings-tab-${id}"]`).click();
+  await $(`[data-testid="settings-section"][data-section="${id}"]`).waitForDisplayed({ timeout: 5_000 });
 }
 
 // Resolves a CSS colour expression, such as var(--accent-color), to the

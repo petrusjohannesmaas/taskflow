@@ -1,57 +1,51 @@
 Feature: App shell
-  The app opens on Tasks. The header shows the Taskflow logo and a Settings
-  button. One pill of icons moves through the four Time screens. Settings is one
-  page, with a Back button that returns to the Time screen the user left.
+  The app opens on Home, which is Tasks. A collapsed sidebar holds the logo,
+  Home, Routines, Tracker and Reports, then Settings and a disabled Log out.
+  Home has the shared header. Settings is a page with tabs, and Escape or
+  Backspace returns to the Time screen the user left.
 
   Background:
     Given the app has just started
 
-  Scenario: The app opens on Tasks
+  Scenario: The app opens on Home
     Then the "Time" screen is open on "Tasks"
-    And the header shows the logo and a Settings button
-    And there is no main menu, hero image or Back button
+    And the Home header shows the add task button, the theme toggle and the profile menu
 
-  Scenario: The header shows the logo and a Settings button
+  Scenario: The sidebar shows the logo, the screens, Settings and Log out
     Then the logo is in the top left
-    And the Settings button is in the top right
+    And the sidebar lists "Home, Routines, Tracker, Reports, Settings, Log out"
+    And Log out is disabled
 
-  Scenario: The logo is smaller
-    Then the logo mark is 21 px high and the wordmark is 15 px high
-
-  Scenario Outline: The title sits in the middle of the top bar on <screen>
+  Scenario Outline: <screen> shows its title once
     When I open <screen>
-    Then the title is centred in the top bar
-    And the title is 20px and weight 600
+    Then the page has one level-1 heading "<title>"
 
     Examples:
-      | screen   |
-      | Tasks    |
-      | Routines |
-      | Tracker  |
-      | Reports  |
-      | Settings |
+      | screen   | title    |
+      | Tasks    | Home     |
+      | Routines | Routines |
+      | Tracker  | Tracker  |
+      | Reports  | Reports  |
+      | Settings | Settings |
 
   Scenario: The title shows once
     When I open Tracker
     Then the page has one level-1 heading "Tracker"
     And no other heading reads "Tracker"
 
-  Scenario: The pill lists the four Time icons
-    Then the pill lists "Tasks, Routines, Tracker, Reports"
+  Scenario: The open screen is marked in the sidebar
+    When I open Tracker
+    Then "Tracker" is marked in the sidebar
 
-  Scenario: The pill sits on the right edge, centred vertically
-    Then the pill is on the right edge, centred vertically
-    And the active pill button is in the accent colour
-
-  Scenario: Hovering a pill button shows a tooltip
-    When I hover over the "Tracker" pill button
+  Scenario: Hovering a sidebar button shows a tooltip
+    When I hover over the "Tracker" sidebar button
     Then a tooltip shows "Tracker"
 
-  Scenario: Clicking a pill button switches screen
-    When I click the "Reports" pill button
+  Scenario: Clicking a sidebar button switches screen
+    When I click the "Reports" sidebar button
     Then the "Time" screen is open on "Reports"
 
-  Scenario: Down walks the four icons
+  Scenario: Down walks the four screens
     When I press "ArrowDown" 1 time
     Then the "Time" screen is open on "Routines"
     When I press "ArrowDown" 1 time
@@ -59,33 +53,24 @@ Feature: App shell
     When I press "ArrowDown" 1 time
     Then the "Time" screen is open on "Reports"
 
-  Scenario: Up walks the four icons back
-    When I click the "Reports" pill button
+  Scenario: Up walks the four screens back
+    When I click the "Reports" sidebar button
     And I press "ArrowUp" 1 time
     Then the "Time" screen is open on "Tracker"
 
-  Scenario: Down from Reports wraps to Tasks
-    When I click the "Reports" pill button
+  Scenario: Down from Reports wraps to Home
+    When I click the "Reports" sidebar button
     And I press "ArrowDown" 1 time
     Then the "Time" screen is open on "Tasks"
 
-  Scenario: Up from Tasks wraps to Reports
+  Scenario: Up from Home wraps to Reports
     When I press "ArrowUp" 1 time
     Then the "Time" screen is open on "Reports"
 
   Scenario: The Settings button opens Settings
     When I open Settings
     Then the "Settings" screen is open
-
-  Scenario: Settings is one page with subheadings
-    When I open Settings
-    Then there is no pill
-    And the Settings page shows the subheadings "Theme, Accent colour, Todoist API key, Update"
-    And the logo is in the top left
-
-  Scenario: Back is in the top right of Settings
-    When I open Settings
-    Then a back button is in the top right
+    And the Settings tabs are "Appearance, API key, Info, Profile, Data"
 
   Scenario: Up and Down do nothing in Settings
     When I open Tracker
@@ -93,13 +78,7 @@ Feature: App shell
     And I press "ArrowDown" 1 time
     And I press "ArrowUp" 1 time
     Then the "Settings" screen is still open
-    When I click the back button
-    Then the "Time" screen is open on "Tracker"
-
-  Scenario: Back returns to the Time screen the user left
-    When I open Tracker
-    And I open Settings
-    And I click the back button
+    When I press "Escape" 1 time
     Then the "Time" screen is open on "Tracker"
 
   Scenario Outline: Leaving Settings with <key>
@@ -114,16 +93,15 @@ Feature: App shell
       | Backspace |
 
   Scenario: Leaving Settings never loses the screen
-    When I click the "Reports" pill button
+    When I click the "Reports" sidebar button
     And I open Settings
-    And I click the back button
+    And I press "Escape" 1 time
     Then the "Time" screen is open on "Reports"
 
   Scenario Outline: <key> does nothing on a Time screen
-    When I click the "Tracker" pill button
+    When I click the "Tracker" sidebar button
     And I press "<key>" 1 time
     Then the "Time" screen is still open on "Tracker"
-    And there is no Back button
 
     Examples:
       | key       |
@@ -133,7 +111,7 @@ Feature: App shell
   Scenario: There is no Quit control
     Then no control offers to quit the app
 
-  Scenario: A restart opens on Tasks again
+  Scenario: A restart opens on Home again
     When I open Tracker
     And the app restarts
     Then the "Time" screen is open on "Tasks"
