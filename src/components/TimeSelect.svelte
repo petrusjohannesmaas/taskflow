@@ -162,19 +162,21 @@
             class="h-40 w-14 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {#each HOURS as hour (hour)}
-              <div
+              <button
+                type="button"
                 role="option"
+                tabindex="-1"
                 aria-selected={hour === hours}
                 onclick={() => {
                   hours = hour;
                   pick();
                 }}
-                class="cursor-pointer rounded px-2 py-1 text-center text-sm {hour === hours
+                class="block w-full cursor-pointer rounded px-2 py-1 text-center text-sm {hour === hours
                   ? 'bg-primary text-primary-foreground'
                   : 'hover:bg-muted'}"
               >
                 {two(hour)}
-              </div>
+              </button>
             {/each}
           </div>
           <div
@@ -185,19 +187,21 @@
             class="h-40 w-14 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {#each QUARTERS as minute (minute)}
-              <div
+              <button
+                type="button"
                 role="option"
+                tabindex="-1"
                 aria-selected={minute === minutes}
                 onclick={() => {
                   minutes = minute;
                   pick();
                 }}
-                class="cursor-pointer rounded px-2 py-1 text-center text-sm {minute === minutes
+                class="block w-full cursor-pointer rounded px-2 py-1 text-center text-sm {minute === minutes
                   ? 'bg-primary text-primary-foreground'
                   : 'hover:bg-muted'}"
               >
                 {two(minute)}
-              </div>
+              </button>
             {/each}
           </div>
         </Popover.Content>
