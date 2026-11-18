@@ -153,17 +153,18 @@ Feature: Routines
 
   Scenario: An empty title is refused and nothing is added
     When I open the add block dialog in the "Evening" slot
-    And I type "   " into the "Title" field
+    And I type "   " into the block "Title" field
     And I save the block
     Then the message "Enter a title for the item." is shown
     And the add block dialog is still open
     When I cancel the block
     Then the "Evening" slot shows no blocks
 
-  Scenario: A description is kept to 50 characters
+  Scenario: A description over 50 characters is refused
     When I open the add block dialog in the "Evening" slot
-    And I type 51 characters into the "Description" field
-    Then the "Description" field holds 50 characters
+    And I type 51 characters into the block "Description" field
+    And I save the block
+    Then the message "Keep the description to 50 characters or fewer." is shown
     When I cancel the block
     Then the "Evening" slot shows no blocks
 
@@ -217,5 +218,5 @@ Feature: Routines
 
   Scenario: Backspace and Escape in the block dialog stay on the same screen
     When I open the add block dialog in the "Evening" slot
-    And I type "typing here" into the "Title" field
+    And I type "typing here" into the block "Title" field
     Then Backspace and Escape in the focused field keep the module on the same screen
