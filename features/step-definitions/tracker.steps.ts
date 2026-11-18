@@ -62,6 +62,14 @@ When('I press {string}', async (name: string) => {
   const target = button(name);
   await target.waitForClickable({ timeout: 5_000 });
   await target.click();
+  // Stop saves the run's timeblocks before it turns itself off. A step that
+  // opens another screen straight after must not get there first.
+  if (name === 'Stop') {
+    await browser.waitUntil(async () => !(await target.isEnabled()), {
+      timeout: 5_000,
+      timeoutMsg: 'Stop never finished saving the run',
+    });
+  }
 });
 
 Given('the Work folder has {string}', async (file: string) => {
@@ -202,8 +210,8 @@ Then('no button {string} is offered', async (name: string) => {
 Then("Backspace and Escape in the picker's field keep the module on the same screen", async () => {
   const screen = () =>
     browser.execute(() => ({
-      title: document.querySelector('section h1')?.textContent,
-      subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
+      title: document.querySelector('[data-testid="sub-feature"] h1, [data-testid="settings-page"] h1')?.textContent,
+      subFeature: document.querySelector('aside[data-testid="sidebar"] [aria-current="page"]')?.getAttribute('aria-label'),
     }));
   const before = await screen();
 
@@ -607,8 +615,8 @@ Then('no draft is on the calendar', async () => {
 Then("Backspace and Escape in the modal's fields keep the module on the same screen", async () => {
   const screen = () =>
     browser.execute(() => ({
-      title: document.querySelector('section h1')?.textContent,
-      subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label'),
+      title: document.querySelector('[data-testid="sub-feature"] h1, [data-testid="settings-page"] h1')?.textContent,
+      subFeature: document.querySelector('aside[data-testid="sidebar"] [aria-current="page"]')?.getAttribute('aria-label'),
     }));
   const before = await screen();
 

@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { openScreen, setValue, typeInto } from './helpers';
+import { openScreen, openSettingsTab, setValue, typeInto } from './helpers';
 import { createInboxTask, findInboxTask, inboxTasks, localDue, TEST_PREFIX } from './todoist';
 
 const TITLE = 'input[aria-label="Title"]';
@@ -81,7 +81,7 @@ When('I open Tasks again', async () => {
 });
 
 Given('the Todoist key from .env.e2e is saved in Settings, API Keys', async () => {
-  await openScreen('Settings');
+  await openSettingsTab('unique');
   await $('//h3[.="Todoist API key"]').waitForDisplayed({ timeout: 5_000 });
   await typeInto($('input[aria-label="Todoist API key"]'), process.env.TODOIST_API_KEY ?? '');
   await button('Save').click();

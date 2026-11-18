@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { backend, openScreen } from './helpers';
+import { backend, openSettingsTab } from './helpers';
 
 const FIELD = 'input[aria-label="Todoist API key"]';
 const button = (name: string) => $(`//button[normalize-space(.)="${name}"]`);
@@ -9,7 +9,7 @@ Given('no Todoist key is saved', async () => {
 });
 
 When('I open Settings, API Keys', async () => {
-  await openScreen('Settings');
+  await openSettingsTab('unique');
   await $('//h3[.="Todoist API key"]').waitForDisplayed({ timeout: 5_000 });
 });
 

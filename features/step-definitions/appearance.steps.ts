@@ -1,5 +1,5 @@
 import { Given, Then, When } from '@wdio/cucumber-framework';
-import { openScreen, resolveColour, settle } from './helpers';
+import { openScreen, resolveColour, settle, SIDEBAR } from './helpers';
 
 const THEMES = '[role="group"][aria-labelledby="theme-label"]';
 const ACCENTS = '[role="group"][aria-labelledby="accent-label"]';
@@ -111,4 +111,15 @@ Then('a focus ring uses the accent colour', async () => {
   // Compared against --accent-bg, the accent the user picked, so this
   // fails if the ring is drawn in the clamped text-contrast variant.
   expect(ring.colour).toBe(await resolveColour('var(--accent-bg)'));
+});
+
+// The open sidebar button is a light tint of the accent, with its icon in
+// --accent-text, never a solid accent fill.
+Then('the open sidebar button is tinted with the accent', async () => {
+  await settle();
+  const colour = await browser.execute(
+    (sidebar) => getComputedStyle(document.querySelector(`${sidebar} button[aria-current="page"]`)!).color,
+    SIDEBAR,
+  );
+  expect(colour).toBe(await resolveColour('var(--accent-text)'));
 });

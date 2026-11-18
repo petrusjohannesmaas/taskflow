@@ -36,7 +36,7 @@ Feature: Appearance settings
     And a focus ring uses the accent colour
     When I press "Escape" 1 time
     Then the "Time" screen is open on "Tasks"
-    And the active pill button is in the accent colour
+    And the open sidebar button is tinted with the accent
 
   Scenario: Theme and accent survive a restart
     When I open Settings, Appearance

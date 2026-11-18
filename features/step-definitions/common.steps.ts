@@ -15,7 +15,7 @@ Given('the app has just started', async () => {
         return await browser.execute(
           () =>
             !(window as unknown as { __taskflowOldPage?: boolean }).__taskflowOldPage &&
-            document.querySelector('nav[aria-label="Sub-features"]') !== null,
+            document.querySelector('[data-testid="sub-feature"]') !== null,
         );
       } catch {
         return false; // The page is between documents.
@@ -36,9 +36,9 @@ When(/^I press "([^"]+)" (\d+) times?$/, async (key: string, times: string) => {
 // focused field stay.
 const screenSnapshot = () =>
   browser.execute(() => ({
-    title: document.querySelector('section h1')?.textContent,
+    title: document.querySelector('[data-testid="sub-feature"] h1, [data-testid="settings-page"] h1')?.textContent,
     page: document.querySelector('[data-testid="settings-page"]') ? 'settings' : 'time',
-    subFeature: document.querySelector('nav[aria-label="Sub-features"] [aria-current="true"]')?.getAttribute('aria-label') ?? null,
+    subFeature: document.querySelector('aside[data-testid="sidebar"] [aria-current="page"]')?.getAttribute('aria-label') ?? null,
     field: `${document.activeElement?.tagName} ${document.activeElement?.getAttribute('aria-label') ?? ''}`,
   }));
 

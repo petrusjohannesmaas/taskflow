@@ -10,9 +10,9 @@ Feature: Routines
     And the app has just started
     When I open Routines
 
-  Scenario: Routines sits between Tasks and Tracker
-    Then the pill lists "Tasks, Routines, Tracker, Reports"
-    And "Routines" is the active sub-feature
+  Scenario: Routines sits between Home and Tracker
+    Then the sidebar lists "Home, Routines, Tracker, Reports, Settings, Log out"
+    And "Routines" is marked in the sidebar
 
   Scenario: The five windows show in order, and nothing changes them
     Then the Routines windows are "Morning routine, Morning session, Lunch routine, Afternoon session, Evening"

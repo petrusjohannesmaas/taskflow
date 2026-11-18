@@ -70,8 +70,8 @@ Feature: The Tracker timer
   Scenario: The timer keeps running on another sub-feature
     Given the top bar is working on "Wrote the brief" for "Design" at "Acme Ltd"
     When I press "Start"
-    And I click the "Routines" pill button
-    And I click the "Tracker" pill button
+    And I click the "Routines" sidebar button
+    And I click the "Tracker" sidebar button
     Then the timer is counting
 
   Scenario: A client the timer uses can't be deleted
@@ -87,5 +87,6 @@ Feature: The Tracker timer
     When I press "Start"
     And I press "Stop"
     And I open Reports
+    And I set the start date to 2026-10-01 and the end date to 2026-10-31
     Then the report table has 1 rows
     And the report table shows "Wrote the brief"

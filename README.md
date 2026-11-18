@@ -6,7 +6,7 @@ A desktop application for tracking time and the routines around it.
 
 ## What is in it
 
-- **Time**: Tasks, Routines, Tracker and Reports, reached from one pill of icons on the right.
+- **Time**: Home (Tasks), Routines, Tracker and Reports, reached from the icon sidebar on the left.
 - **Tasks** lists the Todoist Inbox in two columns. Upcoming is on the left; Overdue and
   Unplanned are stacked on the right. A task's due pill shows Overdue, Today, Tomorrow or
   the weekday, and the add form sits above both columns.
@@ -16,8 +16,8 @@ A desktop application for tracking time and the routines around it.
 - **Reports** puts the highlighted JSON on the left and the pie chart with its totals on
   the right. Copy sits inside the JSON block, Save CSV under the total, and the entries
   table runs underneath.
-- **Settings** is one page: Theme, Accent colour, Todoist API key and Update.
+- **Settings** has tabs: Appearance (theme and accent), API key (Todoist), Info (the logo credit and Update), and Profile and Data, which are placeholders.
 
-The header shows the logo on the left, the page title in the middle and, on a Time
-screen, the Settings button on the right. Settings holds a Back button. Escape or
-Backspace also returns to the Time screen you left.
+The sidebar shows the logo, the four Time screens, Settings and a Log out button that
+is not available yet. Home's header holds a + button, the light and dark switch and
+the profile menu. Escape or Backspace returns from Settings to the Time screen you left.

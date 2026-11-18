@@ -72,7 +72,9 @@ export async function launchApp() {
   });
   child.unref();
   appendFileSync(RELAUNCHED_PIDS, `${child.pid}\n`);
-  await waitFor(serverUp, 'the relaunched app');
+  // A debug build under xvfb on a busy machine can take 30 s to come up, as
+  // the service's own first launch does, so the wait is longer than the rest.
+  await waitFor(serverUp, 'the relaunched app', 60_000);
   await browser.reloadSession();
   await $('main').waitForExist({ timeout: 20_000 });
 }

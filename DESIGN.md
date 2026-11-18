@@ -2,7 +2,7 @@
 
 Taskflow is a desktop time tracker. It is a Tauri 2 app with a Svelte 5 frontend, and it targets Debian 13. The main machine runs Hyprland on Wayland at 1366 × 768.
 
-The app opens on Tasks. A header across the top shows the logo and the wordmark on the left, the page title in the middle and a Settings button on the right. One pill of icon buttons moves through the four Time screens (Tasks, Routines, Tracker and Reports). Settings is one page, with a Back button in the header's right corner.
+The app opens on Home, which is Tasks. It uses the shell shared with Zaimu and Allies (`~/Code/app-shell`, copied into `src/lib/components/shell/`): a collapsed sidebar on the left holds the logo, then Home, Routines, Tracker and Reports as icon buttons with tooltips, then Settings and a disabled Log out at the bottom. The content panel curves over the sidebar. Home has the shared Home header: the title "Home", then a + button, the light/dark toggle and the profile menu. Settings is a page in the panel with the tabs Appearance, API key, Info, Profile and Data.
 
 ## Stack
 
@@ -42,7 +42,9 @@ src/
   modules/time/tasks.ts      sorts tasks into Upcoming, Overdue and Unplanned, and picks each task's due pill
   modules/settings/          SettingsPage, with the Appearance, ApiKeys and Update sections
   components/                AppHeader, Logo, ModuleScreen, SubFeaturePill, EmptyState, ConfirmDialog
-  assets/brand/              wordmark.svg and mark.png
+  assets/brand/              logo.png (the sidebar and Settings, Info, 96 px), wordmark.svg and mark.png
+  lib/components/shell/      the shared sidebar, Home header and Settings frame, copied from ~/Code/app-shell
+  lib/app-info.ts            the name, description, logo and logo credit (from logo-attribution.txt)
   test/setup.ts              Vitest setup: clears IPC mocks, stubs matchMedia and animate
   test/fake-store.ts         a fake store for component tests
 features/                    Gherkin files, with step definitions in features/step-definitions/
@@ -87,24 +89,24 @@ The app shows two areas, Time and Settings. Time is a module in `src/modules/tim
 
 `src/modules/registry.ts` exports `time`. Its sub-features are Tasks, Routines, Tracker and Reports. A sub-feature's component loads the first time it is shown, so screen code stays out of the startup bundle. To add one, add its `.svelte` file and an entry in `index.ts`.
 
-Settings (`src/modules/settings/`) has no sub-features and no pill. `SettingsPage.svelte` is one page, titled "Settings" in the header, that shows its sections one under the other: Theme and Accent colour (`Appearance.svelte`), Todoist API key (`ApiKeys.svelte`) and Update (`Update.svelte`). Each section has a small subheading. `App.svelte` loads the page the first time Settings opens.
+Settings (`src/modules/settings/`) has no sub-features. `SettingsPage.svelte` fills the shared `SettingsShell`: Appearance holds Theme and Accent colour (`Appearance.svelte`), API key holds the Todoist key (`ApiKeys.svelte`), Info holds the logo, the description, Update (`Update.svelte`) and the logo credit, and Profile and Data are placeholders. Each section has a small subheading. Settings opens on Appearance, and the profile menu opens it on Profile.
 
 ## Navigation
 
-`navigation.svelte.ts` holds two values in memory: the open area (`time` or `settings`) and the active Time sub-feature. Nothing here is saved, so a restart opens on Tasks again.
+`navigation.svelte.ts` holds three values in memory: the open area (`time` or `settings`), the active Time sub-feature and the open Settings tab. `go(id)` takes a sidebar click. Nothing here is saved, so a restart opens on Tasks again.
 
 1. `App.svelte` has one window `keydown` handler.
 2. `keys.ts` turns the key into an action: up, down, back or nothing. Enter is left to the focused control.
-3. On a Time screen, Up and Down move through the four pill icons and wrap around at the ends. In Settings they do nothing.
+3. On a Time screen, Up and Down move through the four Time screens and wrap around at the ends. In Settings they do nothing.
 4. Escape and Backspace leave Settings and do nothing on a Time screen.
 
 `keys.ts` returns nothing for Escape and Backspace while focus is in an input, a textarea, a select or an editable element, so typing never leaves Settings.
 
-`AppHeader.svelte` is the header on both areas. `Logo.svelte` sits on its left: the mark (`assets/brand/mark.png`) and the wordmark (`assets/brand/wordmark.svg`). The logo is not a button. The title sits in the middle as the screen's one level-1 heading, in `text-xl font-semibold` on every screen. The header is a three-column grid, `1fr auto 1fr`, so the title stays centred on the bar whatever the widths of the logo and the right-hand button. A Time screen's title is the active sub-feature's name (Tasks, Routines, Tracker or Reports), and Settings' title is "Settings". The screens pass it in as the `title` prop, and the page bodies draw no heading of their own, so each title shows once. The Time module's own title, "Time", is no longer drawn. On a Time screen the right corner holds a "Settings" button with the gear icon, which opens Settings. In Settings it holds a "Back" button with an arrow icon, which returns to the Time screen the user left. Both are native buttons, so Tab reaches them and Enter presses them. There is no keyboard shortcut for Settings.
+`App.svelte` puts everything in the shared `AppShell`. Each Time screen shows one level-1 heading: the Home header's "Home" on Tasks, and the sub-feature's name in `text-2xl font-semibold` on Routines, Tracker and Reports. Settings' heading is "Settings". The sidebar's open item has a light accent tint. Settings has no Back button: the sidebar, Escape and Backspace leave it. `AppHeader.svelte`, `Logo.svelte`, `ModuleScreen.svelte` and `SubFeaturePill.svelte` are no longer used.
 
-Pill tooltips show on `mousemove`, as well as on `mouseenter` and keyboard focus. WebDriver only sends `mousemove`.
+Sidebar tooltips show on pointer enter and pointer move, as well as on keyboard focus. WebDriver only sends mouse events, so the end-to-end steps send the pointer events from the page.
 
-Screen changes use `screenTransition` from `src/lib/motion.ts`: Svelte's `fly` with a 150 ms fade and an 8 px slide. It reads `matchMedia('(prefers-reduced-motion: reduce)')` each time a transition starts, and uses a duration of 0 when it matches. Svelte's own `prefersReducedMotion` isn't used, because it reads the setting once, when the module loads. Both screens are absolutely positioned, so the outgoing one fades out over the incoming one.
+Screen changes use `screenTransition` from `src/lib/motion.ts`: Svelte's `fly` with a 150 ms fade and an 8 px slide. It reads `matchMedia('(prefers-reduced-motion: reduce)')` each time a transition starts, and uses a duration of 0 when it matches. Svelte's own `prefersReducedMotion` isn't used, because it reads the setting once, when the module loads. The transition runs when the area changes between the Time screens and Settings. Both areas are absolutely positioned inside the content panel, so the outgoing one fades out over the incoming one.
 
 The keydown handler only cancels keys the shell used, so the arrow keys don't scroll and Enter reaches the focused control. There is no Quit control, and `capabilities/default.json` grants no exit permission. Closing the window quits, and a running timer is still there when the app reopens.
 
@@ -125,7 +127,7 @@ The keydown handler only cancels keys the shell used, so the arrow keys don't sc
 - Buttons, text fields, badges, cards, the confirmation dialog and tooltips are shadcn-svelte components from `src/lib/components/ui/`. `ConfirmDialog.svelte` wraps the Alert Dialog, starts the focus on Cancel and keeps Escape inside the dialog.
 - Dropdowns stay native `<select>` elements with the Input styling. The end-to-end `choose()` helper sets a native select's value, and bits-ui's Select has no native element to set.
 - Date fields stay native `<input type="date">` through the Input component, because the end-to-end steps set their value directly.
-- The pill's tooltip is the shadcn Tooltip. `App.svelte` holds the one `Tooltip.Provider`, so every tooltip shares the same timing.
+- The sidebar's tooltips are bits-ui Tooltips with their own provider inside the shell. `App.svelte` holds a `Tooltip.Provider` for the app's other tooltips.
 - `src/lib/field.ts` holds the Input classes that the Reports `<select>` and the Tracker's timer readout use, so the two match the shadcn Input.
 - `app.css` has no hand-written button or field classes left. It holds the colour variables, the font and one unlayered `:focus-visible` rule, so a component's `outline-none` cannot hide the ring.
 - Every focusable control shows the `--ring` focus ring.
@@ -310,7 +312,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 - Identifier `com.petrusjohannesmaas.taskflow`, product name Taskflow, version 0.1.0.
 - One window, labelled `main`, with no title bar. It starts at 1280 × 720, with a minimum of 640 × 480.
 - `capabilities/default.json` grants `core:default`, `store:default` and `dialog:allow-open`. There is no Quit control, so it grants no exit permission, and no clipboard permission, because Reports copies with the browser's own clipboard.
-- The app icon is the three-stroke Taskflow mark, a dark rounded square with three strokes running from teal to lime. `references/logo.png` is the source and `npm run tauri icon references/logo.png` generates `src-tauri/icons/`. The source is 277 × 277, so every size above 128 is upscaled.
+- The app icon is a coral (`#e76f51`) rounded square with a white checklist, made by `~/Code/app-shell/scripts/make-logo.sh` from `~/Code/app-shell/logos/taskflow.png`'s source icon. `npx tauri icon ~/Code/app-shell/logos/taskflow.png` generates `src-tauri/icons/` from the 1024 × 1024 logo. `src/assets/brand/logo.png` is a 96 × 96 copy, scaled with the Lanczos filter, for the sidebar and Settings, Info.
 - `npm run desktop:install` (`scripts/install-desktop-entry.sh`) builds a release binary without packaging it (`tauri build --no-bundle`). It then writes `~/.local/share/applications/taskflow.desktop` and copies the icons into `~/.local/share/icons/hicolor/`. On Wayland, the launcher and taskbar take a window's icon from the desktop entry that matches its app id, because the compositor ignores icons the window sets itself.
 - The script also deletes `knipmes.desktop` and the `knipmes.png` icons it wrote before the rename, because the binary they pointed at no longer exists. It does that after the new entry has been written and validated, so a failed build leaves the working launcher in place, and the glob it uses ends in the old app's own name, so no other icon can match it. It never touches the old data folder or the old keyring entry.
 - `data="${XDG_DATA_HOME:-$HOME/.local/share}"`, so setting `XDG_DATA_HOME` runs the whole install against a temporary folder. That is how the script is checked without replacing the launcher on the machine that runs it.
@@ -319,7 +321,7 @@ The Todoist scenarios call the real Todoist API with the key in `.env.e2e`, a fi
 
 ## Logo
 
-In the header the mark is 21 px high and the wordmark 15 px high, which is 25% smaller than the 28 px and 20 px they had before, at the same proportions.
+The full app name never shows. The wordmark and `mark.png` were the old header's and are unused now.
 
 `scripts/make-logo.mjs` (`npm run make:logo`) uses opentype.js to turn the MADE Outer Sans fonts into the wordmark's SVG outlines once, so the app never bundles the font. It reads `references/made_outer_sans.zip`, which is not tracked, so this needs a copy of the fonts on the machine. The wordmark is "Task" in MADE Outer Sans Bold and "flow" in MADE Outer Sans Outline Black, on one baseline, as two `<path>` elements filled with `currentColor`, so it follows the theme's text colour. The output is committed, so the script only matters when the wordmark changes. The script writes the path data itself, because opentype.js's `toPathData` rounding turns some coordinates into `NaN`. MADE Outer Sans is licensed for personal use, which covers this app; it may not ship with it, so only the outlines are committed.
 
@@ -340,8 +342,8 @@ In the header the mark is 21 px high and the wordmark 15 px high, which is 25% s
 - Layout checks call `settle()` from `helpers.ts`, which waits until `document.getAnimations()` is empty, so they don't measure a screen halfway through its slide.
 - The app-window scenarios set the window to 1366 × 768 and compare `document.documentElement.scrollWidth` with `clientWidth` on each screen. Another focuses every visible, enabled button, input and select on each screen and reads its computed outline or box-shadow, so a control without the focus ring fails the run.
 - The service launches the app once per run, and `browser.reloadSession()` can't relaunch it, because the WebDriver server lives inside the app. `features/step-definitions/app.ts` relaunches the debug binary itself, with `TAURI_WEBDRIVER_PORT` and `WDIO_EMBEDDED_SERVER` set the way the service sets them, then calls `reloadSession()`. `restartApp()` serves the scenarios that check a restart, and `openScreen()` in `helpers.ts` serves the openers. `wdio.conf.ts` stops relaunched apps in `onComplete`. The date a scenario fakes with `today is` lives in the app's memory, so a restart drops it. A scenario that restarts the app and then reads a date screen sets the date again afterwards.
-- `openScreen(name)` opens a Time screen through its pill button and Settings through the header's Settings button. A screen that is already showing is left and reopened through another one, so its component loads again and picks up what the backend holds.
-- While a screen fades out over the incoming one both are in the page, so `thePill()` in `helpers.ts` waits until only one pill is left before a step reads or clicks it.
+- `openScreen(name)` opens a screen through its sidebar button (Tasks is Home). A Time screen that is already showing is left and reopened through another one, so its component loads again and picks up what the backend holds. `openSettingsTab(id)` opens Settings on one tab.
+- While Settings and a Time screen swap, both are in the page, so `theScreen()` in `helpers.ts` waits until only one is left before a step reads or clicks it.
 - The `@made-up-database` scenario starts the app on a copy of `features/fixtures/time-v3.db` and an `After` hook removes the fixture's rows, so the scenarios that follow start clean.
 - Appearance scenarios start with "no settings are saved", which clears `settings.e2e.json` through the real store plugin. The plugin keeps a loaded store in memory, so deleting the file isn't enough. Choosing a theme or accent waits until the backend store holds the value before the scenario moves on.
 - WebKit's native date input fails validation after a script sets its value to `''`, so the form won't submit. The scenario step that clears a date sets `value = ''` and `valueAsDate = null` together, which leaves the input valid. The driver's key presses don't reach the date segments, so the keyboard can't clear it in a test.
@@ -400,3 +402,4 @@ In the header the mark is 21 px high and the wordmark 15 px high, which is 25% s
 - 20 October 2026. The page title moved into the header's middle and is the one level-1 heading on every screen. The hidden "Time" heading and Settings' body heading are gone, and every title uses the `text-xl` semibold the four Time screens had, so Settings' `text-2xl` went too.
 - 20 October 2026. The header centres its title with a `1fr auto 1fr` grid rather than absolute positioning, so the title keeps its place in the flow and cannot sit under the logo or the button.
 - 18 October 2026. A failed copy stops the app. The alternative is a silent skip, and an app with an empty database in front of data the owner still has is the one outcome this rename exists to prevent.
+- 18 November 2026. Taskflow moved onto the shell shared with Zaimu and Allies. The header, the wordmark and the pill gave way to the collapsed sidebar, the Home header and a tabbed Settings page. The shell lives in `~/Code/app-shell`, and `scripts/sync.sh` there copies it into `src/lib/components/shell/`. A change goes into app-shell and is synced, never edited in this copy.
