@@ -1,6 +1,6 @@
 <script lang="ts">
   import Clock from '@lucide/svelte/icons/clock';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Popover } from 'bits-ui';
   import { Input } from '$lib/components/ui/input/index.js';
   import { nextQuarterHour, parseTime } from '../modules/time/format';
@@ -69,6 +69,7 @@
     minutes = Math.floor(minute / 15) * 15;
     wheel = 'hours';
     open = true;
+    showSelected();
   }
 
   function pick() {
@@ -86,6 +87,19 @@
   function turn(step: number) {
     if (wheel === 'hours') hours = (hours + step + HOURS.length) % HOURS.length;
     else minutes = (minutes + step * 15 + 60) % 60;
+    showSelected();
+  }
+
+  // Keeps the selected option inside the 10rem list, so hour 22 is not hidden
+  // below the fold. jsdom has no scrollIntoView, hence the optional call.
+  function showSelected() {
+    tick().then(() => {
+      for (const box of [hoursBox, minutesBox]) {
+        box
+          ?.querySelector<HTMLElement>('[aria-selected="true"]')
+          ?.scrollIntoView?.({ block: 'nearest' });
+      }
+    });
   }
 
   // The arrow keys would otherwise change the app's screen from the window
@@ -169,7 +183,8 @@
                 aria-selected={hour === hours}
                 onclick={() => {
                   hours = hour;
-                  pick();
+                  wheel = 'minutes';
+                  focusWheel();
                 }}
                 class="block w-full cursor-pointer rounded px-2 py-1 text-center text-sm {hour === hours
                   ? 'bg-primary text-primary-foreground'

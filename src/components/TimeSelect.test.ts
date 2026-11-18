@@ -97,4 +97,18 @@ describe('TimeSelect', () => {
     expect((screen.getByLabelText('Time') as HTMLInputElement).disabled).toBe(true);
     expect((pickButton() as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('clicking an hour keeps the wheels open on the minutes', async () => {
+    const { field } = open();
+    await fireEvent.click(pickButton());
+    await fireEvent.click(within(hours()).getByRole('option', { name: '14' }));
+
+    expect(minutes()).toBeTruthy();
+    expect(field.value).toBe('');
+
+    await fireEvent.click(within(minutes()).getByRole('option', { name: '30' }));
+
+    expect(field.value).toBe('14:30');
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Minutes' })).toBeNull());
+  });
 });

@@ -154,14 +154,13 @@ When('I click Undo', async () => {
   await button('Undo').click();
 });
 
-// Picking an hour closes the wheels, so the minutes take a second opening. The
+// Picking an hour leaves the wheels open on the minutes. The
 // wheels sit in a popover portalled to the page, outside the dialog element.
 When('I pick hour {word} and minute {word} from the time wheels', async (hour: string, minute: string) => {
   await dialog().$('button[aria-label="Pick time"]').click();
   const hours = $('[aria-label="Hours"]');
   await hours.waitForDisplayed({ timeout: 5_000 });
   await hours.$(`button=${hour}`).click();
-  await dialog().$('button[aria-label="Pick time"]').click();
   const minutes = $('[aria-label="Minutes"]');
   await minutes.waitForDisplayed({ timeout: 5_000 });
   await minutes.$(`button=${minute}`).click();
