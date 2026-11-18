@@ -198,7 +198,7 @@ describe('Routines', () => {
 
     await fireEvent.click(addButton());
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Enter a title for the item.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Enter a title for the block.');
     expect(calls.some((c) => c.cmd === 'add_routine_item')).toBe(false);
 
     await fireEvent.input(titleField(), { target: { value: 'Stretch' } });

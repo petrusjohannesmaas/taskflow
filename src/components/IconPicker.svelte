@@ -3,11 +3,11 @@
   import * as Dialog from '$lib/components/ui/dialog/index.js';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
-  import { SHORTLIST, isKnownIcon } from '$lib/icons';
+  import { DEFAULT_ICON, SHORTLIST, isKnownIcon } from '$lib/icons';
   import Icon from './Icon.svelte';
   let {
     open = $bindable(false),
-    value = 'circle-check',
+    value = DEFAULT_ICON,
     onpick,
   }: { open?: boolean; value?: string; onpick: (name: string) => void } = $props();
 

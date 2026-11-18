@@ -111,7 +111,9 @@ export type RoutineState = 'open' | 'ticked' | 'crossed';
 // The icon is a Lucide name. The description may be empty and holds at most 50
 // characters.
 export type RoutineItem = { id: number; title: string; icon: string; description: string; state: RoutineState };
-export type RoutineSlot = { key: string; name: string; items: RoutineItem[] };
+// A slot holds at most this many blocks.
+export const BLOCKS_PER_SLOT = 3;
+export type RoutineSlot = { key: 'morning' | 'afternoon' | 'evening'; name: string; items: RoutineItem[] };
 
 // One day of the checklist. `date` and `today` are YYYY-MM-DD. On a weekend
 // there are no slots.

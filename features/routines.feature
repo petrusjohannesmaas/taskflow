@@ -155,7 +155,7 @@ Feature: Routines
     When I open the add block dialog in the "Evening" slot
     And I type "   " into the block "Title" field
     And I save the block
-    Then the message "Enter a title for the item." is shown
+    Then the message "Enter a title for the block." is shown
     And the add block dialog is still open
     When I cancel the block
     Then the "Evening" slot shows no blocks

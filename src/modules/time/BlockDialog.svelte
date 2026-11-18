@@ -4,6 +4,7 @@
   import { Input } from '$lib/components/ui/input/index.js';
   import Icon from '../../components/Icon.svelte';
   import IconPicker from '../../components/IconPicker.svelte';
+  import { DEFAULT_ICON } from '$lib/icons';
   import { errorMessage } from '../../lib/errors';
 
   // The add and edit form for a block. A save that the backend refuses keeps
@@ -11,7 +12,7 @@
   let {
     open = $bindable(false),
     mode = 'add',
-    initial = { title: '', icon: 'circle-check', description: '' },
+    initial = { title: '', icon: DEFAULT_ICON, description: '' },
     busy = false,
     onsave,
   }: {
@@ -25,7 +26,7 @@
   const LIMIT = 50;
 
   let title = $state('');
-  let icon = $state('circle-check');
+  let icon = $state(DEFAULT_ICON);
   let description = $state('');
   let error = $state('');
   let picking = $state(false);
@@ -44,7 +45,7 @@
     event.preventDefault();
     error = '';
     if (!title.trim()) {
-      error = 'Enter a title for the item.';
+      error = 'Enter a title for the block.';
       return;
     }
     if (description.length > LIMIT) {

@@ -7,6 +7,9 @@ const modules = import.meta.glob<{ default: Component }>('/node_modules/@lucide/
 
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** The icon a new block starts on. */
+export const DEFAULT_ICON = 'circle-check';
+
 /** About forty icons that suit a daily routine. */
 export const SHORTLIST = [
   'sunrise',

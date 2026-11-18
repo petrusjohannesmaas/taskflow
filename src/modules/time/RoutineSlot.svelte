@@ -13,7 +13,8 @@
   import { Button } from '$lib/components/ui/button/index.js';
   import { Card } from '$lib/components/ui/card/index.js';
   import { errorMessage } from '../../lib/errors';
-  import type { RoutineItem, RoutineSlot, RoutineState } from './api';
+  import { DEFAULT_ICON } from '$lib/icons';
+  import { BLOCKS_PER_SLOT, type RoutineItem, type RoutineSlot, type RoutineState } from './api';
 
   // The screen owns the day and the changes. A slot shows its blocks and asks
   // for each change, which rejects with the backend's error.
@@ -43,7 +44,7 @@
     evening: { name: 'moon', Icon: Moon },
   } as const;
 
-  const shown = $derived(SLOT_ICONS[slot.key as keyof typeof SLOT_ICONS] ?? SLOT_ICONS.morning);
+  const shown = $derived(SLOT_ICONS[slot.key]);
   const SlotIcon = $derived(shown.Icon);
   const headingId = $props.id();
 
@@ -52,14 +53,14 @@
     onstate(item, item.state === state ? 'open' : state);
 
   // A slot holds three blocks, so the places left over show a dashed card.
-  const freePlaces = $derived(Math.max(0, 3 - slot.items.length));
+  const freePlaces = $derived(Math.max(0, BLOCKS_PER_SLOT - slot.items.length));
 
   // The one dialog adds a block, or edits the block it opened on.
   let formOpen = $state(false);
   let editing = $state<RoutineItem | null>(null);
 
   const formTitle = $derived(editing?.title ?? '');
-  const formIcon = $derived(editing?.icon ?? 'circle-check');
+  const formIcon = $derived(editing?.icon ?? DEFAULT_ICON);
   const formDescription = $derived(editing?.description ?? '');
 
   function startAdd() {
