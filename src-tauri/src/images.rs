@@ -229,11 +229,6 @@ fn write_thumb(
     Ok(STANDARD.encode(bytes))
 }
 
-fn read_original(images_dir: &Path, id: i64) -> Result<Vec<u8>, AppError> {
-    let path = original_path(images_dir, id);
-    fs::read(&path).map_err(|error| AppError::storage(format!("Could not read {}: {error}", path.display())))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
