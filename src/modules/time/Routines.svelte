@@ -4,11 +4,11 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { Button } from '$lib/components/ui/button/index.js';
   import { errorMessage } from '../../lib/errors';
-  import RoutineWindow from './RoutineWindow.svelte';
+  import RoutineSlot from './RoutineSlot.svelte';
   import {
     addRoutineItem,
+    editRoutineItem,
     removeRoutineItem,
-    renameRoutineItem,
     routineDay,
     setRoutineState,
     type RoutineDay,
@@ -102,15 +102,15 @@
       {#if !editable}
         <p class="text-center text-sm text-muted-foreground">Checklist changes start today. Go to today to change them.</p>
       {/if}
-      <div class="flex min-h-0 flex-col gap-3 overflow-y-auto pb-2">
-        {#each shown.windows as window (window.key)}
-          <RoutineWindow
-            {window}
+      <div class="grid min-h-0 grid-cols-3 gap-4 overflow-y-auto pb-2">
+        {#each shown.slots as slot (slot.key)}
+          <RoutineSlot
+            {slot}
             {busy}
             canEdit={editable}
             onstate={setState}
-            onadd={(slot, title) => run(() => addRoutineItem(slot, title))}
-            onrename={(item, title) => run(() => renameRoutineItem(item.id, title))}
+            onadd={(key, title, icon, description) => run(() => addRoutineItem(key, title, icon, description))}
+            onedit={(item, title, icon, description) => run(() => editRoutineItem(item.id, title, icon, description))}
             onremove={(item) => run(() => removeRoutineItem(item.id))}
           />
         {/each}

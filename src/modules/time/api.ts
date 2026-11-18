@@ -106,14 +106,16 @@ export const reportEntries = (clientId: number, from: string, to: string) =>
 export const saveReportCsv = (clientId: number, from: string, to: string, contents: string) =>
   call<string>('save_report_csv', { clientId, from, to, contents });
 
-// What the owner did with a routine item on one day.
+// What the owner did with a routine block on one day.
 export type RoutineState = 'open' | 'ticked' | 'crossed';
-export type RoutineItem = { id: number; title: string; state: RoutineState };
-export type RoutineWindow = { key: string; name: string; items: RoutineItem[] };
+// The icon is a Lucide name. The description may be empty and holds at most 50
+// characters.
+export type RoutineItem = { id: number; title: string; icon: string; description: string; state: RoutineState };
+export type RoutineSlot = { key: string; name: string; items: RoutineItem[] };
 
 // One day of the checklist. `date` and `today` are YYYY-MM-DD. On a weekend
-// there are no windows.
-export type RoutineDay = { date: string; today: string; weekend: boolean; windows: RoutineWindow[] };
+// there are no slots.
+export type RoutineDay = { date: string; today: string; weekend: boolean; slots: RoutineSlot[] };
 
 // With no date the backend answers for today.
 export const routineDay = (date: string | null) => call<RoutineDay>('routine_day', { date });
@@ -121,6 +123,8 @@ export const setRoutineState = (itemId: number, date: string, state: RoutineStat
   call('set_routine_state', { itemId, date, state });
 
 // Each change starts today and takes no date. The screen reloads the day after it.
-export const addRoutineItem = (slot: string, title: string) => call('add_routine_item', { slot, title });
-export const renameRoutineItem = (id: number, title: string) => call('rename_routine_item', { id, title });
+export const addRoutineItem = (slot: string, title: string, icon: string, description: string) =>
+  call('add_routine_item', { slot, title, icon, description });
+export const editRoutineItem = (id: number, title: string, icon: string, description: string) =>
+  call('edit_routine_item', { id, title, icon, description });
 export const removeRoutineItem = (id: number) => call('remove_routine_item', { id });
