@@ -133,7 +133,26 @@ Then('the report says it saved {string}', async (file: string) => {
 });
 
 Then('the file {string} contains', async (file: string, docString: string) => {
-  expect(readFileSync(work(file), 'utf8')).toBe(`${docString}\n`);
+  const expected = `${docString}\n`;
+  const path = work(file);
+  // Save CSV writes the file from the backend, so it changes a moment after the click.
+  let actual = '';
+  try {
+    await browser.waitUntil(
+      () => {
+        try {
+          actual = readFileSync(path, 'utf8');
+        } catch {
+          actual = '';
+        }
+        return actual === expected;
+      },
+      { timeout: 10_000, interval: 100 },
+    );
+  } catch {
+    // The assertion below reports the contents that did arrive.
+  }
+  expect(actual).toBe(expected);
 });
 
 Then('the report shows the empty state {string}', async (text: string) => {

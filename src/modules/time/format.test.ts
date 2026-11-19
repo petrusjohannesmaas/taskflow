@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, formatClock, formatDuration, longDate, minutesBetween, minutesOfDay, todayIso } from './format';
+import { addDays, formatClock, formatDuration, longDate, minutesBetween, minutesOfDay, nextQuarterHour, parseTime, todayIso } from './format';
 
 describe('formatDuration', () => {
   it('writes minutes alone, whole hours alone, and both together', () => {
@@ -79,6 +79,38 @@ describe('addDays', () => {
     expect(addDays('2026-03-29', 1)).toBe('2026-03-30');
     expect(addDays('2026-10-24', 1)).toBe('2026-10-25');
     expect(addDays('2026-10-25', 1)).toBe('2026-10-26');
+  });
+});
+
+describe('parseTime', () => {
+  it('accepts the agreed forms', () => {
+    expect(parseTime('9')).toBe('09:00');
+    expect(parseTime('930')).toBe('09:30');
+    expect(parseTime('0930')).toBe('09:30');
+    expect(parseTime('9:30')).toBe('09:30');
+    expect(parseTime('9.30')).toBe('09:30');
+    expect(parseTime(' 7:05 ')).toBe('07:05');
+    expect(parseTime('21')).toBe('21:00');
+    expect(parseTime('2359')).toBe('23:59');
+  });
+
+  it('refuses what is not a 24-hour time', () => {
+    expect(parseTime('21.5')).toBeNull();
+    expect(parseTime('2460')).toBeNull();
+    expect(parseTime('24')).toBeNull();
+    expect(parseTime('9pm')).toBeNull();
+    expect(parseTime('9:3')).toBeNull();
+    expect(parseTime('12345')).toBeNull();
+    expect(parseTime('abc')).toBeNull();
+    expect(parseTime('')).toBe('');
+  });
+});
+
+describe('nextQuarterHour', () => {
+  it('rounds up within the day', () => {
+    expect(nextQuarterHour(new Date(2026, 9, 14, 9, 7))).toBe('09:15');
+    expect(nextQuarterHour(new Date(2026, 9, 14, 9, 0))).toBe('09:00');
+    expect(nextQuarterHour(new Date(2026, 9, 14, 23, 52))).toBe('23:45');
   });
 });
 

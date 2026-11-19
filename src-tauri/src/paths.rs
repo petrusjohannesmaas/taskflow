@@ -14,6 +14,13 @@ pub struct Paths {
     pub e2e: bool,
 }
 
+impl Paths {
+    /// The folder holding the profile picture's original and thumbnail.
+    pub fn images_dir(&self) -> PathBuf {
+        self.data_dir.join("images")
+    }
+}
+
 /// The data folder the app used until 18 October 2026, when the identifier
 /// changed. The copy in `migration.rs` reads it once and never writes to it.
 const LEGACY_IDENTIFIER: &str = "com.petrusjohannesmaas.knipmes";

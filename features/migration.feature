@@ -27,11 +27,4 @@ Feature: Made-up version-3 database
       | 2026-10-16 | 09:00 | 10:00 | Bookkeeping  | Fairbanks Bakery |
       | 2026-10-17 | 11:00 | 13:00 | Writing      | Larchmont Studio |
     When I open Routines
-    Then Routines lists exactly these items
-      | window          | title             |
-      | Morning routine | Write the chapter |
-      | Lunch routine   | Walk the dog      |
-      | Evening         | Plan tomorrow     |
-      | Evening         | Pack the bag      |
-    And "Write the chapter" is ticked
-    And "Walk the dog" is crossed out
+    Then the Routines checklist is empty

@@ -48,16 +48,14 @@ DEFERRED
 - 18 October 2026 | #56 | Does the copy code get removed once every machine has migrated? | Default: it stays. The gate costs one `path.exists()` call, and a second machine would need it again.
 - 19 October 2026 | #57 | Do Up and Down do anything in Settings, now it has no pill? | Default: no.
 - 19 October 2026 | #57 | Is there a keyboard shortcut for Settings, now the gear has left the pill? | Default: no. Tab reaches the top-right button.
-- 19 October 2026 | #57 | Where does the Add task form sit in the two-column Tasks layout? | Default: above both columns, full width.
 - 19 October 2026 | #57 | What does an empty column or block in Tasks show? | Default: a short line, such as "Nothing overdue." "Your Inbox is empty." stays for an empty Inbox.
 - 19 October 2026 | #57 | How are Upcoming tasks on the same date ordered? | Default: untimed tasks first, then timed tasks by time.
 - 19 October 2026 | #57 | Does a Today, Tomorrow or weekday pill replace the task's date and time? | Default: the pill replaces the date text, and the time still shows.
 - 19 October 2026 | #57 | When does the calendar scroll to the last whole hour? | Default: each time this week's calendar appears: when Tracker opens, on returning to this week, and on switching from the list view.
-- 19 October 2026 | #57 | Is the header logo a button? | Default: no.
 - 19 October 2026 | #57 | Which accent-based colours does the JSON highlighting use? | Default: keys in the accent, values in a lighter tint of it, punctuation in grey.
 - 19 October 2026 | #57 | How many colours does each accent's pie palette hold? | Default: 6 shades of the accent from dark to light, repeating after 6 activities.
 - 19 October 2026 | #57 | How do the Today, Tomorrow and weekday pills differ? | Default: Today uses the accent, Tomorrow a lighter tint, and the weekday pill an outline in the accent.
-- 21 October 2026 | #72 | Should `AppHeader` make its own heading id with `$props.id()` instead of taking `titleId`, and should the logo's 21 px and 15 px sizes get a comment? | Judgement calls from verification cycle 1. Default: no, leave both as they are.
+- 18 November 2026 | #79 | Should Escape close the block dialog, as it closes the add-task dialog? | Found in verification as a judgement call. Default: no. Escape stays in the form and keeps what was typed, since the block dialog has no Undo.
 OUT OF SCOPE
 - 9 October 2026 | #1 | Installers and release packaging. | Not needed for the app shell.
 - 9 October 2026 | #1 | Following the desktop's light or dark preference. | Themes are fixed in the repository instead.
@@ -101,6 +99,14 @@ OUT OF SCOPE
 - 20 October 2026 | #72 | Any change to what the pages show or do apart from their titles. | Those belong to their own issues.
 - 20 October 2026 | #72 | Changes to the Settings and Back buttons. | They keep their places and behaviour.
 - 20 October 2026 | #72 | Other operating systems, screen sizes or users. | One person, one Debian machine at 1366 × 768.
+- 18 November 2026 | #79 | The shell pass itself. | It lands in its own pull request from ui-shell.
+- 18 November 2026 | #79 | The contents of Settings, Data. | It stays a placeholder until its contents are decided.
+- 18 November 2026 | #79 | Feature changes to Tracker and Reports. | They get layout fixes only.
+- 18 November 2026 | #79 | The new time selector in Tracker's timeblock dialog. | It can be its own issue.
+- 18 November 2026 | #79 | 12-hour times. | The app uses 24-hour times everywhere.
+- 18 November 2026 | #79 | Reordering blocks, or moving a block to another slot. | Blocks show in the order they were added.
+- 18 November 2026 | #79 | A history for a block's icon and description. | Only the title keeps its history.
+- 18 November 2026 | #79 | The disabled Log out entry. | Taskflow has no accounts.
 DECISIONS
 - 10 October 2026 | #1 | Accent text and icons use a lightness-clamped variant of the accent, while focus rings and filled buttons use the accent itself. | Settled during verification: every one of the nine accents is clamped in both themes, so the focus ring never showed the colour the user picked. |
 - 18 October 2026 | #39 | The live block's top edge moves the start and its bottom edge follows the clock. | Settled by the owner. #45 wins over the #39 wording "its other edges can be moved". The code and DESIGN.md already work this way. |

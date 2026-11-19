@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import KeyRound from '@lucide/svelte/icons/key-round';
-  import { Button } from '$lib/components/ui/button/index.js';
-  import { Input } from '$lib/components/ui/input/index.js';
   import ConfirmDialog from '../../components/ConfirmDialog.svelte';
   import { errorKind, errorMessage } from '../../lib/errors';
+  import AddTaskDialog from './AddTaskDialog.svelte';
   import { addTask, completeTask, deleteTask, listTasks, updateTask, type Task } from './api';
-  import { todayIso } from './format';
+  import { parseTime, todayIso } from './format';
   import TaskItem from './TaskItem.svelte';
-  import { blankDraft, draftToInput, groupTasks, withDate, type TaskDraft } from './tasks';
+  import { blankDraft, draftToInput, groupTasks, type TaskDraft } from './tasks';
+  import { taskDialog } from './taskDialog.svelte';
   import type { SubFeature } from '../types';
 
   let { subFeature }: { subFeature: SubFeature } = $props();
@@ -23,21 +23,22 @@
   // the only time the screen can notice a new day.
   let today = $state(todayIso());
 
-  let draft = $state<TaskDraft>(blankDraft());
   let editingId = $state<string | null>(null);
   let edit = $state<TaskDraft>(blankDraft());
+  // Set while the edit form's time is not a 24-hour time, so its save waits.
+  let editTimeInvalid = $state(false);
   let deleting = $state<Task | null>(null);
 
   const columns = $derived(groupTasks(tasks, today));
 
   // A missing key swaps the screen for the prompt. Any other failure shows its
   // message and leaves the list as it was.
-  function fail(e: unknown) {
+  function fail(e: unknown, show: (message: string) => void = (message) => (error = message)) {
     if (errorKind(e) === 'no_key') {
       noKey = true;
       return;
     }
-    error = errorMessage(e) + (errorKind(e) === 'rejected_key' ? ' Check the key in Settings, API Keys.' : '');
+    show(errorMessage(e) + (errorKind(e) === 'rejected_key' ? ' Check the key in Settings, API Keys.' : ''));
   }
 
   async function reload() {
@@ -46,6 +47,7 @@
       tasks = await listTasks();
       loaded = true;
       noKey = false;
+      error = '';
     } catch (e) {
       fail(e);
     }
@@ -55,14 +57,17 @@
 
   // Runs one change against Todoist, then reloads the list. A failed change
   // reloads nothing, so the list stays as it was.
-  async function change(action: () => Promise<unknown>): Promise<boolean> {
+  async function change(
+    action: () => Promise<unknown>,
+    show: (message: string) => void = (message) => (error = message),
+  ): Promise<boolean> {
     if (busy) return false;
     busy = true;
-    error = '';
+    show('');
     try {
       await action();
     } catch (e) {
-      fail(e);
+      fail(e, show);
       busy = false;
       return false;
     }
@@ -73,16 +78,27 @@
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
+    const draft = taskDialog.draft;
     if (!draft.title.trim()) {
-      error = 'Enter a title for the task.';
+      taskDialog.error = 'Enter a title for the task.';
       return;
     }
-    const input = draftToInput(draft);
-    if (await change(() => addTask(input))) draft = blankDraft();
+    // The field can still hold typed text, so the save normalises it. A time
+    // that is not a 24-hour time holds the save up, and the selector says what
+    // it wants.
+    const time = parseTime(draft.time);
+    if (time === null) {
+      taskDialog.timeInvalid = true;
+      return;
+    }
+    taskDialog.timeInvalid = false;
+    const input = draftToInput({ ...draft, time });
+    if (await change(() => addTask(input), (message) => (taskDialog.error = message))) taskDialog.close();
   }
 
   function startEdit(task: Task) {
     editingId = task.id;
+    editTimeInvalid = false;
     edit = { title: task.title, description: task.description, date: task.date ?? '', time: task.time ?? '' };
   }
 
@@ -92,10 +108,18 @@
       error = 'Enter a title for the task.';
       return;
     }
-    const input = draftToInput(edit);
+    // A time that is not a 24-hour time holds the save up, and the selector
+    // says what it wants.
+    const time = parseTime(edit.time);
+    if (time === null) {
+      editTimeInvalid = true;
+      return;
+    }
+    editTimeInvalid = false;
+    const input = draftToInput({ ...edit, time });
     const task = tasks.find((t) => t.id === id);
     // Sending the date back would turn a recurring task into a one-off.
-    if (task && edit.date === (task.date ?? '') && edit.time === (task.time ?? '')) input.keep_due = true;
+    if (task && edit.date === (task.date ?? '') && time === (task.time ?? '')) input.keep_due = true;
     if (await change(() => updateTask(id, input))) editingId = null;
   }
 
@@ -113,8 +137,12 @@
     {busy}
     editing={editingId === task.id}
     draft={edit}
+    bind:timeInvalid={editTimeInvalid}
     onstartedit={() => startEdit(task)}
-    oncancel={() => (editingId = null)}
+    oncancel={() => {
+      editingId = null;
+      editTimeInvalid = false;
+    }}
     onedit={(next) => (edit = next)}
     onsave={(event) => save(event, task.id)}
     oncomplete={() => change(() => completeTask(task.id))}
@@ -129,29 +157,6 @@
       <p>Add your Todoist API key in Settings, API Keys to see and manage your Inbox here.</p>
     </div>
   {:else}
-    <form class="flex w-full flex-wrap items-end gap-2" novalidate onsubmit={add}>
-      <Input class="min-w-48 flex-[2]" aria-label="Title" placeholder="New task" bind:value={draft.title} />
-      <Input class="min-w-40 flex-1" aria-label="Description" placeholder="Description" bind:value={draft.description} />
-      <Input
-        type="date"
-        class="w-auto"
-        aria-label="Date"
-        value={draft.date}
-        oninput={(event) => (draft = withDate(draft, event.currentTarget.value))}
-      />
-      <Input
-        class="w-24"
-        aria-label="Time"
-        placeholder="HH:MM"
-        inputmode="numeric"
-        maxlength="5"
-        pattern="[0-2][0-9]:[0-5][0-9]"
-        disabled={!draft.date}
-        bind:value={draft.time}
-      />
-      <Button type="submit" disabled={busy}>Add</Button>
-    </form>
-
     {#if error}
       <p role="alert" class="text-sm text-destructive">{error}</p>
     {/if}
@@ -210,3 +215,5 @@
     <p>The task is deleted from Todoist as well, and this cannot be undone.</p>
   </ConfirmDialog>
 {/if}
+
+<AddTaskDialog {noKey} {busy} onadd={add} />

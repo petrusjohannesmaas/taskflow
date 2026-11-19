@@ -2,13 +2,16 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { appInfo } from './lib/app-info';
   import { AppShell, HeaderButton, HomeHeader, type NavItem } from './lib/components/shell';
+  import { Toaster } from './lib/components/ui/sonner/index.js';
   import { TooltipProvider } from './lib/components/ui/tooltip/index.js';
   import { navigation } from './lib/navigation.svelte';
   import { keyAction, type Action } from './lib/keys';
   import { screenTransition } from './lib/motion';
   import { settings } from './lib/settings.svelte';
+  import { readProfileThumb } from './modules/settings/api';
   import { time } from './modules/registry';
   import SettingsPage from './modules/settings/SettingsPage.svelte';
+  import { taskDialog } from './modules/time/taskDialog.svelte';
 
   // Tasks is Home. Routines, Tracker and Reports are the three features.
   const [tasks, ...rest] = time.subFeatures;
@@ -17,6 +20,30 @@
 
   const subFeature = $derived(navigation.activeSubFeature);
   const current = $derived(navigation.area === 'settings' ? 'settings' : subFeature.id);
+
+  // The header's picture follows every save, so the effect reads the saved
+  // profile and asks for the thumbnail again.
+  let photoUrl = $state<string | null>(null);
+
+  $effect(() => {
+    void settings.profile;
+    photoUrl = null;
+    let current = true;
+    readProfileThumb()
+      .then((thumb) => {
+        if (current && thumb) photoUrl = `data:image/jpeg;base64,${thumb}`;
+      })
+      .catch((error: unknown) => console.error('Could not read the profile picture', error));
+    return () => {
+      current = false;
+    };
+  });
+
+  const profile = $derived({
+    name: settings.profile.name,
+    subtitle: settings.profile.subtitle,
+    photoUrl,
+  });
 
   // Applies a navigation action to the screen that's showing, and reports
   // whether the shell used it.
@@ -68,16 +95,14 @@
               data-sub-feature={subFeature.id}
             >
               {#if subFeature.id === tasks.id}
-                <!-- The + (ICN 1) does nothing yet. UI-UPDATES.md moves task
-                     creation into a modal that it opens. -->
                 <HomeHeader
                   dark={settings.theme === 'dark'}
                   ontoggletheme={toggleTheme}
-                  profile={{ name: '', subtitle: '', photoUrl: null }}
+                  profile={profile}
                   onopenprofile={() => navigation.openSettings('profile')}
                 >
                   {#snippet special()}
-                    <HeaderButton label="Add task" testid="add-task">
+                    <HeaderButton label="Add task" testid="add-task" onclick={() => taskDialog.open()}>
                       <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
                     </HeaderButton>
                   {/snippet}
@@ -106,3 +131,6 @@
     </div>
   </AppShell>
 </TooltipProvider>
+
+<!-- One Toaster carries every toast the app shows. -->
+<Toaster theme={settings.theme} />

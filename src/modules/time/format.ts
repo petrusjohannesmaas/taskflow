@@ -20,6 +20,33 @@ export function minutesBetween(start: string, end: string): number {
   return toMinutes(end) - toMinutes(start);
 }
 
+// A typed time as HH:MM, "" for blank input, or null when the text is not a
+// 24-hour time. Digits alone are read as hours up to two digits, or as hours and
+// minutes from three. A dot or a colon must be followed by exactly two minutes.
+export function parseTime(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  const clock = (hours: number, minutes: number) =>
+    hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59 ? `${two(hours)}:${two(minutes)}` : null;
+
+  const separated = /^(\d{1,2})[.:](\d{2})$/.exec(trimmed);
+  if (separated) return clock(Number(separated[1]), Number(separated[2]));
+  if (!/^\d{1,4}$/.test(trimmed)) return null;
+  if (trimmed.length <= 2) return clock(Number(trimmed), 0);
+  return clock(Number(trimmed.slice(0, -2)), Number(trimmed.slice(-2)));
+}
+
+// The next quarter hour, or the time itself when it already sits on one. The
+// last quarter of the day is 23:45, so late at night it stays on the same day.
+export function nextQuarterHour(now: Date = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  const total = now.getHours() * 60 + now.getMinutes();
+  const quarter = Math.floor(total / 15) * 15;
+  const next = quarter === total ? total : Math.min(quarter + 15, 23 * 60 + 45);
+  return `${two(Math.floor(next / 60))}:${two(next % 60)}`;
+}
+
 // The local date as YYYY-MM-DD, which is how a timeblock stores its date.
 export function todayIso(now: Date = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');

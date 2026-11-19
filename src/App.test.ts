@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { mockIPC } from '@tauri-apps/api/mocks';
+import { fakeStore } from './test/fake-store';
 import App from './App.svelte';
 import { navigation } from './lib/navigation.svelte';
 import { settings } from './lib/settings.svelte';
@@ -148,6 +149,28 @@ describe('Settings', () => {
   });
 });
 
+describe('the add-task dialog', () => {
+  it('+ opens the add-task dialog on Home', async () => {
+    render(App);
+
+    await fireEvent.click(screen.getByTestId('add-task'));
+
+    expect(await screen.findByLabelText('Title')).toBeTruthy();
+    expect(currentPage()).toBe('Home');
+  });
+
+  it('Up and Down stay on Home while the dialog is open', async () => {
+    render(App);
+    await fireEvent.click(screen.getByTestId('add-task'));
+    const field = await screen.findByLabelText('Title');
+
+    await press('ArrowDown', field);
+
+    expect(currentPage()).toBe('Home');
+    expect(screen.getByLabelText('Title')).toBeTruthy();
+  });
+});
+
 describe('keys inside a field', () => {
   it.each(['Escape', 'Backspace'])('stays in Settings when %s is pressed in a text field', async (key) => {
     render(App);
@@ -222,5 +245,25 @@ describe('screen transitions', () => {
 
     await openSettings();
     expect(durations(animate)).toEqual([]);
+  });
+});
+
+describe('the profile menu', () => {
+  it('shows the saved profile', async () => {
+    fakeStore({ profile: { name: 'Sam', subtitle: 'Writer' } }, (cmd) => {
+      if (cmd === 'list_tasks') return [];
+      if (cmd === 'todoist_key_status') return { saved: false };
+      if (cmd === 'read_profile_thumb') return 'dGh1bWI=';
+      return null;
+    });
+    await settings.load();
+    render(App);
+
+    await fireEvent.click(screen.getByTestId('profile-menu'));
+
+    const card = await screen.findByTestId('profile-card');
+    expect(within(card).getByTestId('profile-name').textContent).toBe('Sam');
+    expect(within(card).getByTestId('profile-subtitle').textContent).toBe('Writer');
+    expect(within(card).getByTestId('profile-photo').getAttribute('src')).toBe('data:image/jpeg;base64,dGh1bWI=');
   });
 });
